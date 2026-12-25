@@ -8,7 +8,7 @@ const root = document.getElementById('view-browser');
 const COLORS = { grey: '#64748b', blue: '#2563eb', red: '#dc2626', yellow: '#ca8a04', green: '#16a34a', pink: '#db2777', purple: '#9333ea', cyan: '#0891b2', orange: '#ea580c' };
 const ENGINES = { Google: 'https://www.google.com/search?q=', Bing: 'https://www.bing.com/search?q=', DuckDuckGo: 'https://duckduckgo.com/?q=', Brave: 'https://search.brave.com/search?q=', Ecosia: 'https://www.ecosia.org/search?q=' };
 const LANGUAGES = { en: 'English', lo: 'Lao', th: 'Thai', vi: 'Vietnamese', 'zh-CN': 'Chinese (Simplified)', ja: 'Japanese', ko: 'Korean', fr: 'French', de: 'German', es: 'Spanish' };
-const PAGES = { newtab: 'New Tab', history: 'History', bookmarks: 'Bookmarks', downloads: 'Downloads', settings: 'Settings' };
+const PAGES = { newtab: 'New Tab', history: 'History', bookmarks: 'Bookmarks', downloads: 'Downloads', passwords: 'Passwords', settings: 'Settings' };
 const HOME = 'https://talioenterprisesuite.cloud/';
 
 // ---------- small helpers ----------
@@ -29,7 +29,7 @@ const ICONS = {
     home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.500 9.700l5.900-.8z', lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 017 0v3', warn: 'M12 4l9 16H3zM12 10v4M12 17v.1',
     dots: 'M5 12h.01M12 12h.01M19 12h.01', search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5', download: 'M12 4v11M7 11l5 5 5-5M5 20h14', split: 'M4 5h16v14H4zM12 5v14', book: 'M12 6c-2-1.500-5-2-8-2v14c3 0 6 .5 8 2 2-1.500 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14',
     apps: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z', side: 'M4 5h16v14H4zM9 5v14', down: 'M6 9l6 6 6-6', sound: 'M5 9v6h4l5 4V5L9 9zM17 9a4 4 0 010 6', mute: 'M5 9v6h4l5 4V5L9 9zM17 10l4 4M21 10l-4 4', page: 'M7 3h7l4 4v14H7zM14 3v4h4',
-    clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100', pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7', mask: 'M3 10h18M7 10l1.500-5h7L17 10M7 17a2.500 2.500 0 100-.1M17 17a2.500 2.500 0 100-.1M9.500 16.500h5', shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z', folder: 'M3 6h7l2 2h9v11H3z'
+    clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100', pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7', mask: 'M3 10h18M7 10l1.500-5h7L17 10M7 17a2.500 2.500 0 100-.1M17 17a2.500 2.500 0 100-.1M9.500 16.500h5', shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z', folder: 'M3 6h7l2 2h9v11H3z', key: 'M15 13a4.500 4.500 0 10-4.200-3L4 16.800V20h3.500v-2H9.500v-2h2l1.200-1.200M16 8.500h.01'
 };
 function icon(name, fill) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -48,7 +48,7 @@ const bytes = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n > 1e6 ? (n / 1e6
 // ---------- saved data (shared between windows; private windows only read it) ----------
 const KEY = 'talio_browser_';
 const DEFAULTS = {
-    settings: { theme: 'system', vertical: false, narrow: false, bar: true, home: true, engine: 'Google', startup: 'restore', trackers: true, gpc: true, askDownload: false, sleep: 120, language: 'en' },
+    settings: { theme: 'system', vertical: false, narrow: false, bar: true, home: true, engine: 'Google', startup: 'restore', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, sleep: 120, language: 'en' },
     bookmarks: [{ id: 'talio', title: 'Talio Suite', url: HOME, folder: '' }, { id: 'github', title: 'GitHub', url: 'https://github.com/', folder: '' }],
     history: [], zoom: {}, session: null, shortcuts: [{ title: 'Talio Suite', url: HOME }, { title: 'Google', url: 'https://www.google.com/' }, { title: 'GitHub', url: 'https://github.com/' }]
 };
@@ -134,7 +134,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closePop
 function ask({ title, text, fields = [], ok = 'Save', cancel = 'Cancel' }) {
     return new Promise((resolve) => {
         const form = h('form', { class: 'dlg', onsubmit: (e) => { e.preventDefault(); done(Object.fromEntries(new FormData(form))); } }, h('h3', {}, title), text && h('p', {}, text),
-            fields.map(f => h('label', {}, h('span', {}, f.label), f.options ? h('select', { name: f.name }, f.options.map(([v, l]) => h('option', { value: v, selected: v === f.value }, l))) : h('input', { name: f.name, type: 'text', value: f.value || '', required: f.required !== false }))),
+            fields.map(f => h('label', {}, h('span', {}, f.label), f.options ? h('select', { name: f.name }, f.options.map(([v, l]) => h('option', { value: v, selected: v === f.value }, l))) : h('input', { name: f.name, type: f.type || 'text', autocomplete: 'off', value: f.value || '', required: f.required !== false }))),
             h('div', { class: 'row' }, h('button', { type: 'button', class: 'b', onclick: () => done(null) }, cancel), h('button', { type: 'submit', class: 'b main' }, ok)));
         const shade = h('div', { class: 'shade', onkeydown: (e) => { if (e.key === 'Escape') done(null); } }, form);
         const done = (value) => { shade.remove(); resolve(value); };
@@ -182,15 +182,14 @@ function makeView(tab) {
     on('dom-ready', () => { tab.wcId = v.getWebContentsId(); v.setAudioMuted(tab.muted); applyZoom(tab); });
     on('did-start-loading', () => { tab.loading = true; draw(); syncBar(); });
     on('did-stop-loading', () => { tab.loading = false; draw(); syncBar(); });
-    on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isInPlace) { clearError(tab); closeReader(tab); } });
-    on('did-navigate', (e) => { if (hostOf(e.url) !== hostOf(tab.iconFrom || '')) tab.icon = null; tab.url = e.url; tab.title = hostOf(e.url) || e.url; applyZoom(tab); remember(tab); changed(tab); });
+    on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isInPlace) { clearError(tab); closeReader(tab); closeLogin(); } });
+    on('did-navigate', (e) => { if (e.url === 'about:blank' && tab.url !== 'about:blank') return; if (hostOf(e.url) !== hostOf(tab.iconFrom || '')) tab.icon = null; tab.url = e.url; tab.title = hostOf(e.url) || e.url; applyZoom(tab); remember(tab); changed(tab); });
     on('did-navigate-in-page', (e) => { if (e.isMainFrame) { tab.url = e.url; remember(tab); changed(tab); } });
     on('page-title-updated', (e) => { tab.title = String(e.title).slice(0, 300) || hostOf(tab.url); titleHistory(tab); changed(tab); });
     on('page-favicon-updated', async (e) => { const url = tab.url, data = await native.call('favicon', { id: tab.wcId, url: String(e.favicons[0] || '') }).catch(() => null); if (data && tab.url === url) { tab.icon = data; tab.iconFrom = url; rememberIcon(tab); draw(); } });
     on('media-started-playing', () => setTimeout(() => { try { tab.audible = v.isCurrentlyAudible(); } catch { /* closed */ } draw(); }, 600));
     on('media-paused', () => { tab.audible = false; draw(); });
-    on('did-fail-load', (e) => { if (e.isMainFrame && e.errorCode !== -3) showError(tab, e); });
-    on('render-process-gone', () => showError(tab, { errorDescription: 'The page stopped working', validatedURL: tab.url }));
+    on('render-process-gone', () => showError(tab, { error: 'The page stopped working', validatedURL: tab.url }));
     on('update-target-url', (e) => { if (shownNow()) status(e.url); });
     on('found-in-page', (e) => { if (find && tab.id === find.tab) find.count.textContent = e.result.matches ? `${e.result.activeMatchOrdinal}/${e.result.matches}` : 'No results'; });
     on('focus', () => { closePopup(); hideSuggest(); if (activeId !== tab.id && shownNow()) { activeId = tab.id; layout(); draw(); syncBar(); } });
@@ -271,7 +270,7 @@ function groupChip(g) {
             item('Close group', () => tabs.filter(t => t.group === g.id).forEach(t => closeTab(t.id)))]);
     } }, g.name || '•', g.collapsed && h('small', {}, ` ${tabs.filter(t => t.group === g.id).length}`));
 }
-function tabIcon(t) { return t.loading ? h('i', { class: 'spin' }) : t.icon ? h('img', { src: t.icon, alt: '' }) : icon(isPage(t.url) ? { history: 'clock', settings: 'gear', downloads: 'download', bookmarks: 'star' }[t.url.slice(8)] || 'plus' : 'page'); }
+function tabIcon(t) { return t.loading ? h('i', { class: 'spin' }) : t.icon ? h('img', { src: t.icon, alt: '' }) : icon(isPage(t.url) ? { history: 'clock', settings: 'gear', downloads: 'download', bookmarks: 'star', passwords: 'key' }[t.url.slice(8)] || 'plus' : 'page'); }
 function tabEl(t, g) {
     const on = t.id === activeId, inPair = pairOf(t.id);
     return h('div', { class: `tab${on ? ' on' : ''}${t.pinned ? ' pinned' : ''}${t.asleep ? ' asleep' : ''}${inPair ? ' paired' : ''}`, role: 'tab', 'aria-selected': String(on), 'data-id': String(t.id), title: `${t.title}${isPage(t.url) ? '' : `\n${t.url}`}${t.asleep ? '\nSleeping' : ''}`, draggable: true, style: g ? { boxShadow: `inset 0 -2px ${COLORS[g.color]}` } : null,
@@ -344,9 +343,9 @@ function syncBar() {
     let b = false, f = false; try { b = t.view?.canGoBack(); f = t.view?.canGoForward(); } catch { /* not ready */ }
     backBtn.disabled = !b; fwdBtn.disabled = !f;
     reloadBtn.replaceChildren(icon(t.loading ? 'close' : 'reload')); reloadBtn.title = t.loading ? 'Stop' : 'Reload'; progress.hidden = !t.loading;
-    const secure = t.url.startsWith('https:') && !t.error;
-    siteBtn.replaceChildren(icon(isPage(t.url) ? 'search' : secure ? 'lock' : 'warn'), !secure && t.url.startsWith('http:') ? 'Not secure' : '');
-    siteBtn.classList.toggle('bad', t.url.startsWith('http:'));
+    const secure = t.url.startsWith('https:') && !t.error, danger = t.error?.classList.contains('danger');
+    siteBtn.replaceChildren(icon(isPage(t.url) ? 'search' : secure ? 'lock' : 'warn'), danger ? 'Dangerous' : !secure && t.url.startsWith('http:') ? 'Not secure' : '');
+    siteBtn.classList.toggle('bad', danger || t.url.startsWith('http:'));
     readBtn.hidden = starBtn.hidden = isPage(t.url); readBtn.classList.toggle('lit', !!t.reader);
     const z = load('zoom')[hostOf(t.url)] || 1; zoomBtn.hidden = isPage(t.url) || z === 1; zoomBtn.textContent = Math.round(z * 100) + '%';
     drawStar();
@@ -379,7 +378,7 @@ input.addEventListener('keydown', (e) => {
 function siteMenu() {
     const t = active(); if (!t || isPage(t.url)) return input.focus();
     const origin = new URL(t.url).origin, secure = t.url.startsWith('https:') && !t.error;
-    openPopup(siteBtn, [h('div', { class: 'info' }, h('b', {}, hostOf(t.url)), h('p', {}, icon(secure ? 'lock' : 'warn'), secure ? 'Connection is encrypted' : 'Connection is not secure. Do not enter passwords or card numbers.'), h('p', {}, icon('shield'), S().trackers ? `${blocked.get(t.wcId) || 0} tracker request${blocked.get(t.wcId) === 1 ? '' : 's'} blocked on this page` : 'Tracker blocking is off')), line(),
+    openPopup(siteBtn, [h('div', { class: 'info' }, h('b', {}, hostOf(t.url)), h('p', {}, icon(secure ? 'lock' : 'warn'), secure ? 'Connection is encrypted' : 'Connection is not secure. Do not enter passwords or card numbers.'), h('p', {}, icon('shield'), S().trackers || S().ads ? `${blocked.get(t.wcId) || 0} ad and tracker request${blocked.get(t.wcId) === 1 ? '' : 's'} blocked on this page` : 'Ad and tracker blocking is off')), line(),
         item('Clear cookies and data for this site', async () => { await native.call('clear-browsing-data', { cookies: true, origin }); t.view?.reload(); showToast('Site data cleared'); }), item('Reset camera, microphone and other permissions', async () => { await native.call('forget-permission', { origin }); showToast('Permissions reset'); }), item('Privacy settings', () => openPage('settings'))], 'wide');
 }
 
@@ -453,12 +452,20 @@ function status(url) { let el = stage.querySelector('.status'); if (!url) return
 function clearError(tab) { tab.error?.remove(); tab.error = null; }
 function showError(tab, e) {
     clearError(tab);
-    const url = e.validatedURL || tab.url, cert = e.errorCode <= -200 && e.errorCode > -300, offline = e.errorCode === -106;
+    const url = e.validatedURL || tab.url, cert = /^ERR_(CERT|SSL_(PINNED|WEAK))/.test(e.error), offline = e.error === 'ERR_INTERNET_DISCONNECTED';
     if (isWeb(url)) tab.url = url;
     tab.error = h('div', { class: 'page err' }, h('div', {}, icon('warn'), h('h2', {}, cert ? 'This site is not safe to open' : offline ? 'You are offline' : 'This page could not be opened'),
-        h('p', {}, cert ? `The security certificate for ${hostOf(url)} is not valid. Someone could be trying to intercept your connection, so Talio blocked it.` : offline ? 'Check your internet connection and try again.' : `${hostOf(url)} did not load. Check the address or try again.`), h('code', {}, e.errorDescription || ''),
-        h('div', { class: 'row' }, h('button', { type: 'button', class: 'b main', onclick: () => go(url, tab) }, 'Try again'), !cert && url.startsWith('https:') && [-102, -107, -113, -118, -100].includes(e.errorCode) && h('button', { type: 'button', class: 'b', onclick: () => go(url.replace(/^https/, 'http'), tab) }, 'Try without encryption'))));
+        h('p', {}, cert ? `The security certificate for ${hostOf(url)} is not valid. Someone could be trying to intercept your connection, so Talio blocked it.` : offline ? 'Check your internet connection and try again.' : `${hostOf(url)} did not load. Check the address or try again.`), h('code', {}, e.error || ''),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'b main', onclick: () => go(url, tab) }, 'Try again'), !cert && url.startsWith('https:') && /^ERR_(CONNECTION_|SSL_|TIMED_OUT|TOO_MANY_REDIRECTS)/.test(e.error) && h('button', { type: 'button', class: 'b', onclick: async () => { await native.call('allow-plain', { url }); go(url.replace(/^https/, 'http'), tab); } }, 'Try without encryption'))));
     stage.append(tab.error); tab.title = hostOf(url) || 'Error'; layout(); changed(tab);
+}
+function showDanger(tab, url) {
+    clearError(tab); tab.url = url; tab.title = 'Suspected dangerous site'; tab.icon = null;
+    let back = false; try { back = tab.view?.canGoBack(); } catch { /* not ready */ }
+    const more = h('div', { hidden: true }, h('p', {}, `If you are sure ${hostOf(url)} is safe, you can open it until you quit Talio. Do not enter passwords or card numbers there.`), h('button', { type: 'button', class: 'b', onclick: async () => { await native.call('allow-danger', { url }); go(url, tab); } }, 'Open anyway'));
+    tab.error = h('div', { class: 'page err danger' }, h('div', {}, icon('warn'), h('h2', {}, 'Suspected dangerous site'), h('p', {}, `${hostOf(url)} is on a list of sites that may try to steal passwords, money or personal information. Talio stopped it before it loaded.`),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'b main', onclick: () => { if (back) { clearError(tab); tab.view.goBack(); } else go('talio://newtab', tab); } }, back ? 'Go back' : 'Leave this site'), h('button', { type: 'button', class: 'b', onclick: () => { more.hidden = !more.hidden; } }, 'Details')), more, h('p', { class: 'hint' }, 'Lists can be wrong. Sources: Phishing.Database and PhishDestroy.')));
+    stage.append(tab.error); layout(); changed(tab);
 }
 function closeReader(tab) { if (!tab.reader) return; speechSynthesis.cancel(); tab.reader.remove(); tab.reader = null; if (tab.id === activeId) syncBar(); }
 async function reader() {
@@ -504,6 +511,64 @@ native.on('permission', async ({ id, guest, origin, kinds }) => {
     (t.ask ||= []).push(el); stage.append(el); layout();
 });
 native.on('permission-cancelled', ({ id }) => stage.querySelector(`.perm[data-req="${Number(id)}"]`)?.remove());
+native.on('load-failed', async (e) => {
+    let t; for (let i = 0; i < 30 && !(t = tabs.find(x => x.wcId === e.guest)); i++) await new Promise(r => setTimeout(r, 50));
+    if (t) e.danger ? showDanger(t, e.validatedURL) : showError(t, e);
+});
+// ---------- locking ----------
+let cover = null;
+function setLocked(on) {
+    if (!on) { cover?.remove(); cover = null; document.body.classList.remove('locked'); return; }
+    if (cover) return;
+    closePopup(); speechSynthesis.cancel(); document.body.classList.add('locked');
+    const open = h('button', { type: 'button', class: 'b main', onclick: () => native.call('unlock-app') }, 'Unlock');
+    cover = h('div', { class: 'cover' }, h('div', { class: 'logo' }, 'T'), h('h2', {}, 'Talio is locked'), h('p', {}, 'Use Touch ID to continue.'), open);
+    document.body.append(cover); open.focus();
+}
+native.on('locked', setLocked);
+native.call('lock-state').then(s => setLocked(s.locked));
+
+// ---------- passwords ----------
+native.on('login-field', ({ guest, accounts, fresh, x, y }) => {
+    const t = tabs.find(x => x.wcId === guest); if (!t?.view || t.id !== activeId || document.activeElement !== t.view) return;
+    const r = t.view.getBoundingClientRect(), z = load('zoom')[hostOf(t.url)] || 1, at = { x: r.left + Math.min(r.width - 40, Math.max(0, x * z)), y: r.top + Math.min(r.height - 40, Math.max(0, y * z)) };
+    openPopup(at, [h('small', { class: 'hd' }, `Passwords for ${hostOf(t.url)}`), accounts.map(a => item(a.username || '(no username)', () => native.call('fill-password', { guest, id: a.id }), { icon: 'key' })), fresh && item('Use a strong password', () => native.call('fill-password', { guest, fresh: true }), { icon: 'shield' }), line(), item('Manage passwords', () => openPage('passwords'))], 'login');
+});
+const closeLogin = () => { if (popup?.classList.contains('login')) closePopup(); };
+native.on('login-done', closeLogin);
+native.on('offer-password', ({ guest, origin, username, update }) => {
+    const t = tabs.find(x => x.wcId === guest); if (!t) return;
+    closeLogin(); stage.querySelectorAll('.perm.save').forEach(x => x.remove());
+    const answer = async (a) => { el.remove(); t.ask = t.ask?.filter(x => x !== el); if (await native.call('answer-password', { guest, answer: a }) === false) showToast('The password could not be saved'); else if (a === 'save') { showToast('Password saved'); refreshPages('passwords'); } };
+    const el = h('div', { class: 'perm save' }, h('b', {}, update ? 'Update password?' : 'Save password?'), h('p', {}, `${username || 'No username'} on ${origin.replace(/^https?:\/\//, '')}`), h('div', { class: 'row' }, h('button', { type: 'button', class: 'b', onclick: () => answer('never') }, 'Never here'), h('button', { type: 'button', class: 'b', onclick: () => answer('no') }, 'Not now'), h('button', { type: 'button', class: 'b main', onclick: () => answer('save') }, update ? 'Update' : 'Save')));
+    (t.ask ||= []).push(el); stage.append(el); layout();
+});
+function pagePasswords(tab) {
+    const list = h('div', {}, h('p', { class: 'empty' }, 'Loading...')), reload = () => refreshPages('passwords');
+    const add = async () => {
+        const r = await ask({ title: 'Add password', fields: [{ name: 'url', label: 'Website', value: '' }, { name: 'username', label: 'Username', required: false }, { name: 'password', label: 'Password', type: 'password' }] });
+        if (!r) return; showToast(await native.call('save-password', { ...r, url: toUrl(r.url) }) ? 'Password saved' : 'Could not save. The website must use https.'); reload();
+    };
+    const bring = async () => {
+        const r = await native.call('import-passwords'); if (!r) return;
+        if (r.count === null) return showToast('That file does not look like exported passwords');
+        reload(); if (await ask({ title: `Imported ${r.count} password${r.count === 1 ? '' : 's'}`, text: `${r.name} still contains every password in plain text. Move it to the Trash? Empty the Trash afterwards.`, ok: 'Move to Trash', cancel: 'Keep file' })) { await native.call('trash-import'); showToast('File moved to the Trash'); }
+    };
+    native.call('passwords').then(({ state, items }) => {
+        if (state !== 'ready') return list.replaceChildren(h('p', { class: 'empty' }, state === 'unreadable' ? 'Your saved passwords could not be opened. Quit Talio, open it again, and click Always Allow when macOS asks about the Keychain.' : 'Talio cannot use the Keychain on this Mac, so passwords cannot be saved.'));
+        const found = items.filter(i => (i.origin + i.username).toLowerCase().includes((tab.query || '').toLowerCase()));
+        list.replaceChildren(...found.map(i => {
+            const shownAs = h('small', {}, i.username || '(no username)');
+            return h('div', { class: 'item' }, h('span', { class: 'open' }, icon('key'), h('span', {}, i.origin.replace(/^https?:\/\/(www\.)?/, '')), i.weak && h('em', {}, 'Weak'), i.reused && h('em', {}, 'Reused'), shownAs),
+                h('button', { type: 'button', class: 'b', onclick: async (e) => { const b = e.currentTarget; if (b.textContent === 'Hide') { shownAs.textContent = i.username || '(no username)'; b.textContent = 'Show'; return; } const p = await native.call('show-password', { id: i.id }); if (p !== null) { shownAs.textContent = p; b.textContent = 'Hide'; setTimeout(() => { if (b.textContent === 'Hide') b.click(); }, 30000); } } }, 'Show'),
+                h('button', { type: 'button', class: 'b', onclick: async () => { if (await native.call('copy-password', { id: i.id })) showToast('Copied. It is cleared from the clipboard in 1 minute'); } }, 'Copy'),
+                h('button', { type: 'button', class: 'b', onclick: async () => { const r = await ask({ title: 'Edit password', fields: [{ name: 'username', label: 'Username', value: i.username, required: false }, { name: 'password', label: 'New password (leave empty to keep)', type: 'password', required: false }] }); if (r && await native.call('save-password', { id: i.id, ...r })) reload(); } }, 'Edit'),
+                btn('close', 'Delete password', async () => { if (await ask({ title: 'Delete this password?', text: `${i.username || 'No username'} on ${i.origin}`, ok: 'Delete' }) && await native.call('delete-password', { id: i.id })) reload(); }));
+        }), ...(found.length ? [] : [h('p', { class: 'empty' }, items.length ? 'No matches' : 'No saved passwords yet. Talio offers to save them when you sign in to a site.')]));
+    });
+    return wrap('Passwords', h('div', { class: 'row' }, searchBox(tab, 'Search passwords'), h('button', { type: 'button', class: 'b', onclick: add }, 'Add...'), h('button', { type: 'button', class: 'b', onclick: bring }, 'Import...')), h('p', { class: 'hint' }, 'Encrypted on this Mac with a key in your Keychain. To bring passwords from Chrome or Edge, export them there as a CSV file, then import it here.'), list);
+}
+native.on('safety', () => refreshPages('settings'));
 const blocked = new Map();
 native.on('blocked', ({ id, count }) => blocked.set(id, count));
 
@@ -546,7 +611,7 @@ function refreshPages(name) { tabs.filter(t => t.page && t.url === `talio://${na
 const wrap = (title, ...kids) => h('div', { class: 'wrap' }, h('h1', {}, title), kids);
 function drawPage(tab) {
     const name = tab.url.slice(8), top = tab.page.scrollTop, focus = tab.page.querySelector('input[type=search]'), typing = document.activeElement === focus && focus;
-    tab.page.replaceChildren(({ newtab: pageNew, history: pageHistory, bookmarks: pageBookmarks, downloads: pageDownloads, settings: pageSettings }[name] || pageNew)(tab));
+    tab.page.replaceChildren(({ newtab: pageNew, history: pageHistory, bookmarks: pageBookmarks, downloads: pageDownloads, passwords: pagePasswords, settings: pageSettings }[name] || pageNew)(tab));
     tab.page.scrollTop = top; if (typing) { const i = tab.page.querySelector('input[type=search]'); i?.focus(); i?.setSelectionRange(typing.selectionStart, typing.selectionEnd); }
 }
 function pageNew(tab) {
@@ -576,16 +641,18 @@ const pageDownloads = () => wrap('Downloads', h('div', { class: 'row' }, h('butt
 function pageSettings(tab) {
     const s = S(), set = (label, hint, control) => h(control.tagName === 'BUTTON' ? 'div' : 'label', { class: 'set' }, h('span', {}, h('b', {}, label), hint && h('small', {}, hint)), control);
     const toggle = (key) => h('input', { type: 'checkbox', class: 'sw-t', checked: s[key], onchange: (e) => setSetting(key, e.target.checked) }), pick = (key, options, num) => h('select', { onchange: (e) => setSetting(key, num ? Number(e.target.value) : e.target.value) }, options.map(([v, l]) => h('option', { value: String(v), selected: v === s[key] }, l)));
-    const def = h('button', { type: 'button', class: 'b', onclick: async () => { await native.call('default-browser', { set: true }); setTimeout(check, 1500); } }, 'Make default'), about = h('small', {}), perms = h('div', {});
+    const def = h('button', { type: 'button', class: 'b', onclick: async () => { await native.call('default-browser', { set: true }); setTimeout(check, 1500); } }, 'Make default'), about = h('small', {}), lists = h('span', {}), lockNote = h('span', {}, 'Also locks when your Mac sleeps or its screen locks'), perms = h('div', {});
     const check = async () => { if (await native.call('default-browser')) { def.textContent = 'Talio is your default'; def.disabled = true; } };
     const drawPerms = (all) => perms.replaceChildren(...Object.entries(all).map(([origin, p]) => h('div', { class: 'item' }, h('span', { class: 'open' }, h('span', {}, origin), h('small', {}, Object.entries(p).map(([k, v]) => `${k}: ${v ? 'allowed' : 'blocked'}`).join(', '))), h('button', { type: 'button', class: 'b', onclick: async () => drawPerms(await native.call('forget-permission', { origin })) }, 'Reset'))), ...(Object.keys(all).length ? [] : [h('p', { class: 'hint' }, 'No sites have saved permissions.')]));
-    check(); native.call('permissions').then(drawPerms); native.call('about').then(a => { about.textContent = `Talio ${a.version}, based on Chromium ${a.chromium}`; });
+    const drawLists = () => native.call('safety').then(s => { lists.textContent = s.updated ? `${s.dangerous.toLocaleString()} suspected dangerous sites, ${s.ads.toLocaleString()} ad services and ${s.trackers.toLocaleString()} trackers. Updated ${new Date(s.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Ads and trackers from EasyList and EasyPrivacy by the EasyList authors (easylist.to).` : s.busy ? 'Downloading for the first time...' : 'Not downloaded yet. You are not protected from dangerous sites until this is done.'; });
+    native.call('lock-state').then(s => { if (s && !s.available) lockNote.textContent = 'Needs a Mac with Touch ID'; });
+    drawLists(); check(); native.call('permissions').then(drawPerms); native.call('about').then(a => { about.textContent = `Talio ${a.version}, based on Chromium ${a.chromium}`; });
     return wrap('Browser settings', PRIVATE && h('p', { class: 'hint' }, 'Changes made in a private window are not kept.'),
         h('h2', {}, 'Appearance'), h('div', { class: 'card' }, set('Theme', 'Also tells websites which theme you prefer', pick('theme', [['system', 'Same as Mac'], ['light', 'Light'], ['dark', 'Dark']])), set('Vertical tabs', 'Show tabs down the side', toggle('vertical')), set('Bookmarks bar', null, toggle('bar')), set('Home button', null, toggle('home'))),
         h('h2', {}, 'Start and search'), h('div', { class: 'card' }, set('When Talio starts', null, pick('startup', [['restore', 'Continue where I left off'], ['newtab', 'Open a new tab'], ['home', 'Open Talio Suite']])), set('Search engine', null, pick('engine', Object.keys(ENGINES).map(e => [e, e]))), set('Default browser', 'Open web links from other apps in Talio', def), set('Translate pages into', 'Uses Google Translate, which receives the page address', pick('language', Object.entries(LANGUAGES)))),
-        h('h2', {}, 'Privacy'), h('div', { class: 'card' }, set('Block trackers', 'Stops common advertising and tracking services. It is a short list, not a full ad blocker.', toggle('trackers')), set('Ask sites not to sell or share my data', 'Sends the Global Privacy Control signal', toggle('gpc')), set('Clear browsing data', 'History, cookies, cache and downloads', h('button', { type: 'button', class: 'b', onclick: () => run('clear') }, 'Clear...'))),
+        h('h2', {}, 'Privacy'), h('div', { class: 'card' }, set('Warn about dangerous sites', 'Checked on this Mac. The addresses you visit are not sent anywhere.', toggle('safe')), set('Always use encrypted connections', 'Asks before opening a site that has none', toggle('secure')), set('Block ads', 'Stops known advertising services. Ads that sites host themselves can still appear.', toggle('ads')), set('Block trackers', 'Stops services that follow you between sites', toggle('trackers')), set('Lock Talio when not in use', lockNote, pick('lock', [[0, 'Never'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [30, 'After 30 minutes']], true)), set('Protection lists', lists, h('button', { type: 'button', class: 'b', onclick: async (e) => { e.currentTarget.disabled = true; showToast(await native.call('update-safety') ? 'Protection lists updated' : 'Some lists could not be updated'); drawLists(); } }, 'Update now')), set('Offer to save passwords', null, toggle('passwords')), set('Saved passwords', 'View, add, import and delete', h('button', { type: 'button', class: 'b', onclick: () => openPage('passwords') }, 'Manage...')), set('Ask sites not to sell or share my data', 'Sends the Global Privacy Control signal', toggle('gpc')), set('Clear browsing data', 'History, cookies, cache and downloads', h('button', { type: 'button', class: 'b', onclick: () => run('clear') }, 'Clear...'))),
         h('h2', {}, 'Site permissions'), perms, h('h2', {}, 'Downloads and performance'), h('div', { class: 'card' }, set('Ask where to save each file', 'Otherwise files go to your Downloads folder', toggle('askDownload')), set('Put inactive tabs to sleep', 'Saves memory. Sleeping tabs reload when you return to them.', pick('sleep', [[0, 'Never'], [30, 'After 30 minutes'], [120, 'After 2 hours'], [360, 'After 6 hours']], true))),
-        h('h2', {}, 'About'), h('div', { class: 'card' }, h('div', { class: 'set' }, h('span', {}, h('b', {}, 'Talio Browser'), about, h('small', {}, 'Not included: password saving, extensions, sync, and warnings about dangerous sites. Talio does not update itself, so install new versions to get security fixes.')))));
+        h('h2', {}, 'About'), h('div', { class: 'card' }, h('div', { class: 'set' }, h('span', {}, h('b', {}, 'Talio Browser'), about, h('small', {}, 'Not included: extensions and sync. Talio does not update itself, so install new versions to get security fixes.')))));
 }
 async function clearData() {
     const box = (name, label, hint) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', name, checked: true }), h('span', {}, label, hint && h('small', {}, hint)));
@@ -606,7 +673,7 @@ function mainMenu() {
     const m = (label, name, opt = {}) => item(label, () => run(name), { ...opt, disabled: opt.web && !web });
     openPopup(menuBtn, [m('New tab', 'new-tab', { icon: 'plus', keys: '⌘T' }), m('New window', 'new-window', { icon: 'page', keys: '⌘N' }), m('New private window', 'private', { icon: 'mask', keys: '⇧⌘N' }), line(),
         h('div', { class: 'zm' }, 'Zoom', h('button', { type: 'button', class: 'b', disabled: !web, onclick: zz(-1) }, '−'), z, h('button', { type: 'button', class: 'b', disabled: !web, onclick: zz(1) }, '+'), h('button', { type: 'button', class: 'b', onclick: () => { closePopup(); toggleBrowserFullscreen(); } }, 'Full screen')), line(),
-        m('Bookmarks', 'bookmarks', { icon: 'star', keys: '⌥⌘B' }), m('Add to reading list', 'reading-list', { icon: 'book', web: true }), m('History', 'history', { icon: 'clock', keys: '⌘Y' }), m('Downloads', 'downloads', { icon: 'download', keys: '⇧⌘J' }), line(),
+        m('Bookmarks', 'bookmarks', { icon: 'star', keys: '⌥⌘B' }), m('Add to reading list', 'reading-list', { icon: 'book', web: true }), m('History', 'history', { icon: 'clock', keys: '⌘Y' }), m('Downloads', 'downloads', { icon: 'download', keys: '⇧⌘J' }), m('Passwords', 'passwords', { icon: 'key' }), line(),
         m('Find in page', 'find', { icon: 'search', keys: '⌘F', web: true }), m('Reading mode', 'reader', { icon: 'book', keys: '⌥⌘R', web: true }), m('Translate page', 'translate', { web: true }), m('Split view', 'split', { icon: 'split', keys: '⇧⌘S' }), m('Pop out video', 'pip', { web: true }), m('Take screenshot', 'screenshot', { web: true }), line(),
         m('Print...', 'print', { keys: '⌘P', web: true }), m('Save as PDF...', 'save-pdf', { web: true }), m('Save page as...', 'save-page', { keys: '⌘S', web: true }), m('Copy page link', 'copy-link', { web: true }), m('Developer tools', 'devtools', { keys: '⌥⌘I', web: true }), line(),
         m('Clear browsing data...', 'clear', { keys: '⇧⌘⌫' }), m('Settings', 'settings', { icon: 'gear', keys: '⌘,' })], 'menu');
@@ -624,7 +691,7 @@ const COMMANDS = {
     'zoom-in': () => zoom(1), 'zoom-out': () => zoom(-1), 'zoom-reset': () => zoom(0), split: () => split(), vertical: () => setSetting('vertical', !S().vertical), 'toggle-bar': () => setSetting('bar', !S().bar), reader, translate: (t) => { if (isWeb(t.url)) newTab(`https://translate.google.com/translate?sl=auto&tl=${encodeURIComponent(S().language)}&u=${encodeURIComponent(t.url)}`, { link: true }); },
     print: (t) => t.view?.print({}, () => {}), 'save-pdf': async (t) => { const r = t.view && await native.call('save-pdf', { id: t.wcId }); if (r) showToast(`Saved ${r}`); }, 'save-page': async (t) => { const r = t.view && await native.call('save-page', { id: t.wcId }); if (r) showToast(`Saved ${r}`); }, screenshot: screenshotMenu, pip,
     devtools: (t) => t.view && (t.view.isDevToolsOpened() ? t.view.closeDevTools() : t.view.openDevTools()), source: (t) => showSource(t), bookmark: () => bookmark(), 'reading-list': () => bookmark('Reading list'), 'copy-link': (t) => navigator.clipboard.writeText(t.url).then(() => showToast('Link copied')),
-    bookmarks: () => openPage('bookmarks'), history: () => openPage('history'), downloads: () => openPage('downloads'), settings: () => openPage('settings'), clear: clearData, 'tab-search': tabSearch, 'next-tab': () => step(1), 'previous-tab': () => step(-1), 'tab-number': (_t, a) => { const t = a.n === 9 ? tabs.at(-1) : tabs[a.n - 1]; if (t) select(t.id); },
+    bookmarks: () => openPage('bookmarks'), history: () => openPage('history'), downloads: () => openPage('downloads'), passwords: () => openPage('passwords'), settings: () => openPage('settings'), clear: clearData, 'tab-search': tabSearch, 'next-tab': () => step(1), 'previous-tab': () => step(-1), 'tab-number': (_t, a) => { const t = a.n === 9 ? tabs.at(-1) : tabs[a.n - 1]; if (t) select(t.id); },
     launcher: () => { if (KIND === 'main') window.closeFullBrowser(); }, search: (_t, a) => newTab(searchUrl(a.text), { link: true }), speak: (_t, a) => speak([a.text])
 };
 async function showSource(t) {
@@ -633,6 +700,7 @@ async function showSource(t) {
 }
 const browserOpen = () => !root.classList.contains('hidden');
 function run(name, arg = {}) {
+    if (cover) return;
     if (!browserOpen()) { // shortcuts pressed on the launcher screens
         if (name === 'close-tab') return native.call('close-window');
         if (['launcher', 'stop', 'back', 'forward', 'reload', 'print', 'bookmark'].includes(name)) return;
@@ -641,13 +709,13 @@ function run(name, arg = {}) {
     const t = active(); if (t) COMMANDS[name]?.(t, arg);
 }
 native.on('command', (c) => run(c.name, c));
-native.on('open-tab', ({ url, background, split: inSplit }) => { if (!isWeb(url) && !/^file:.*\.(html?|pdf)$/i.test(url)) return; showBrowser(); if (inSplit) { const t = newTab(url, { link: true, background: true }), p = pairOf(activeId); if (p) unsplit(p); split(t.id); } else newTab(url, { background, link: true }); });
+native.on('open-tab', ({ url, background, split: inSplit }) => { if (cover) return; if (!isWeb(url) && !/^file:.*\.(html?|pdf)$/i.test(url)) return; showBrowser(); if (inSplit) { const t = newTab(url, { link: true, background: true }), p = pairOf(activeId); if (p) unsplit(p); split(t.id); } else newTab(url, { background, link: true }); });
 
 // ---------- connecting to the launcher ----------
-function showBrowser() { if (!browserOpen()) switchTab('browser'); }
+function showBrowser() { if (cover) return; if (!browserOpen()) switchTab('browser'); }
 function applySettings() {
     const s = S(); root.classList.toggle('vertical', s.vertical); root.classList.toggle('narrow', s.vertical && s.narrow); homeBtn.hidden = !s.home;
-    native.call('set-prefs', { theme: s.theme, trackers: s.trackers, gpc: s.gpc, askDownload: s.askDownload }); drawBar(); draw(); syncBar(); refreshPages('settings'); refreshPages('newtab');
+    native.call('set-prefs', { theme: s.theme, trackers: s.trackers, ads: s.ads, secure: s.secure, lock: s.lock, safe: s.safe, passwords: s.passwords, gpc: s.gpc, askDownload: s.askDownload }); drawBar(); draw(); syncBar(); refreshPages('settings'); refreshPages('newtab');
 }
 window.openInBrowser = (url) => { showBrowser(); const have = tabs.find(t => t.url === url); if (have) select(have.id); else if (active()?.url === 'talio://newtab') go(url); else newTab(url); };
 window.openBrowserSettingsModal = () => openPage('settings');

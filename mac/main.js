@@ -1,14 +1,15 @@
-const { app, BrowserWindow, ClipboardItem, Menu, clipboard, dialog, ipcMain, nativeTheme, protocol, session, shell, systemPreferences, webContents } = require('electron');
+const { app, BrowserWindow, ClipboardItem, Menu, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, protocol, session, shell, systemPreferences, webContents } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const TRACKERS = new Set(require('./trackers.json'));
+const safety = require('./safety.js');
+const vault = require('./vault.js');
 
 const PARTITION = 'persist:orbit';
 const LAUNCHER = 'talio-app://launcher/';
 const isMac = process.platform === 'darwin';
 const isWeb = (url) => /^https?:\/\//i.test(url);
 const windows = new Map(); // webContents id -> { win, partition, isPrivate }
-const prefs = { theme: 'system', trackers: true, gpc: true, askDownload: false };
+const prefs = { theme: 'system', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false };
 let privateCount = 0;
 let pendingUrls = [];
 
@@ -77,7 +78,7 @@ function createWindow({ kind = 'main', url = '' } = {}) {
         return { action: 'deny' };
     });
     win.webContents.on('will-attach-webview', (event, webPrefs, params) => {
-        delete webPrefs.preload;
+        webPrefs.preload = path.join(__dirname, 'guest.js'); // finds and fills login fields; websites cannot reach it
         Object.assign(webPrefs, { nodeIntegration: false, nodeIntegrationInSubFrames: false, contextIsolation: true, sandbox: true, webSecurity: true, allowRunningInsecureContent: false, plugins: true });
         if (params.partition !== partition) event.preventDefault();
     });
@@ -110,12 +111,20 @@ function setupGuest(contents, entry) {
         child.webContents.on('will-navigate', blockOddSchemes);
     });
     contents.on('will-navigate', blockOddSchemes);
+    contents.on('did-fail-load', (_event, _code, description, url, isMainFrame) => { if (isMainFrame) pageFailed(contents, description, url); });
     contents.on('did-start-navigation', (event) => {
         if (!event.isMainFrame || event.isSameDocument) return;
         blockedCount.set(contents, 0);
         sendTo(entry, 'blocked', { id: contents.id, count: 0 });
     });
     contents.on('context-menu', (_event, p) => showPageMenu(contents, entry, p));
+}
+// Failures come from the page and from the network layer, because a page that fails on its very first load reports nothing itself
+function pageFailed(contents, error, url) {
+    const entry = ownerOf(contents), name = String(error).replace(/^net::/, '');
+    if (!entry || !name || name === 'ERR_ABORTED') return;
+    if (!contents.getURL()) setImmediate(() => { if (!contents.isDestroyed()) contents.loadURL('about:blank').catch(() => {}); }); // gives a new tab something to attach the message to
+    sendTo(entry, 'load-failed', { guest: contents.id, error: name, validatedURL: url, danger: name === 'ERR_BLOCKED_BY_CLIENT' && prefs.safe && safety.isDanger(hostName(url)) });
 }
 function blockOddSchemes(event) {
     if (/^(https?|about|blob):/i.test(event.url)) return;
@@ -164,6 +173,7 @@ function showPageMenu(contents, entry, p) {
     Menu.buildFromTemplate(items).popup({ window: entry.win });
 }
 
+const RISKY = /\.(app|dmg|pkg|mpkg|command|sh|zsh|bash|tool|scpt|scptd|applescript|workflow|action|terminal|jar|js|py|rb|pl|mobileconfig|exe|msi|bat|cmd|ps1|vbs|iso|docm|xlsm|pptm|xlam|webloc|inetloc|fileloc)$/i;
 const askPathFor = new Set();
 function saveAs(contents, url) { askPathFor.add(url); contents.downloadURL(url); }
 
@@ -191,11 +201,12 @@ function freePath(name) {
     for (let i = 1; fs.existsSync(file) || [...downloads.values()].some(d => d.state === 'progressing' && d.path === file); i++) file = path.join(app.getPath('downloads'), `${base} (${i})${ext}`);
     return file;
 }
+const hostName = (url) => { try { return new URL(url).hostname; } catch { return ''; } };
+const topUrl = (details) => { try { return details.frame?.top?.url || ''; } catch { return ''; } }; // the frame may already be gone
 const siteOf = (host) => host.split('.').slice(-2).join('.');
-function isTracker(host) {
-    for (let h = host; h.includes('.'); h = h.slice(h.indexOf('.') + 1)) if (TRACKERS.has(h)) return true;
-    return false;
-}
+const allowedPlain = new Map(); // partition -> sites opened without encryption on request
+const isLocal = (host) => /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/.test(host) || /\.(local|test|internal)$/.test(host) || !host.includes('.');
+const allowedDanger = new Map(); // partition -> sites the person chose to open anyway
 
 function configureSession(ses, isPrivate) {
     if (configured.has(ses)) return;
@@ -216,18 +227,28 @@ function configureSession(ses, isPrivate) {
     });
 
     ses.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, done) => {
-        if (!prefs.trackers || details.resourceType === 'mainFrame' || !details.webContentsId) return done({});
         try {
-            const host = new URL(details.url).hostname;
-            if (!isTracker(host)) return done({});
-            const contents = webContents.fromId(details.webContentsId);
-            const top = new URL(contents.getURL()).hostname;
-            if (siteOf(host) === siteOf(top)) return done({});
-            const count = (blockedCount.get(contents) || 0) + 1;
-            blockedCount.set(contents, count);
-            sendTo(ownerOf(contents), 'blocked', { id: details.webContentsId, count });
+            const host = new URL(details.url).hostname, frame = details.resourceType === 'mainFrame' || details.resourceType === 'subFrame';
+            // A dangerous site is stopped before anything is loaded from it
+            if (frame && prefs.safe && safety.isDanger(host) && !allowedDanger.get(partition)?.has(host)) return done({ cancel: true });
+            // Pages open over an encrypted connection. If the site has none, the person is asked first.
+            if (details.resourceType === 'mainFrame' && prefs.secure && details.method === 'GET' && details.url.startsWith('http:') && !isLocal(host) && !allowedPlain.get(partition)?.has(host)) return done({ redirectURL: details.url.replace(/^http:/, 'https:').replace(/^(https:\/\/[^/]+):80(?=\/|$)/, '$1') });
+            if (details.resourceType === 'mainFrame' || !((prefs.trackers && safety.isTracker(host)) || (prefs.ads && safety.isAd(host)))) return done({});
+            // A site's own requests are allowed. If it is not yet known which page is asking, the request is stopped.
+            const contents = details.webContentsId ? webContents.fromId(details.webContentsId) : null;
+            const top = hostName(topUrl(details)) || hostName(contents?.getURL() || '') || hostName(details.referrer || '');
+            if (top && siteOf(host) === siteOf(top)) return done({});
+            if (contents) {
+                const count = (blockedCount.get(contents) || 0) + 1;
+                blockedCount.set(contents, count);
+                sendTo(ownerOf(contents), 'blocked', { id: contents.id, count });
+            }
             return done({ cancel: true });
         } catch { return done({}); }
+    });
+    ses.webRequest.onErrorOccurred({ urls: ['*://*/*'] }, (details) => {
+        const contents = details.resourceType === 'mainFrame' && details.webContentsId ? webContents.fromId(details.webContentsId) : null;
+        if (contents) pageFailed(contents, details.error, details.url);
     });
     ses.webRequest.onBeforeSendHeaders({ urls: ['*://*/*'] }, (details, done) => {
         if (prefs.gpc) { details.requestHeaders['Sec-GPC'] = '1'; details.requestHeaders.DNT = '1'; }
@@ -285,6 +306,7 @@ function handle(name, fn) {
     ipcMain.handle(name, (event, arg) => {
         const entry = windows.get(event.sender.id);
         if (!entry || event.senderFrame !== event.sender.mainFrame || !event.senderFrame.url.startsWith(LAUNCHER)) return null;
+        if (locked && !['lock-state', 'unlock-app', 'set-prefs', 'ready', 'downloads', 'close-window'].includes(name)) return null;
         return fn(entry, arg ?? {}, event);
     });
 }
@@ -303,7 +325,8 @@ const cleanName = (s) => (String(s || 'page').replace(/[\\/:*?"<>|\n\r]+/g, ' ')
 handle('new-window', (_e, { kind, url }) => { createWindow({ kind: kind === 'private' ? 'private' : 'window', url: isWeb(url || '') ? url : '' }); });
 handle('close-window', (entry) => entry.win.close());
 handle('set-prefs', (_e, next) => {
-    for (const key of ['trackers', 'gpc', 'askDownload']) if (typeof next[key] === 'boolean') prefs[key] = next[key];
+    for (const key of ['trackers', 'ads', 'secure', 'safe', 'passwords', 'gpc', 'askDownload']) if (typeof next[key] === 'boolean') prefs[key] = next[key];
+    if ([0, 5, 15, 30].includes(next.lock)) prefs.lock = next.lock;
     if (['system', 'light', 'dark'].includes(next.theme)) nativeTheme.themeSource = prefs.theme = next.theme;
 });
 handle('clear-browsing-data', async (entry, { cookies, cache, origin }) => {
@@ -322,7 +345,13 @@ handle('download-action', async (entry, { id, action }) => {
     if (item && action === 'resume') { item.resume(); record.paused = false; }
     if (item && action === 'cancel') item.cancel();
     if (action === 'show') shell.showItemInFolder(record.path);
-    if (action === 'open' && record.state === 'completed') return (await shell.openPath(record.path)) || '';
+    if (action === 'open' && record.state === 'completed') {
+        if (RISKY.test(record.path)) {
+            const { response } = await dialog.showMessageBox(entry.win, { type: 'warning', message: `Open "${record.name}"?`, detail: `This type of file can install or change software on your Mac. Only open it if you trust ${hostName(record.url) || 'where it came from'}.`, buttons: ['Cancel', 'Open'], defaultId: 0, cancelId: 0 });
+            if (response !== 1) return '';
+        }
+        return (await shell.openPath(record.path)) || '';
+    }
     if (action === 'remove' && !item) downloads.delete(id);
     downloadsChanged(true);
 });
@@ -383,6 +412,115 @@ handle('default-browser', (_e, { set }) => {
     if (set) { app.setAsDefaultProtocolClient('http'); app.setAsDefaultProtocolClient('https'); }
     return app.isDefaultProtocolClient('https');
 });
+handle('safety', () => safety.status());
+handle('update-safety', () => safety.update(true));
+handle('allow-plain', (entry, { url }) => { const host = hostName(url); if (!allowedPlain.has(entry.partition)) allowedPlain.set(entry.partition, new Set()); if (host) allowedPlain.get(entry.partition).add(host); });
+handle('allow-danger', (entry, { url }) => {
+    try { const host = new URL(url).hostname; if (!allowedDanger.has(entry.partition)) allowedDanger.set(entry.partition, new Set()); allowedDanger.get(entry.partition).add(host); } catch { /* not an address */ }
+});
+
+// ---------- passwords ----------
+// The launcher page only ever gets site names and usernames, unless the person asks to see one password.
+let unlockedUntil = 0;
+async function unlock(entry, reason) {
+    if (Date.now() < unlockedUntil) return true;
+    if (isMac && systemPreferences.canPromptTouchID()) {
+        try { await systemPreferences.promptTouchID(reason); } catch { return false; }
+    } else {
+        const { response } = await dialog.showMessageBox(entry.win, { type: 'question', message: `Allow Talio to ${reason}?`, detail: 'Touch ID is not available on this Mac.', buttons: ['Allow', 'Cancel'], defaultId: 1, cancelId: 1 });
+        if (response !== 0) return false;
+    }
+    unlockedUntil = Date.now() + 60000;
+    return true;
+}
+// Locks the launcher when the Mac has not been used for a while, or is locked or put to sleep
+let locked = false;
+function lockAll() {
+    if (locked || !prefs.lock || !(isMac && systemPreferences.canPromptTouchID())) return;
+    locked = true; unlockedUntil = 0;
+    writeJson('locked.json', true); // quitting and opening again does not unlock
+    for (const entry of windows.values()) sendTo(entry, 'locked', true);
+}
+setInterval(() => { if (prefs.lock && powerMonitor.getSystemIdleTime() >= prefs.lock * 60) lockAll(); }, 15000);
+handle('lock-state', () => ({ locked, available: isMac && systemPreferences.canPromptTouchID() }));
+handle('unlock-app', async (entry) => {
+    if (locked) { if (!await unlock(entry, 'unlock Talio')) return false; locked = false; writeJson('locked.json', false); }
+    for (const e of windows.values()) sendTo(e, 'locked', false);
+    return true;
+});
+const canHoldPasswords = (origin) => origin.startsWith('https://') || /^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(origin);
+const waitingLogins = new Map(); // guest id -> { origin, username, password }
+function guestEvent(event) {
+    const entry = ownerOf(event.sender);
+    if (!entry || !event.senderFrame || event.senderFrame !== event.sender.mainFrame) return null;
+    const origin = normalOrigin(event.senderFrame.url);
+    return canHoldPasswords(origin) ? { entry, origin, guest: event.sender.id } : null;
+}
+ipcMain.on('guest-field', (event, field) => {
+    const from = guestEvent(event);
+    if (!from) return;
+    const accounts = vault.forOrigin(from.origin).map(({ id, username }) => ({ id, username }));
+    const fresh = field?.fresh === true && prefs.passwords && !from.entry.isPrivate;
+    if (accounts.length || fresh) sendTo(from.entry, 'login-field', { guest: from.guest, accounts, fresh, x: Number(field.x) || 0, y: Number(field.y) || 0 });
+});
+ipcMain.on('guest-typing', (event) => sendTo(ownerOf(event.sender), 'login-done', {}));
+ipcMain.on('guest-login', (event, login) => {
+    const from = guestEvent(event);
+    if (!from || from.entry.isPrivate || !prefs.passwords || typeof login?.password !== 'string' || !login.password || login.password.length > 2000) return;
+    const username = String(login.username || '').slice(0, 500), { origin, guest, entry } = from;
+    if (vault.never(origin)) return;
+    const same = vault.forOrigin(origin).find(i => i.username === username);
+    if (same?.password === login.password) return;
+    const waitingLogin = { origin, username, password: login.password };
+    waitingLogins.set(guest, waitingLogin);
+    setTimeout(() => { if (waitingLogins.get(guest) === waitingLogin) sendTo(entry, 'offer-password', { guest, origin, username, update: !!same }); }, 1500);
+    setTimeout(() => { if (waitingLogins.get(guest) === waitingLogin) waitingLogins.delete(guest); }, 120000);
+});
+handle('answer-password', (entry, { guest, answer }) => {
+    const login = waitingLogins.get(guest);
+    if (!login || entry.isPrivate) return false;
+    waitingLogins.delete(guest);
+    if (answer === 'never') vault.addNever(login.origin);
+    return answer === 'save' ? vault.put(login) : true;
+});
+handle('fill-password', async (entry, { guest, id, fresh }) => {
+    const contents = guestOf(entry, guest);
+    if (!contents) return false;
+    const origin = normalOrigin(contents.mainFrame.url);
+    if (!canHoldPasswords(origin)) return false;
+    if (fresh) { contents.mainFrame.send('fill', { origin, password: vault.generate(), fresh: true }); return true; }
+    const item = vault.get(id);
+    if (item?.origin !== origin || !await unlock(entry, `fill in your password for ${new URL(origin).host}`)) return false;
+    if (contents.isDestroyed() || normalOrigin(contents.mainFrame.url) !== origin) return false; // the page changed while asking
+    contents.mainFrame.send('fill', { origin, username: item.username, password: item.password });
+    vault.used(id);
+    return true;
+});
+handle('passwords', () => ({ state: vault.status(), items: vault.list() }));
+handle('show-password', async (entry, { id }) => (await unlock(entry, 'show a saved password')) ? vault.get(id)?.password ?? null : null);
+handle('copy-password', async (entry, { id }) => {
+    const item = vault.get(id);
+    if (!item || !await unlock(entry, 'copy a saved password')) return false;
+    await clipboard.writeText(item.password);
+    setTimeout(async () => { if (await clipboard.readText() === item.password) clipboard.clear(); }, 60000);
+    return true;
+});
+handle('save-password', async (entry, { id, url, username, password }) => {
+    if (id) return (await unlock(entry, 'change a saved password')) && vault.edit(id, { username, password });
+    const origin = normalOrigin(url);
+    return canHoldPasswords(origin) && !!password && vault.put({ origin, username, password });
+});
+handle('delete-password', async (entry, { id }) => { if (!await unlock(entry, 'delete a saved password')) return false; vault.remove(id); return true; });
+handle('make-password', () => vault.generate());
+let importedFile = null;
+handle('import-passwords', async (entry) => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(entry.win, { properties: ['openFile'], filters: [{ name: 'Passwords (CSV)', extensions: ['csv'] }] });
+    if (canceled || !filePaths[0] || (await fs.promises.stat(filePaths[0])).size > 20e6) return null;
+    const count = vault.importCsv(await fs.promises.readFile(filePaths[0], 'utf8'));
+    importedFile = count === null ? null : filePaths[0];
+    return { count, name: path.basename(filePaths[0]) };
+});
+handle('trash-import', async () => { if (importedFile) await shell.trashItem(importedFile); importedFile = null; return true; });
 handle('about', () => ({ version: app.getVersion(), chromium: process.versions.chrome }));
 
 // ---------- menu bar and keyboard shortcuts ----------
@@ -406,7 +544,7 @@ function buildMenu() {
             cmd('Vertical Tabs', 'vertical', 'CmdOrCtrl+Shift+E'), cmd('Split View', 'split', 'CmdOrCtrl+Shift+S'), cmd('Reading Mode', 'reader', 'CmdOrCtrl+Alt+R'), cmd('Show Bookmarks Bar', 'toggle-bar', 'CmdOrCtrl+Shift+B'), { type: 'separator' },
             cmd('View Page Source', 'source', 'CmdOrCtrl+Alt+U'), cmd('Developer Tools', 'devtools', isMac ? 'Cmd+Alt+I' : 'Ctrl+Shift+I'), { type: 'separator' }, { role: 'togglefullscreen' }] },
         { label: 'History', submenu: [cmd('Back', 'back', 'CmdOrCtrl+['), cmd('Forward', 'forward', 'CmdOrCtrl+]'), { type: 'separator' }, cmd('Show History', 'history', isMac ? 'Cmd+Y' : 'Ctrl+H'), cmd('Clear Browsing Data...', 'clear', 'CmdOrCtrl+Shift+Backspace')] },
-        { label: 'Bookmarks', submenu: [cmd('Bookmark This Tab', 'bookmark', 'CmdOrCtrl+D'), cmd('Bookmark Manager', 'bookmarks', 'CmdOrCtrl+Alt+B'), cmd('Downloads', 'downloads', 'CmdOrCtrl+Shift+J')] },
+        { label: 'Bookmarks', submenu: [cmd('Bookmark This Tab', 'bookmark', 'CmdOrCtrl+D'), cmd('Bookmark Manager', 'bookmarks', 'CmdOrCtrl+Alt+B'), cmd('Downloads', 'downloads', 'CmdOrCtrl+Shift+J'), cmd('Passwords', 'passwords')] },
         { label: 'Tab', submenu: [cmd('Next Tab', 'next-tab', 'Ctrl+Tab'), cmd('Previous Tab', 'previous-tab', 'Ctrl+Shift+Tab'), cmd('Search Tabs...', 'tab-search', 'CmdOrCtrl+Shift+A'), cmd('Open Location...', 'location', 'CmdOrCtrl+L'), { type: 'separator' }, cmd('Apps Launcher', 'launcher', 'CmdOrCtrl+Shift+L'),
             ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => hidden(cmd(`Tab ${n}`, 'tab-number', `CmdOrCtrl+${n}`, { n })))] },
         { role: 'windowMenu' }
@@ -443,6 +581,10 @@ app.whenReady().then(() => {
     for (const d of readJson('downloads.json', [])) downloads.set(d.id, { ...d, state: d.state === 'progressing' ? 'interrupted' : d.state, paused: false });
     session.defaultSession.setPermissionRequestHandler((_c, permission, done) => done(AUTO_ALLOW.has(permission)));
     session.defaultSession.setPermissionCheckHandler((_c, permission) => AUTO_ALLOW.has(permission));
+    locked = readJson('locked.json', false) === true && isMac && systemPreferences.canPromptTouchID();
+    powerMonitor.on('lock-screen', lockAll); powerMonitor.on('suspend', lockAll);
+    vault.start(dataFile('passwords.bin'));
+    safety.start({ dir: app.getPath('userData'), fetcher: (url, options) => session.defaultSession.fetch(url, options), onChange: () => { for (const entry of windows.values()) sendTo(entry, 'safety', safety.status()); } });
     buildMenu();
     createWindow();
     app.on('activate', () => { if (!windows.size) createWindow(); });

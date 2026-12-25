@@ -26,10 +26,11 @@ The Mac app has its own full browser in place of the web version's preview.
 - **Bookmarks:** bar, folders, reading list, and import or export with Chrome and Edge
 - **History and downloads:** pause, resume and cancel downloads
 - **Page tools:** find, zoom per site, reading mode, read aloud, translate, screenshots, save as PDF, print, picture-in-picture, page source and developer tools
-- **Privacy:** private windows, a basic tracker blocker, permission questions for each site, and clearing cookies and cache
+- **Privacy:** private windows, ad and tracker blocking, permission questions for each site, and clearing cookies and cache
+- **Passwords:** save, fill, generate, and import from Chrome or Edge
 - **Settings:** theme, search engine, startup, and default browser
 
-Not included: password saving, extensions, sync, and warnings about dangerous sites. Websites cannot get your location.
+Not included: extensions and sync. Websites cannot get your location.
 
 ## Security
 
@@ -37,6 +38,13 @@ Not included: password saving, extensions, sync, and warnings about dangerous si
 - The built app cannot be used to run other scripts or be opened with a debugger from outside.
 - Cookies are encrypted with a key in the Mac's Keychain. macOS may ask you to allow this, and asks again after installing a new build until the app has an Apple Developer signature.
 - The app will not start if its own files were changed.
+- Suspected dangerous sites are stopped before they load. Lists are downloaded daily and checked on the Mac, so visited addresses are not sent anywhere.
+- Sites without encryption open only after the person agrees, and risky downloads ask before they open.
+- Passwords are encrypted with a key in the Keychain and filled only on the site they were saved for, after Touch ID. On a Mac without Touch ID, a simple question is shown instead.
+- Talio locks after 15 minutes without use, and when the Mac sleeps or locks (needs Touch ID).
+
+This lowers risk but does not make the app safe against everything. It is not antivirus software, and it has not had an independent security review. Do not connect payroll or HR data before sign-in, staff roles and that review are in place.
+
 - Version 1.2.0 keeps its data in a safer place, so bookmarks, history, settings and notes from 1.1.0 and earlier are not carried over. Export bookmarks first if you need them.
 
 **Keep it updated.** The browser is built on Chromium through Electron and does not update itself. To get security fixes, run `npm audit`, then `npm install electron@latest --save-dev --save-exact` regularly and build again.
@@ -49,9 +57,19 @@ The VPN, app installs and updates are still simulated. See the [main README](../
 | --- | --- |
 | `main.js` | Windows, menus, downloads, permissions and security rules |
 | `preload.js` | The fixed list of requests the launcher page can make. Websites never get it |
-| `trackers.json` | Tracking services the browser blocks |
+| `guest.js` | Finds and fills login fields. Websites cannot see or call it |
+| `vault.js` | Saved passwords |
+| `safety.js`, `safety-worker.js`, `safety-hash.js` | Dangerous-site, ad and tracker lists |
+| `trackers.json` | Trackers blocked before the first list download |
 | `build-page.js` | Turns `../index.html` into the app's page |
 | `src/` | The browser (`browser.js`, `browser.css`) and the style source |
 | `pack.mjs` | Creates the universal Mac app |
 | `harden.mjs` | Turns off developer switches, turns on cookie encryption and tamper checks, and removes unused languages |
 | `build/icon.icns` | App icon |
+
+## Lists used
+
+Downloaded by the app from their own sites, not stored in this repository.
+
+- [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) and [PhishDestroy](https://github.com/phishdestroy/destroylist), MIT License
+- EasyList and EasyPrivacy by [the EasyList authors](https://easylist.to/), GPLv3 or CC BY-SA 3.0
