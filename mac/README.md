@@ -16,12 +16,22 @@ The app is written to `dist/Talio-darwin-universal`. It is one universal app tha
 
 The app is not registered with Apple, so other Macs block it the first time. Go to System Settings > Privacy & Security and click **Open Anyway**. Removing that warning needs an Apple Developer account.
 
-## Differences from the web version
+## The browser
 
-- The built-in browser is a real browser view, so sites that refuse to load inside another page can open.
-- Clearing cookies and cache really clears them.
-- The InPrivate option is removed, because all tabs share one session.
-- Styles and fonts are bundled, so the launcher opens without internet.
+The Mac app has its own full browser in place of the web version's preview.
+
+- **Tabs:** groups, pinning, muting, drag to reorder, search, reopen closed, vertical tabs, sleeping tabs, and tabs restored when you restart
+- **Split view and workspaces**
+- **Address bar:** search or type an address, with suggestions from your tabs, bookmarks and history (they stay on your Mac)
+- **Bookmarks:** bar, folders, reading list, and import or export with Chrome and Edge
+- **History and downloads:** pause, resume and cancel downloads
+- **Page tools:** find, zoom per site, reading mode, read aloud, translate, screenshots, save as PDF, print, picture-in-picture, page source and developer tools
+- **Privacy:** private windows, a basic tracker blocker, permission questions for each site, and clearing cookies and cache
+- **Settings:** theme, search engine, startup, and default browser
+
+Not included: password saving, extensions, sync, and warnings about dangerous sites. Websites cannot get your location.
+
+**Keep it updated.** The browser is built on Chromium through Electron and does not update itself. To get security fixes, run `npm install electron@latest --save-dev --save-exact` regularly and build again.
 
 The VPN, app installs and updates are still simulated. See the [main README](../README.md).
 
@@ -29,9 +39,10 @@ The VPN, app installs and updates are still simulated. See the [main README](../
 
 | File | Purpose |
 | --- | --- |
-| `main.js` | App window, menus and security rules |
-| `preload.js` | Lets the page clear browsing data, and nothing else |
+| `main.js` | Windows, menus, downloads, permissions and security rules |
+| `preload.js` | The fixed list of requests the launcher page can make. Websites never get it |
+| `trackers.json` | Tracking services the browser blocks |
 | `build-page.js` | Turns `../index.html` into the app's page |
-| `src/` | Address bar and tab syncing, and the style source |
+| `src/` | The browser (`browser.js`, `browser.css`) and the style source |
 | `pack.mjs` | Creates the universal Mac app |
 | `build/icon.icns` | App icon |

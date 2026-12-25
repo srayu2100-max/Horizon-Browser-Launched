@@ -26,7 +26,7 @@ This is a prototype. These parts change what is on screen but do nothing behind 
 - **App installs and updates**, including launcher updates and update checks
 - **"Open" buttons** for every app except Enterprise Suite, including the apps in the Aegis folder
 - **Sign-in:** the login screen is turned off, and its code does not check passwords. Do not use it to protect anything.
-- **Downloads**, clearing cookies and cache, InPrivate windows, and most options in the browser settings
+- **In the web version only:** downloads, clearing cookies and cache, and most options in the browser settings. The [Mac app](mac) has a full browser where these work.
 
 ## Passwords and secrets
 

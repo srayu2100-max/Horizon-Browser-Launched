@@ -11,7 +11,17 @@ const folders = await packager({
     dir: '.', out: 'dist', name: 'Talio', platform: 'darwin', arch: 'universal',
     electronVersion: version, overwrite: true, asar: true,
     icon: 'build/icon.icns', appBundleId: 'com.talio.launcher',
-    appCategoryType: 'public.app-category.business', darwinDarkModeSupport: false,
+    appCategoryType: 'public.app-category.business', darwinDarkModeSupport: true,
+    protocols: [{ name: 'Web address', schemes: ['http', 'https'] }],
+    extendInfo: {
+        LSFileQuarantineEnabled: true, // macOS checks downloaded files before they are opened
+        NSCameraUsageDescription: 'Websites you allow can use the camera.',
+        NSMicrophoneUsageDescription: 'Websites you allow can use the microphone.',
+        CFBundleDocumentTypes: [
+            { CFBundleTypeName: 'Web page', CFBundleTypeRole: 'Viewer', LSHandlerRank: 'Alternate', LSItemContentTypes: ['public.html', 'public.xhtml'] },
+            { CFBundleTypeName: 'PDF', CFBundleTypeRole: 'Viewer', LSHandlerRank: 'Alternate', LSItemContentTypes: ['com.adobe.pdf'] }
+        ]
+    },
     ignore: [/^\/(src|build|dist|node_modules)($|\/)/, /^\/(pack\.mjs|build-page\.js|package-lock\.json|README\.md|\.gitignore)$/]
 });
 for (const folder of folders) {

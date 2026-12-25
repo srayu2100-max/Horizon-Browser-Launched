@@ -1,0 +1,670 @@
+// Talio's built-in browser. Text from websites is only ever added as text, never as HTML.
+(() => {
+'use strict';
+const native = window.talioNative;
+const params = new URLSearchParams(location.search);
+const KIND = params.get('kind') || 'main', PARTITION = params.get('partition'), PRIVATE = KIND === 'private';
+const root = document.getElementById('view-browser');
+const COLORS = { grey: '#64748b', blue: '#2563eb', red: '#dc2626', yellow: '#ca8a04', green: '#16a34a', pink: '#db2777', purple: '#9333ea', cyan: '#0891b2', orange: '#ea580c' };
+const ENGINES = { Google: 'https://www.google.com/search?q=', Bing: 'https://www.bing.com/search?q=', DuckDuckGo: 'https://duckduckgo.com/?q=', Brave: 'https://search.brave.com/search?q=', Ecosia: 'https://www.ecosia.org/search?q=' };
+const LANGUAGES = { en: 'English', lo: 'Lao', th: 'Thai', vi: 'Vietnamese', 'zh-CN': 'Chinese (Simplified)', ja: 'Japanese', ko: 'Korean', fr: 'French', de: 'German', es: 'Spanish' };
+const PAGES = { newtab: 'New Tab', history: 'History', bookmarks: 'Bookmarks', downloads: 'Downloads', settings: 'Settings' };
+const HOME = 'https://talioenterprisesuite.cloud/';
+
+// ---------- small helpers ----------
+function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+        if (v == null || v === false) continue;
+        if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+        else if (k === 'style') Object.assign(el.style, v);
+        else if (k in el && k !== 'list' && typeof v !== 'string') el[k] = v;
+        else el.setAttribute(k, v === true ? '' : v);
+    }
+    el.append(...kids.flat(9).filter(k => k != null && k !== false));
+    return el;
+}
+const ICONS = {
+    back: 'M15 19l-7-7 7-7', forward: 'M9 5l7 7-7 7', reload: 'M20 11a8 8 0 10-2.3 6M20 5v6h-6', close: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14',
+    home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.500 9.700l5.900-.8z', lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 017 0v3', warn: 'M12 4l9 16H3zM12 10v4M12 17v.1',
+    dots: 'M5 12h.01M12 12h.01M19 12h.01', search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5', download: 'M12 4v11M7 11l5 5 5-5M5 20h14', split: 'M4 5h16v14H4zM12 5v14', book: 'M12 6c-2-1.500-5-2-8-2v14c3 0 6 .5 8 2 2-1.500 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14',
+    apps: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z', side: 'M4 5h16v14H4zM9 5v14', down: 'M6 9l6 6 6-6', sound: 'M5 9v6h4l5 4V5L9 9zM17 9a4 4 0 010 6', mute: 'M5 9v6h4l5 4V5L9 9zM17 10l4 4M21 10l-4 4', page: 'M7 3h7l4 4v14H7zM14 3v4h4',
+    clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100', pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7', mask: 'M3 10h18M7 10l1.500-5h7L17 10M7 17a2.500 2.500 0 100-.1M17 17a2.500 2.500 0 100-.1M9.500 16.500h5', shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z', folder: 'M3 6h7l2 2h9v11H3z'
+};
+function icon(name, fill) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.classList.add('ic'); if (fill) svg.classList.add('fill');
+    if (name === 'dots') svg.classList.add('dots');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', ICONS[name]); svg.append(p);
+    return svg;
+}
+const btn = (name, title, onclick, extra = {}) => h('button', { type: 'button', class: 'ib', title, 'aria-label': title, onclick, ...extra }, icon(name));
+const isWeb = (u) => /^https?:\/\//i.test(u);
+const isPage = (u) => u.startsWith('talio://');
+const hostOf = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return ''; } };
+const uid = () => Math.random().toString(36).slice(2, 10);
+const bytes = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n > 1e3 ? Math.round(n / 1e3) + ' KB' : (n || 0) + ' bytes';
+
+// ---------- saved data (shared between windows; private windows only read it) ----------
+const KEY = 'talio_browser_';
+const DEFAULTS = {
+    settings: { theme: 'system', vertical: false, narrow: false, bar: true, home: true, engine: 'Google', startup: 'restore', trackers: true, gpc: true, askDownload: false, sleep: 120, language: 'en' },
+    bookmarks: [{ id: 'talio', title: 'Talio Suite', url: HOME, folder: '' }, { id: 'github', title: 'GitHub', url: 'https://github.com/', folder: '' }],
+    history: [], zoom: {}, session: null, shortcuts: [{ title: 'Talio Suite', url: HOME }, { title: 'Google', url: 'https://www.google.com/' }, { title: 'GitHub', url: 'https://github.com/' }]
+};
+const memory = {};
+function load(name) {
+    if (name in memory) return memory[name];
+    let value = null;
+    try { value = JSON.parse(localStorage.getItem(KEY + name)); } catch { /* unreadable */ }
+    const base = structuredClone(DEFAULTS[name]);
+    return memory[name] = name === 'settings' ? { ...base, ...value } : value ?? base;
+}
+function save(name, value) {
+    memory[name] = value;
+    if (!PRIVATE) try { localStorage.setItem(KEY + name, JSON.stringify(value)); } catch { showToast('Could not save browser data'); }
+}
+window.addEventListener('storage', (e) => {
+    if (!e.key?.startsWith(KEY)) return;
+    const name = e.key.slice(KEY.length);
+    if (name === 'session') return;
+    delete memory[name];
+    if (name === 'settings') applySettings(); else { drawBar(); drawStar(); refreshPages(name); }
+});
+// Bring over favorites from the first Mac version
+try {
+    if (!PRIVATE && !localStorage.getItem(KEY + 'bookmarks')) {
+        const old = JSON.parse(localStorage.getItem('talio_orbit_browser_data_v1') || '{}').favorites || [];
+        const have = new Set(DEFAULTS.bookmarks.map(b => b.url));
+        save('bookmarks', [...load('bookmarks'), ...old.filter(f => isWeb(f.url) && !have.has(f.url)).map(f => ({ id: uid(), title: String(f.title), url: f.url, folder: '' }))]);
+    }
+} catch { /* nothing to bring over */ }
+const S = () => load('settings');
+function setSetting(key, value) { save('settings', { ...S(), [key]: value }); applySettings(); }
+
+// ---------- state ----------
+let tabs = [], groups = [], pairs = [], activeId = null, nextId = 1, closed = [], recent = [];
+let spaces = [{ id: 'personal', name: 'Personal', color: 'orange', saved: null }], spaceId = 'personal';
+let downloads = [], drag = null, restoring = false;
+const byId = (id) => tabs.find(t => t.id === id);
+const active = () => byId(activeId);
+const pairOf = (id) => pairs.find(p => p.left === id || p.right === id);
+const shown = () => { const p = pairOf(activeId); return p ? [p.left, p.right] : [activeId]; };
+
+// ---------- layout ----------
+const strip = h('div', { class: 'tabs' }), side = h('aside', { class: 'side' }), bar = h('div', { class: 'bar' }), stage = h('div', { class: 'stage' });
+const input = h('input', { class: 'url', type: 'text', placeholder: 'Search or type a web address', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Address and search bar' });
+const siteBtn = h('button', { type: 'button', class: 'site', title: 'Site information', onclick: () => siteMenu() });
+const starBtn = btn('star', 'Bookmark this tab', () => run('bookmark'));
+const readBtn = btn('book', 'Reading mode', () => run('reader'));
+const zoomBtn = h('button', { type: 'button', class: 'zoom', title: 'Reset zoom', onclick: () => run('zoom-reset') });
+const suggest = h('div', { class: 'suggest', hidden: true });
+const omni = h('div', { class: 'omni' }, siteBtn, input, zoomBtn, readBtn, starBtn, suggest);
+const backBtn = btn('back', 'Back', () => run('back')), fwdBtn = btn('forward', 'Forward', () => run('forward')), reloadBtn = btn('reload', 'Reload', () => run(active()?.loading ? 'stop' : 'reload')), homeBtn = btn('home', 'Home', () => go(HOME));
+const splitBtn = btn('split', 'Split view', () => run('split')), dlBtn = btn('download', 'Downloads', () => downloadsMenu()), menuBtn = btn('dots', 'Settings and more', () => mainMenu());
+const spaceBtn = h('button', { type: 'button', class: 'space', title: 'Workspaces', onclick: () => spacesMenu() });
+const sideBtn = btn('side', 'Vertical tabs', () => run('vertical')), searchTabsBtn = btn('down', 'Search tabs', () => run('tab-search')), appsBtn = btn('apps', 'Back to apps', () => run('launcher'));
+const newBtn = btn('plus', 'New tab', () => run('new-tab'));
+root.append(
+    h('div', { class: 'strip' }, appsBtn, spaceBtn, sideBtn, strip, newBtn, h('span', { class: 'grow' }), PRIVATE && h('span', { class: 'private' }, icon('mask'), 'Private'), searchTabsBtn),
+    h('div', { class: 'tools' }, backBtn, fwdBtn, reloadBtn, homeBtn, omni, splitBtn, dlBtn, menuBtn), bar,
+    h('div', { class: 'body' }, side, stage));
+if (PRIVATE) { root.classList.add('is-private'); appsBtn.hidden = spaceBtn.hidden = true; }
+const divider = h('div', { class: 'divider', hidden: true }), progress = h('div', { class: 'progress', hidden: true });
+stage.append(divider, progress);
+
+// ---------- pop-up menus and dialogs ----------
+let popup = null;
+function closePopup() { popup?.remove(); popup = null; }
+function openPopup(anchor, content, cls = '') {
+    closePopup();
+    popup = h('div', { class: `pop ${cls}`, role: 'menu' }, content);
+    root.append(popup);
+    const r = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: anchor.x, right: anchor.x, bottom: anchor.y };
+    const w = popup.offsetWidth;
+    popup.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    popup.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - popup.offsetHeight - 8)) + 'px';
+    return popup;
+}
+const item = (label, onclick, opt = {}) => h('button', { type: 'button', class: 'mi', role: 'menuitem', disabled: opt.disabled, onclick: () => { if (!opt.keep) closePopup(); onclick(); } }, opt.icon && icon(opt.icon), opt.dot && h('i', { class: 'dot', style: { background: COLORS[opt.dot] } }), h('span', {}, label), opt.keys && h('kbd', {}, opt.keys), opt.on && h('b', {}, '✓'));
+const line = () => h('hr');
+root.addEventListener('pointerdown', (e) => { if (popup && !popup.contains(e.target)) closePopup(); if (!omni.contains(e.target)) hideSuggest(); }, true);
+window.addEventListener('blur', () => { hideSuggest(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closePopup(); hideSuggest(); } });
+function ask({ title, text, fields = [], ok = 'Save', cancel = 'Cancel' }) {
+    return new Promise((resolve) => {
+        const form = h('form', { class: 'dlg', onsubmit: (e) => { e.preventDefault(); done(Object.fromEntries(new FormData(form))); } }, h('h3', {}, title), text && h('p', {}, text),
+            fields.map(f => h('label', {}, h('span', {}, f.label), f.options ? h('select', { name: f.name }, f.options.map(([v, l]) => h('option', { value: v, selected: v === f.value }, l))) : h('input', { name: f.name, type: 'text', value: f.value || '', required: f.required !== false }))),
+            h('div', { class: 'row' }, h('button', { type: 'button', class: 'b', onclick: () => done(null) }, cancel), h('button', { type: 'submit', class: 'b main' }, ok)));
+        const shade = h('div', { class: 'shade', onkeydown: (e) => { if (e.key === 'Escape') done(null); } }, form);
+        const done = (value) => { shade.remove(); resolve(value); };
+        document.body.append(shade);
+        (form.querySelector('input') || form.querySelector('.main')).focus();
+    });
+}
+
+// ---------- tabs ----------
+function newTab(url = 'talio://newtab', opt = {}) {
+    const from = opt.from ?? active();
+    const tab = { id: nextId++, url, title: opt.title || PAGES[url.slice(8)] || hostOf(url) || url, icon: opt.icon || null, pinned: !!opt.pinned, group: opt.group ?? (opt.link ? from?.group : null) ?? null, muted: false, audible: false, loading: false, used: Date.now(), wcId: null };
+    const at = opt.link && from ? tabs.indexOf(from) + 1 : tabs.length;
+    tabs.splice(at, 0, tab);
+    if (opt.lazy) tab.asleep = true;
+    if (!opt.background) select(tab.id); else { if (!opt.lazy) mount(tab); layout(); draw(); }
+    return tab;
+}
+function select(id, focusUrl) {
+    const tab = byId(id);
+    if (!tab) return;
+    closePopup(); hideSuggest(); closeFind();
+    activeId = id; tab.used = Date.now();
+    const g = groups.find(x => x.id === tab.group); if (g) g.collapsed = false;
+    if (browserOpen()) for (const s of shown()) mount(byId(s)); // pages load when the browser is opened
+    layout(); draw(); syncBar();
+    if (tab.url === 'talio://newtab' || focusUrl) setTimeout(() => { input.focus(); input.select(); });
+}
+function mount(tab) {
+    if (!tab || tab.view || tab.page) return;
+    tab.asleep = false;
+    if (isPage(tab.url)) { tab.page = h('div', { class: 'page' }); stage.append(tab.page); drawPage(tab); }
+    else makeView(tab);
+}
+function unmount(tab) {
+    tab.view?.remove(); tab.page?.remove(); tab.error?.remove(); tab.reader?.remove(); tab.ask?.forEach(a => a.remove());
+    Object.assign(tab, { view: null, page: null, error: null, reader: null, ask: null, wcId: null, loading: false, audible: false });
+}
+function makeView(tab) {
+    const v = tab.view = document.createElement('webview');
+    v.setAttribute('partition', PARTITION); v.setAttribute('allowpopups', ''); v.setAttribute('plugins', '');
+    v.src = tab.url;
+    const on = (name, fn) => v.addEventListener(name, (e) => { if (tab.view === v) fn(e); });
+    const shownNow = () => shown().includes(tab.id);
+    on('dom-ready', () => { tab.wcId = v.getWebContentsId(); v.setAudioMuted(tab.muted); applyZoom(tab); });
+    on('did-start-loading', () => { tab.loading = true; draw(); syncBar(); });
+    on('did-stop-loading', () => { tab.loading = false; draw(); syncBar(); });
+    on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isInPlace) { clearError(tab); closeReader(tab); } });
+    on('did-navigate', (e) => { if (hostOf(e.url) !== hostOf(tab.iconFrom || '')) tab.icon = null; tab.url = e.url; tab.title = hostOf(e.url) || e.url; applyZoom(tab); remember(tab); changed(tab); });
+    on('did-navigate-in-page', (e) => { if (e.isMainFrame) { tab.url = e.url; remember(tab); changed(tab); } });
+    on('page-title-updated', (e) => { tab.title = String(e.title).slice(0, 300) || hostOf(tab.url); titleHistory(tab); changed(tab); });
+    on('page-favicon-updated', async (e) => { const url = tab.url, data = await native.call('favicon', { id: tab.wcId, url: String(e.favicons[0] || '') }).catch(() => null); if (data && tab.url === url) { tab.icon = data; tab.iconFrom = url; rememberIcon(tab); draw(); } });
+    on('media-started-playing', () => setTimeout(() => { try { tab.audible = v.isCurrentlyAudible(); } catch { /* closed */ } draw(); }, 600));
+    on('media-paused', () => { tab.audible = false; draw(); });
+    on('did-fail-load', (e) => { if (e.isMainFrame && e.errorCode !== -3) showError(tab, e); });
+    on('render-process-gone', () => showError(tab, { errorDescription: 'The page stopped working', validatedURL: tab.url }));
+    on('update-target-url', (e) => { if (shownNow()) status(e.url); });
+    on('found-in-page', (e) => { if (find && tab.id === find.tab) find.count.textContent = e.result.matches ? `${e.result.activeMatchOrdinal}/${e.result.matches}` : 'No results'; });
+    on('focus', () => { closePopup(); hideSuggest(); if (activeId !== tab.id && shownNow()) { activeId = tab.id; layout(); draw(); syncBar(); } });
+    on('enter-html-full-screen', () => root.classList.add('html-full')); on('leave-html-full-screen', () => root.classList.remove('html-full'));
+    stage.append(v);
+}
+function changed(tab) { draw(); if (tab.id === activeId) syncBar(); persist(); }
+function go(url, tab = active()) {
+    if (!tab) return newTab(url);
+    clearError(tab); closeReader(tab);
+    if (isPage(url) || !tab.view) { unmount(tab); Object.assign(tab, { url, title: PAGES[url.slice(8)] || hostOf(url) || url, icon: null, iconFrom: null }); mount(tab); }
+    else { tab.url = url; tab.view.src = url; tab.view.focus(); }
+    layout(); changed(tab);
+}
+function closeTab(id) {
+    const tab = byId(id), at = tabs.indexOf(tab);
+    if (!tab) return;
+    if (!isPage(tab.url)) closed = [{ url: tab.url, title: tab.title, icon: tab.icon, time: Date.now() }, ...closed].slice(0, 25);
+    const partner = pairOf(id); pairs = pairs.filter(p => p !== partner);
+    unmount(tab); tabs.splice(at, 1);
+    groups = groups.filter(g => tabs.some(t => t.group === g.id));
+    if (!tabs.length) { newTab(); if (KIND !== 'main') native.call('close-window'); else window.closeFullBrowser(); return; }
+    if (activeId === id) select(partner ? (partner.left === id ? partner.right : partner.left) : (tabs[at] || tabs[at - 1]).id);
+    else { layout(); draw(); }
+    persist(); refreshPages('history');
+}
+function reopen() { const t = closed.shift(); if (t) newTab(t.url, { title: t.title, icon: t.icon }); else showToast('No recently closed tabs'); }
+function tidy() { // pinned tabs first, grouped tabs together
+    const out = [], seen = new Set();
+    for (const t of [...tabs.filter(t => t.pinned), ...tabs.filter(t => !t.pinned)]) {
+        if (seen.has(t.id)) continue;
+        const set = t.group ? tabs.filter(x => x.group === t.group && !x.pinned) : [t];
+        for (const x of set) if (!seen.has(x.id)) { seen.add(x.id); out.push(x); }
+    }
+    tabs = out;
+}
+function setGroup(tab, id) { tab.group = id; tab.pinned = false; groups = groups.filter(g => tabs.some(t => t.group === g.id)); tidy(); draw(); persist(); }
+async function newGroup(tab) {
+    const r = await ask({ title: 'New tab group', fields: [{ name: 'name', label: 'Name', required: false }, { name: 'color', label: 'Color', value: 'blue', options: Object.keys(COLORS).map(c => [c, c[0].toUpperCase() + c.slice(1)]) }], ok: 'Create' });
+    if (!r) return;
+    const g = { id: uid(), name: r.name.trim(), color: r.color, collapsed: false }; groups.push(g); setGroup(tab, g.id);
+}
+function sleepTab(tab) { if (tab.view && !shown().includes(tab.id)) { unmount(tab); tab.asleep = true; draw(); } }
+setInterval(() => {
+    const limit = S().sleep; if (!limit) return;
+    for (const t of tabs) if (t.view && !t.audible && !t.pinned && !shown().includes(t.id) && Date.now() - t.used > limit * 60000) sleepTab(t);
+}, 60000);
+
+// ---------- drawing the tab strip ----------
+let drawQueued = false;
+function draw() { if (drawQueued) return; drawQueued = true; requestAnimationFrame(() => { drawQueued = false; drawNow(); }); }
+function drawNow() {
+    if (drag) return;
+    tidy();
+    const vertical = S().vertical, box = vertical ? side : strip, parts = [], seen = new Set();
+    for (const t of tabs) {
+        const g = groups.find(x => x.id === t.group);
+        if (g && !seen.has(g.id)) { seen.add(g.id); parts.push(groupChip(g)); }
+        if (!g?.collapsed) parts.push(tabEl(t, g));
+    }
+    const scroll = box.scrollTop;
+    strip.replaceChildren(...(vertical ? [] : parts));
+    side.replaceChildren(...(vertical ? [h('div', { class: 'side-top' }, btn('side', S().narrow ? 'Widen tabs' : 'Narrow tabs', () => setSetting('narrow', !S().narrow)), btn('plus', 'New tab', () => run('new-tab'))), ...parts] : []));
+    box.scrollTop = scroll;
+    box.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const space = spaces.find(s => s.id === spaceId);
+    spaceBtn.replaceChildren(h('i', { class: 'dot', style: { background: COLORS[space.color] } }), space.name, icon('down'));
+}
+function groupChip(g) {
+    return h('button', { type: 'button', class: 'chip', title: `${g.name || 'Group'}: click to ${g.collapsed ? 'open' : 'close'}, right-click for options`, style: { background: COLORS[g.color] }, onclick: () => {
+        g.collapsed = !g.collapsed;
+        if (g.collapsed && active()?.group === g.id) { const other = tabs.find(t => t.group !== g.id); if (other) select(other.id); else g.collapsed = false; }
+        draw(); persist();
+    }, oncontextmenu: (e) => {
+        e.preventDefault();
+        openPopup(e, [item('Rename or recolor...', async () => { const r = await ask({ title: 'Edit group', fields: [{ name: 'name', label: 'Name', value: g.name, required: false }, { name: 'color', label: 'Color', value: g.color, options: Object.keys(COLORS).map(c => [c, c[0].toUpperCase() + c.slice(1)]) }] }); if (r) { Object.assign(g, r); draw(); persist(); } }),
+            item('New tab in group', () => newTab(undefined, { group: g.id })), item('Ungroup', () => { tabs.forEach(t => { if (t.group === g.id) t.group = null; }); groups = groups.filter(x => x !== g); draw(); persist(); }),
+            item('Close group', () => tabs.filter(t => t.group === g.id).forEach(t => closeTab(t.id)))]);
+    } }, g.name || '•', g.collapsed && h('small', {}, ` ${tabs.filter(t => t.group === g.id).length}`));
+}
+function tabIcon(t) { return t.loading ? h('i', { class: 'spin' }) : t.icon ? h('img', { src: t.icon, alt: '' }) : icon(isPage(t.url) ? { history: 'clock', settings: 'gear', downloads: 'download', bookmarks: 'star' }[t.url.slice(8)] || 'plus' : 'page'); }
+function tabEl(t, g) {
+    const on = t.id === activeId, inPair = pairOf(t.id);
+    return h('div', { class: `tab${on ? ' on' : ''}${t.pinned ? ' pinned' : ''}${t.asleep ? ' asleep' : ''}${inPair ? ' paired' : ''}`, role: 'tab', 'aria-selected': String(on), 'data-id': String(t.id), title: `${t.title}${isPage(t.url) ? '' : `\n${t.url}`}${t.asleep ? '\nSleeping' : ''}`, draggable: true, style: g ? { boxShadow: `inset 0 -2px ${COLORS[g.color]}` } : null,
+        onclick: () => select(t.id), onauxclick: (e) => { if (e.button === 1) closeTab(t.id); }, oncontextmenu: (e) => { e.preventDefault(); tabMenu(t, e); },
+        ondragstart: (e) => { drag = t.id; e.dataTransfer.setData('text/plain', t.url); e.dataTransfer.effectAllowed = 'move'; }, ondragend: () => { drag = null; draw(); },
+        ondragover: (e) => { if (drag) e.preventDefault(); },
+        ondrop: (e) => { e.preventDefault(); const m = byId(drag); drag = null; if (m && m !== t) { const before = tabs.indexOf(m) > tabs.indexOf(t); tabs.splice(tabs.indexOf(m), 1); tabs.splice(tabs.indexOf(t) + (before ? 0 : 1), 0, m); m.group = t.group; m.pinned = t.pinned; groups = groups.filter(x => tabs.some(y => y.group === x.id)); persist(); } draw(); }
+    }, tabIcon(t), h('span', { class: 'tt' }, t.title), (t.audible || t.muted) && h('button', { type: 'button', class: 'x', title: t.muted ? 'Unmute' : 'Mute', onclick: (e) => { e.stopPropagation(); mute(t); } }, icon(t.muted ? 'mute' : 'sound')),
+    !t.pinned && h('button', { type: 'button', class: 'x cl', title: 'Close tab', onclick: (e) => { e.stopPropagation(); closeTab(t.id); } }, icon('close')));
+}
+function mute(t) { t.muted = !t.muted; t.view?.setAudioMuted(t.muted); draw(); }
+function tabMenu(t, at) {
+    const p = pairOf(t.id);
+    openPopup(at, [
+        item('New tab to the right', () => newTab(undefined, { link: true, from: t })), item('Reload', () => t.view?.reload(), { disabled: !t.view }), item('Duplicate', () => newTab(t.url, { link: true, from: t, title: t.title, icon: t.icon })), line(),
+        item(t.pinned ? 'Unpin' : 'Pin', () => { t.pinned = !t.pinned; if (t.pinned) t.group = null; draw(); persist(); }), item(t.muted ? 'Unmute' : 'Mute', () => mute(t), { disabled: isPage(t.url) }),
+        item('Put to sleep', () => sleepTab(t), { disabled: !t.view || shown().includes(t.id) }),
+        p ? item('Leave split view', () => unsplit(p)) : item('Show in split view', () => split(activeId === t.id ? null : t.id)), line(),
+        item('New group...', () => newGroup(t)), groups.filter(g => g.id !== t.group).map(g => item(`Move to ${g.name || g.color}`, () => setGroup(t, g.id), { dot: g.color })), t.group && item('Remove from group', () => setGroup(t, null)), line(),
+        item('Close', () => closeTab(t.id)), item('Close other tabs', () => tabs.filter(x => x !== t && !x.pinned).forEach(x => closeTab(x.id)), { disabled: tabs.length < 2 }),
+        item('Close tabs to the right', () => tabs.slice(tabs.indexOf(t) + 1).filter(x => !x.pinned).forEach(x => closeTab(x.id)), { disabled: tabs.at(-1) === t }), item('Reopen closed tab', reopen, { disabled: !closed.length })]);
+}
+
+// ---------- split view ----------
+function split(otherId) {
+    const now = pairOf(activeId);
+    if (now) return unsplit(now);
+    const mine = activeId;
+    let other = otherId && byId(otherId);
+    if (other && pairOf(other.id)) unsplit(pairOf(other.id));
+    if (!other) other = newTab(undefined, { link: true, background: true });
+    pairs.push({ left: mine, right: other.id, ratio: .5 });
+    select(otherId ? mine : other.id); persist();
+}
+function unsplit(p) { pairs = pairs.filter(x => x !== p); layout(); draw(); persist(); }
+divider.addEventListener('pointerdown', (e) => {
+    const p = pairOf(activeId); if (!p) return;
+    divider.setPointerCapture(e.pointerId); stage.classList.add('resizing');
+    divider.onpointermove = (m) => { const r = stage.getBoundingClientRect(); p.ratio = Math.min(.8, Math.max(.2, (m.clientX - r.left) / r.width)); layout(); };
+    divider.onpointerup = () => { divider.onpointermove = divider.onpointerup = null; stage.classList.remove('resizing'); persist(); };
+});
+function layout() {
+    const p = pairOf(activeId);
+    divider.hidden = !p; if (p) divider.style.left = `calc(${p.ratio * 100}% - 3px)`;
+    splitBtn.classList.toggle('lit', !!p);
+    for (const t of tabs) {
+        const pos = !p ? (t.id === activeId ? [0, 100] : null) : t.id === p.left ? [0, p.ratio * 100] : t.id === p.right ? [p.ratio * 100, 100 - p.ratio * 100] : null;
+        for (const el of [t.view, t.page, t.error, t.reader, ...(t.ask || [])]) if (el) {
+            el.classList.toggle('show', !!pos);
+            if (pos) { const gap = p && t.id === p.right ? 3 : 0, cut = p ? 3 : 0; el.style.left = `calc(${pos[0]}% + ${gap}px)`; el.style.width = `calc(${pos[1]}% - ${cut}px)`; el.classList.toggle('focus', !!p && t.id === activeId); }
+        }
+    }
+}
+
+// ---------- address bar ----------
+function toUrl(text) {
+    text = text.trim();
+    if (/^talio:\/\/\w+$/i.test(text) && PAGES[text.slice(8).toLowerCase()]) return text.toLowerCase();
+    if (isWeb(text)) try { return new URL(text).href; } catch { /* search for it */ }
+    if (!/\s/.test(text) && !/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(text)) {
+        if (/^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?([/?#]|$)/i.test(text)) return 'http://' + text;
+        if (/^[^/?#@]+\.[a-z\u0080-\uffff][a-z0-9\u0080-\uffff-]+(:\d+)?([/?#]|$)/i.test(text)) try { return new URL('https://' + text).href; } catch { /* search for it */ }
+    }
+    return searchUrl(text);
+}
+const searchUrl = (text) => (ENGINES[S().engine] || ENGINES.Google) + encodeURIComponent(text);
+function syncBar() {
+    const t = active(); if (!t) return;
+    if (document.activeElement !== input) input.value = t.url === 'talio://newtab' ? '' : t.url;
+    let b = false, f = false; try { b = t.view?.canGoBack(); f = t.view?.canGoForward(); } catch { /* not ready */ }
+    backBtn.disabled = !b; fwdBtn.disabled = !f;
+    reloadBtn.replaceChildren(icon(t.loading ? 'close' : 'reload')); reloadBtn.title = t.loading ? 'Stop' : 'Reload'; progress.hidden = !t.loading;
+    const secure = t.url.startsWith('https:') && !t.error;
+    siteBtn.replaceChildren(icon(isPage(t.url) ? 'search' : secure ? 'lock' : 'warn'), !secure && t.url.startsWith('http:') ? 'Not secure' : '');
+    siteBtn.classList.toggle('bad', t.url.startsWith('http:'));
+    readBtn.hidden = starBtn.hidden = isPage(t.url); readBtn.classList.toggle('lit', !!t.reader);
+    const z = load('zoom')[hostOf(t.url)] || 1; zoomBtn.hidden = isPage(t.url) || z === 1; zoomBtn.textContent = Math.round(z * 100) + '%';
+    drawStar();
+}
+function drawStar() { const on = load('bookmarks').some(b => b.url === active()?.url); starBtn.replaceChildren(icon('star', on)); starBtn.classList.toggle('starred', on); }
+let picks = [], pick = -1;
+function hideSuggest() { suggest.hidden = true; picks = []; pick = -1; }
+function match(text) {
+    const words = text.toLowerCase().split(/\s+/).filter(Boolean), hit = (x) => words.every(w => (x.title + ' ' + x.url).toLowerCase().includes(w)), out = [], seen = new Set();
+    const add = (list, kind) => { for (const x of list) if (out.length < 7 && !seen.has(x.url) && !isPage(x.url) && hit(x)) { seen.add(x.url); out.push({ kind, title: x.title, url: x.url, id: x.id, icon: x.icon }); } };
+    add(tabs.filter(t => t.id !== activeId), 'tab'); add(load('bookmarks'), 'bookmark'); add(load('history'), 'history');
+    return out;
+}
+function drawSuggest() {
+    const text = input.value.trim();
+    if (!text) return hideSuggest();
+    picks = [{ kind: 'go', title: text, url: toUrl(text) }, ...match(text)];
+    suggest.replaceChildren(...picks.map((p, i) => h('button', { type: 'button', class: `sg${i === pick ? ' on' : ''}`, onclick: () => take(p) }, p.icon ? h('img', { src: p.icon, alt: '' }) : icon({ go: 'search', tab: 'page', bookmark: 'star', history: 'clock' }[p.kind]), h('span', {}, p.title), h('small', {}, p.kind === 'go' ? (p.url === searchUrl(text) ? `Search ${S().engine}` : 'Open site') : p.kind === 'tab' ? 'Switch to tab' : hostOf(p.url)))));
+    suggest.hidden = false;
+}
+function take(p) { hideSuggest(); input.blur(); if (p.kind === 'tab') select(p.id); else go(p.url); }
+input.addEventListener('focus', () => setTimeout(() => input.select()));
+input.addEventListener('blur', () => setTimeout(syncBar, 150));
+input.addEventListener('input', () => { pick = -1; drawSuggest(); });
+input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); const p = pick >= 0 ? picks[pick] : null, text = input.value.trim(); if (p) take(p); else if (text) { hideSuggest(); input.blur(); const url = toUrl(text); if (e.altKey) newTab(url, { link: true }); else go(url); } }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (picks.length) { pick = (pick + (e.key === 'ArrowDown' ? 1 : -1) + picks.length) % picks.length; drawSuggest(); } }
+    else if (e.key === 'Escape') { hideSuggest(); input.blur(); syncBar(); }
+});
+function siteMenu() {
+    const t = active(); if (!t || isPage(t.url)) return input.focus();
+    const origin = new URL(t.url).origin, secure = t.url.startsWith('https:') && !t.error;
+    openPopup(siteBtn, [h('div', { class: 'info' }, h('b', {}, hostOf(t.url)), h('p', {}, icon(secure ? 'lock' : 'warn'), secure ? 'Connection is encrypted' : 'Connection is not secure. Do not enter passwords or card numbers.'), h('p', {}, icon('shield'), S().trackers ? `${blocked.get(t.wcId) || 0} tracker request${blocked.get(t.wcId) === 1 ? '' : 's'} blocked on this page` : 'Tracker blocking is off')), line(),
+        item('Clear cookies and data for this site', async () => { await native.call('clear-browsing-data', { cookies: true, origin }); t.view?.reload(); showToast('Site data cleared'); }), item('Reset camera, microphone and other permissions', async () => { await native.call('forget-permission', { origin }); showToast('Permissions reset'); }), item('Privacy settings', () => openPage('settings'))], 'wide');
+}
+
+// ---------- history, bookmarks, zoom ----------
+function remember(tab) {
+    if (PRIVATE || !isWeb(tab.url)) return;
+    const list = load('history');
+    if (list[0]?.url === tab.url) { list[0].time = Date.now(); save('history', list); return; }
+    save('history', [{ url: tab.url, title: tab.title, time: Date.now() }, ...list].slice(0, 5000)); refreshPages('history');
+}
+function titleHistory(tab) { if (PRIVATE) return; const list = load('history'), x = list.slice(0, 30).find(i => i.url === tab.url); if (x && x.title !== tab.title) { x.title = tab.title; save('history', list); } }
+function rememberIcon(tab) { const list = load('bookmarks'), x = list.find(b => b.url === tab.url); if (x && x.icon !== tab.icon && tab.icon.length < 30000) { x.icon = tab.icon; save('bookmarks', list); drawBar(); } }
+async function editBookmark(b, title = 'Edit bookmark') {
+    const r = await ask({ title, fields: [{ name: 'title', label: 'Name', value: b.title }, { name: 'url', label: 'Address', value: b.url }, { name: 'folder', label: 'Folder (leave empty for the bookmarks bar)', value: b.folder, required: false }] });
+    if (!r) return;
+    const url = toUrl(r.url); if (!isWeb(url)) return showToast('That address is not valid');
+    save('bookmarks', load('bookmarks').map(x => x.id === b.id ? { ...x, title: r.title.trim(), url, folder: r.folder.trim() } : x)); drawBar(); drawStar(); refreshPages('bookmarks');
+}
+function removeBookmark(b) { save('bookmarks', load('bookmarks').filter(x => x.id !== b.id)); drawBar(); drawStar(); refreshPages('bookmarks'); }
+function bookmark(folder = '') {
+    const t = active(); if (!t || !isWeb(t.url)) return;
+    if (PRIVATE) return showToast('Bookmarks cannot be added in a private window');
+    const have = load('bookmarks').find(b => b.url === t.url);
+    if (!have) { save('bookmarks', [...load('bookmarks'), { id: uid(), title: t.title, url: t.url, folder, icon: t.icon?.length < 30000 ? t.icon : null }]); drawBar(); drawStar(); refreshPages('bookmarks'); return showToast(folder ? `Added to ${folder}` : 'Bookmark added'); }
+    openPopup(starBtn, [item('Edit bookmark...', () => editBookmark(have)), item('Remove bookmark', () => removeBookmark(have))]);
+}
+const bookmarkMenu = (b, e) => { e.preventDefault(); openPopup(e, [item('Open in new tab', () => newTab(b.url, { background: true })), item('Open in private window', () => native.call('new-window', { kind: 'private', url: b.url })), line(), item('Edit...', () => editBookmark(b)), item('Delete', () => removeBookmark(b))]); };
+const small = (x) => x.icon ? h('img', { src: x.icon, alt: '' }) : icon('page');
+function drawBar() {
+    bar.hidden = !S().bar; const list = load('bookmarks');
+    bar.replaceChildren(...list.filter(b => !b.folder).map(b => h('button', { type: 'button', class: 'bm', title: b.url, onclick: (e) => e.metaKey || e.ctrlKey ? newTab(b.url, { background: true }) : go(b.url), oncontextmenu: (e) => bookmarkMenu(b, e) }, small(b), h('span', {}, b.title))),
+        ...[...new Set(list.map(b => b.folder).filter(Boolean))].map(f => h('button', { type: 'button', class: 'bm', onclick: (e) => openPopup(e.currentTarget, load('bookmarks').filter(b => b.folder === f).map(b => item(b.title, () => go(b.url)))) }, icon('folder'), h('span', {}, f))));
+}
+async function importBookmarks() {
+    const text = await native.call('import-bookmarks'); if (!text) return;
+    const doc = new DOMParser().parseFromString(text, 'text/html'), have = new Set(load('bookmarks').map(b => b.url)), add = [];
+    for (const a of doc.querySelectorAll('a[href]')) {
+        const url = a.getAttribute('href'); if (!isWeb(url) || have.has(url)) continue; have.add(url);
+        const head = a.closest('dl')?.previousElementSibling?.closest('h3') || a.closest('dl')?.parentElement?.querySelector(':scope > h3'), top = head?.hasAttribute('personal_toolbar_folder');
+        add.push({ id: uid(), title: a.textContent.trim().slice(0, 300) || hostOf(url), url, folder: top ? '' : (head?.textContent.trim() || 'Imported') });
+    }
+    save('bookmarks', [...load('bookmarks'), ...add]); drawBar(); refreshPages('bookmarks'); showToast(`Imported ${add.length} bookmark${add.length === 1 ? '' : 's'}`);
+}
+async function exportBookmarks() {
+    const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), list = load('bookmarks'), a = (b) => `<DT><A HREF="${esc(b.url)}">${esc(b.title)}</A>\n`;
+    const folders = [...new Set(list.map(b => b.folder).filter(Boolean))];
+    const name = await native.call('export-bookmarks', { html: `<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">\n<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n<DT><H3 PERSONAL_TOOLBAR_FOLDER="true">Bookmarks bar</H3>\n<DL><p>\n${list.filter(b => !b.folder).map(a).join('')}</DL><p>\n${folders.map(f => `<DT><H3>${esc(f)}</H3>\n<DL><p>\n${list.filter(b => b.folder === f).map(a).join('')}</DL><p>\n`).join('')}</DL><p>\n` });
+    if (name) showToast(`Saved ${name}`);
+}
+function applyZoom(tab) { try { tab.view.setZoomFactor(load('zoom')[hostOf(tab.url)] || 1); } catch { /* not ready */ } }
+function zoom(step) {
+    const t = active(); if (!t?.view) return;
+    const host = hostOf(t.url), all = { ...load('zoom') }, steps = [.25, .33, .5, .67, .75, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5], at = all[host] || 1;
+    const next = !step ? 1 : step > 0 ? steps.find(s => s > at + .001) || 5 : steps.findLast(s => s < at - .001) || .25;
+    if (next === 1) delete all[host]; else all[host] = next;
+    save('zoom', all); tabs.filter(x => x.view && hostOf(x.url) === host).forEach(applyZoom); syncBar();
+}
+
+// ---------- page tools ----------
+let find = null;
+function closeFind() { if (!find) return; try { byId(find.tab)?.view?.stopFindInPage('clearSelection'); } catch { /* closed */ } find.el.remove(); find = null; }
+function openFind() {
+    const t = active(); if (!t?.view) return; if (find) { find.box.focus(); return find.box.select(); }
+    const box = h('input', { type: 'text', placeholder: 'Find in page', 'aria-label': 'Find in page' }), count = h('small', {});
+    const next = (forward, fresh) => { if (box.value) byId(find.tab).view.findInPage(box.value, { forward, findNext: fresh }); else { count.textContent = ''; byId(find.tab).view.stopFindInPage('clearSelection'); } };
+    box.addEventListener('input', () => next(true, true)); box.addEventListener('keydown', (e) => { if (e.key === 'Enter') next(!e.shiftKey, false); if (e.key === 'Escape') closeFind(); });
+    find = { tab: t.id, box, count, next, el: h('div', { class: 'find' }, box, count, btn('back', 'Previous', () => next(false, false)), btn('forward', 'Next', () => next(true, false)), btn('close', 'Close', closeFind)) };
+    stage.append(find.el); box.focus();
+}
+function status(url) { let el = stage.querySelector('.status'); if (!url) return el?.remove(); if (!el) stage.append(el = h('div', { class: 'status' })); el.textContent = url.slice(0, 200); }
+function clearError(tab) { tab.error?.remove(); tab.error = null; }
+function showError(tab, e) {
+    clearError(tab);
+    const url = e.validatedURL || tab.url, cert = e.errorCode <= -200 && e.errorCode > -300, offline = e.errorCode === -106;
+    if (isWeb(url)) tab.url = url;
+    tab.error = h('div', { class: 'page err' }, h('div', {}, icon('warn'), h('h2', {}, cert ? 'This site is not safe to open' : offline ? 'You are offline' : 'This page could not be opened'),
+        h('p', {}, cert ? `The security certificate for ${hostOf(url)} is not valid. Someone could be trying to intercept your connection, so Talio blocked it.` : offline ? 'Check your internet connection and try again.' : `${hostOf(url)} did not load. Check the address or try again.`), h('code', {}, e.errorDescription || ''),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'b main', onclick: () => go(url, tab) }, 'Try again'), !cert && url.startsWith('https:') && [-102, -107, -113, -118, -100].includes(e.errorCode) && h('button', { type: 'button', class: 'b', onclick: () => go(url.replace(/^https/, 'http'), tab) }, 'Try without encryption'))));
+    stage.append(tab.error); tab.title = hostOf(url) || 'Error'; layout(); changed(tab);
+}
+function closeReader(tab) { if (!tab.reader) return; speechSynthesis.cancel(); tab.reader.remove(); tab.reader = null; if (tab.id === activeId) syncBar(); }
+async function reader() {
+    const t = active(); if (!t?.view) return; if (t.reader) return closeReader(t);
+    const code = `(() => { const pick = document.querySelector('article') || [...document.querySelectorAll('main,[role=main],section,div')].map(e => [e, [...e.children].filter(c => c.tagName === 'P').reduce((n, p) => n + p.innerText.length, 0)]).sort((a, b) => b[1] - a[1]).find(x => x[1] > 200)?.[0] || document.querySelector('main') || document.body;
+        const out = []; for (const e of pick.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,pre')) { if (e.closest('nav,aside,footer,form,[aria-hidden=true]') || (e.tagName === 'P' && e.parentElement.closest('li,blockquote'))) continue; const text = e.innerText.trim(); if (text && e.offsetParent !== null) out.push([e.tagName, text.slice(0, 20000)]); if (out.length > 1500) break; } return { title: document.title, blocks: out }; })()`;
+    const r = await t.view.executeJavaScript(code).catch(() => null), blocks = Array.isArray(r?.blocks) ? r.blocks.filter(b => Array.isArray(b)).map(([tag, text]) => [String(tag), String(text)]) : [];
+    if (blocks.reduce((n, b) => n + b[1].length, 0) < 250) return showToast('This page has no article to read');
+    const text = h('article', {}, h('h1', {}, String(r.title)), blocks.map(([tag, s]) => h(/^(H2|H3|H4|P|LI|BLOCKQUOTE|PRE)$/.test(tag) ? (tag === 'LI' ? 'p' : tag.toLowerCase()) : 'h2', { class: tag === 'LI' ? 'li' : null }, s)));
+    let size = 19; const grow = (n) => { size = Math.min(32, Math.max(14, size + n)); text.style.fontSize = size + 'px'; };
+    const talk = h('button', { type: 'button', class: 'b', onclick: () => { if (speechSynthesis.speaking) { speechSynthesis.cancel(); talk.textContent = 'Read aloud'; } else { talk.textContent = 'Stop'; speak(blocks.map(b => b[1]), () => { talk.textContent = 'Read aloud'; }); } } }, 'Read aloud');
+    t.reader = h('div', { class: 'page reader' }, h('div', { class: 'rbar' }, talk, h('button', { type: 'button', class: 'b', title: 'Smaller text', onclick: () => grow(-2) }, 'A−'), h('button', { type: 'button', class: 'b', title: 'Larger text', onclick: () => grow(2) }, 'A+'), ['light', 'sepia', 'dark'].map(c => h('button', { type: 'button', class: `sw ${c}`, title: `${c} background`, onclick: () => { t.reader.dataset.tone = c; } })), h('button', { type: 'button', class: 'b', onclick: () => closeReader(t) }, 'Close')), text);
+    stage.append(t.reader); layout(); syncBar();
+}
+function speak(parts, done) {
+    speechSynthesis.cancel(); const queue = parts.flatMap(p => p.match(/[^.!?。]+[.!?。]*\s*/g) || [p]);
+    queue.forEach((s, i) => { const u = new SpeechSynthesisUtterance(s); if (i === queue.length - 1) u.onend = () => done?.(); speechSynthesis.speak(u); });
+}
+async function screenshotMenu() {
+    const t = active(); if (!t?.view) return;
+    const shoot = (full, keep) => async () => { const r = await native.call('screenshot', { id: t.wcId, full, save: keep }).catch(() => false); if (r) showToast(keep ? `Saved ${r}` : 'Screenshot copied'); };
+    openPopup(menuBtn, [item('Copy visible area', shoot(false, false)), item('Save visible area...', shoot(false, true)), item('Copy full page', shoot(true, false)), item('Save full page...', shoot(true, true))]);
+}
+async function pip() { const ok = await active()?.view?.executeJavaScript(`(async () => { if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return true; } const v = [...document.querySelectorAll('video')].filter(v => v.readyState > 0).sort((a, b) => b.clientWidth - a.clientWidth)[0]; if (!v) return false; await v.requestPictureInPicture(); return true; })()`, true).catch(() => false); if (!ok) showToast('No video to pop out on this page'); }
+
+// ---------- downloads and permission questions ----------
+native.on('downloads', (list) => { const fresh = list.find(d => d.state === 'progressing' && !downloads.some(o => o.id === d.id)); downloads = list; dlBtn.classList.toggle('lit', list.some(d => d.state === 'progressing')); if (fresh) downloadsMenu(); else if (popup?.classList.contains('dl')) popup.replaceChildren(downloadRows(5), dlFoot()); refreshPages('downloads'); });
+function downloadRows(max = 999) {
+    const act = (d, action) => async () => { const err = await native.call('download-action', { id: d.id, action }); if (err) showToast(err); };
+    return h('div', {}, !downloads.length && h('p', { class: 'empty' }, 'Files you download appear here'), downloads.slice(0, max).map(d => h('div', { class: 'dlrow' }, h('div', { class: 'txt' }, h('b', {}, d.name),
+        h('small', {}, d.state === 'completed' ? `${bytes(d.received)} · ${hostOf(d.url)}` : d.state === 'progressing' ? `${bytes(d.received)}${d.total ? ` of ${bytes(d.total)}` : ''}${d.paused ? ' · Paused' : ''}` : d.state === 'cancelled' ? 'Cancelled' : 'Failed'), d.state === 'progressing' && h('progress', { max: d.total || 1, value: d.total ? d.received : null })),
+        d.state === 'progressing' ? [h('button', { type: 'button', class: 'b', onclick: act(d, d.paused ? 'resume' : 'pause') }, d.paused ? 'Resume' : 'Pause'), h('button', { type: 'button', class: 'b', onclick: act(d, 'cancel') }, 'Cancel')]
+            : [d.state === 'completed' && [h('button', { type: 'button', class: 'b', onclick: act(d, 'open') }, 'Open'), h('button', { type: 'button', class: 'b', onclick: act(d, 'show') }, 'Show')], d.state !== 'completed' && h('button', { type: 'button', class: 'b', onclick: () => newTab(d.url, { background: true }) }, 'Retry'), btn('close', 'Remove from list', act(d, 'remove'))])));
+}
+const dlFoot = () => h('div', {}, line(), item('See all downloads', () => openPage('downloads')));
+function downloadsMenu() { openPopup(dlBtn, [downloadRows(5), dlFoot()], 'dl'); }
+native.on('permission', async ({ id, guest, origin, kinds }) => {
+    let t; for (let i = 0; i < 50 && !(t = tabs.find(x => x.wcId === guest)); i++) await new Promise(r => setTimeout(r, 100)); // the page may still be starting
+    if (!t) return native.call('permission-answer', { id, allow: false });
+    const names = { camera: 'use your camera', microphone: 'use your microphone', notifications: 'show notifications', 'clipboard-read': 'read your clipboard', 'display-capture': 'share your screen' };
+    const answer = (allow, remember) => { el.remove(); t.ask = t.ask?.filter(a => a !== el); native.call('permission-answer', { id, allow, remember }); };
+    const el = h('div', { class: 'perm', 'data-req': String(id) }, h('b', {}, origin.replace(/^https?:\/\//, '')), h('p', {}, `wants to ${kinds.map(k => names[k]).join(' and ')}`), h('div', { class: 'row' }, h('button', { type: 'button', class: 'b', onclick: () => answer(false, true) }, 'Block'), h('button', { type: 'button', class: 'b', onclick: () => answer(true, false) }, 'Allow once'), h('button', { type: 'button', class: 'b main', onclick: () => answer(true, true) }, PRIVATE ? 'Allow' : 'Always allow')));
+    (t.ask ||= []).push(el); stage.append(el); layout();
+});
+native.on('permission-cancelled', ({ id }) => stage.querySelector(`.perm[data-req="${Number(id)}"]`)?.remove());
+const blocked = new Map();
+native.on('blocked', ({ id, count }) => blocked.set(id, count));
+
+// ---------- workspaces and saving the session ----------
+const snapshot = () => ({ tabs: tabs.filter(t => t.url !== 'talio://newtab' && !t.url.startsWith('file:')).map(t => ({ url: t.url, title: t.title, icon: t.icon?.length < 30000 ? t.icon : null, pinned: t.pinned, group: t.group, on: t.id === activeId, key: t.id })), groups, pairs });
+let saveTimer = null;
+function persist(now) {
+    if (KIND !== 'main' || restoring) return;
+    clearTimeout(saveTimer);
+    const write = () => save('session', { spaceId, spaces: spaces.map(s => s.id === spaceId ? { ...s, saved: snapshot() } : s) });
+    if (now) write(); else saveTimer = setTimeout(write, 500);
+}
+window.addEventListener('beforeunload', () => persist(true));
+function restore(saved) {
+    restoring = true; const keys = new Map();
+    groups = structuredClone(saved?.groups || []); let on = null;
+    for (const x of saved?.tabs || []) if (isWeb(x.url) || PAGES[x.url?.slice(8)]) { const t = newTab(x.url, { ...x, background: true, lazy: true }); keys.set(x.key, t.id); if (x.on) on = t.id; }
+    pairs = (saved?.pairs || []).map(p => ({ ...p, left: keys.get(p.left), right: keys.get(p.right) })).filter(p => p.left && p.right);
+    restoring = false;
+    if (tabs.length) select(on || tabs[0].id); else newTab();
+}
+function switchSpace(id) {
+    if (id === spaceId) return;
+    const now = spaces.find(s => s.id === spaceId); if (now) now.saved = snapshot();
+    tabs.forEach(unmount); tabs = []; pairs = []; groups = []; closed = []; activeId = null; closeFind();
+    spaceId = id; restore(spaces.find(s => s.id === id).saved); persist(true);
+}
+function spacesMenu() {
+    const form = async (s) => { const r = await ask({ title: s ? 'Edit workspace' : 'New workspace', fields: [{ name: 'name', label: 'Name', value: s?.name }, { name: 'color', label: 'Color', value: s?.color || 'blue', options: Object.keys(COLORS).map(c => [c, c[0].toUpperCase() + c.slice(1)]) }], ok: s ? 'Save' : 'Create' }); return r?.name.trim() ? { ...r, name: r.name.trim() } : null; };
+    const now = spaces.find(s => s.id === spaceId);
+    openPopup(spaceBtn, [spaces.map(s => item(s.name, () => switchSpace(s.id), { dot: s.color, on: s.id === spaceId })), line(),
+        item('New workspace...', async () => { const r = await form(); if (r) { const s = { id: uid(), ...r, saved: null }; spaces.push(s); switchSpace(s.id); } }),
+        item(`Edit ${now.name}...`, async () => { const r = await form(now); if (r) { Object.assign(now, r); draw(); persist(); } }),
+        spaces.length > 1 && item(`Delete ${now.name}...`, async () => { if (await ask({ title: `Delete ${now.name}?`, text: 'Its tabs will be closed and cannot be reopened.', ok: 'Delete' })) { const other = spaces.find(s => s !== now); switchSpace(other.id); spaces = spaces.filter(s => s !== now); draw(); persist(true); } })]);
+}
+
+// ---------- Talio's own pages ----------
+function openPage(name) { const have = tabs.find(t => t.url === `talio://${name}`); if (have) select(have.id); else if (active()?.url === 'talio://newtab') go(`talio://${name}`); else newTab(`talio://${name}`); showBrowser(); }
+function refreshPages(name) { tabs.filter(t => t.page && t.url === `talio://${name}`).forEach(drawPage); }
+const wrap = (title, ...kids) => h('div', { class: 'wrap' }, h('h1', {}, title), kids);
+function drawPage(tab) {
+    const name = tab.url.slice(8), top = tab.page.scrollTop, focus = tab.page.querySelector('input[type=search]'), typing = document.activeElement === focus && focus;
+    tab.page.replaceChildren(({ newtab: pageNew, history: pageHistory, bookmarks: pageBookmarks, downloads: pageDownloads, settings: pageSettings }[name] || pageNew)(tab));
+    tab.page.scrollTop = top; if (typing) { const i = tab.page.querySelector('input[type=search]'); i?.focus(); i?.setSelectionRange(typing.selectionStart, typing.selectionEnd); }
+}
+function pageNew(tab) {
+    if (PRIVATE) return h('div', { class: 'ntp' }, icon('mask'), h('h1', {}, 'Private window'), h('p', {}, 'Talio will not keep your history, cookies or site data after you close this window. Files you download stay on your Mac. Your internet provider, employer and the sites you visit can still see your activity.'));
+    const q = h('input', { type: 'text', placeholder: `Search ${S().engine} or type a web address`, 'aria-label': 'Search' }), count = {};
+    for (const x of load('history').slice(0, 1500)) { const host = hostOf(x.url); (count[host] ||= { n: 0, url: new URL(x.url).origin + '/', title: host }).n++; }
+    const mine = load('shortcuts'), hosts = new Set(mine.map(s => hostOf(s.url))), often = Object.values(count).filter(c => c.n > 2 && !hosts.has(c.title)).sort((a, b) => b.n - a.n).slice(0, 4);
+    const tile = (s, own) => h('div', { class: 'tile' }, h('button', { type: 'button', onclick: () => go(s.url, tab) }, h('i', {}, (s.title || '?')[0].toUpperCase()), h('span', {}, s.title)), own && h('button', { type: 'button', class: 'x', title: 'Remove shortcut', onclick: () => { save('shortcuts', mine.filter(x => x !== s)); drawPage(tab); } }, icon('close')));
+    return h('div', { class: 'ntp' }, h('div', { class: 'logo' }, 'T'), h('form', { onsubmit: (e) => { e.preventDefault(); if (q.value.trim()) go(toUrl(q.value), tab); } }, icon('search'), q),
+        h('div', { class: 'tiles' }, mine.map(s => tile(s, true)), often.map(s => tile(s)), h('div', { class: 'tile' }, h('button', { type: 'button', onclick: async () => { const r = await ask({ title: 'Add shortcut', fields: [{ name: 'title', label: 'Name' }, { name: 'url', label: 'Address' }], ok: 'Add' }); if (r && isWeb(toUrl(r.url))) { save('shortcuts', [...load('shortcuts'), { title: r.title.trim(), url: toUrl(r.url) }]); refreshPages('newtab'); } } }, h('i', { class: 'add' }, '+'), h('span', {}, 'Add shortcut')))));
+}
+function searchBox(tab, placeholder) { return h('input', { type: 'search', class: 'search', placeholder, value: tab.query || '', oninput: (e) => { tab.query = e.target.value; drawPage(tab); } }); }
+const filter = (list, q) => { const w = (q || '').toLowerCase(); return w ? list.filter(x => (x.title + x.url).toLowerCase().includes(w)) : list; };
+const row = (x, extra, ...buttons) => h('div', { class: 'item' }, h('button', { type: 'button', class: 'open', title: x.url, onclick: () => newTab(x.url, { link: true }) }, small(x), h('span', {}, x.title), h('small', {}, extra ?? hostOf(x.url))), buttons);
+function pageHistory(tab) {
+    const days = new Map();
+    for (const x of filter(load('history'), tab.query).slice(0, 400)) { const d = new Date(x.time).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); if (!days.has(d)) days.set(d, []); days.get(d).push(x); }
+    return wrap('History', h('div', { class: 'row' }, searchBox(tab, 'Search history'), h('button', { type: 'button', class: 'b', onclick: () => run('clear') }, 'Clear browsing data...')), !tab.query && closed.length > 0 && [h('h2', {}, 'Recently closed'), closed.slice(0, 8).map(x => row(x))], !days.size && h('p', { class: 'empty' }, 'No history found'),
+        [...days].map(([d, list]) => [h('h2', {}, d), list.map(x => row(x, `${new Date(x.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${hostOf(x.url)}`, btn('close', 'Remove from history', () => { save('history', load('history').filter(y => y !== x)); drawPage(tab); })))]));
+}
+function pageBookmarks(tab) {
+    const list = filter(load('bookmarks'), tab.query), folders = ['', ...new Set(list.map(b => b.folder).filter(Boolean))];
+    return wrap('Bookmarks', h('div', { class: 'row' }, searchBox(tab, 'Search bookmarks'), h('button', { type: 'button', class: 'b', onclick: importBookmarks }, 'Import...'), h('button', { type: 'button', class: 'b', onclick: exportBookmarks }, 'Export...')), h('p', { class: 'hint' }, 'To bring bookmarks from Chrome or Edge, export them there as an HTML file, then import that file here.'),
+        folders.map(f => [h('h2', {}, f || 'Bookmarks bar'), list.filter(b => b.folder === f).map(b => row(b, null, h('button', { type: 'button', class: 'b', onclick: () => editBookmark(b) }, 'Edit'), btn('close', 'Delete bookmark', () => removeBookmark(b))))]));
+}
+const pageDownloads = () => wrap('Downloads', h('div', { class: 'row' }, h('button', { type: 'button', class: 'b', onclick: () => native.call('download-action', { action: 'clear' }) }, 'Clear list'), h('span', { class: 'hint' }, 'Clearing the list does not delete the files.')), downloadRows());
+function pageSettings(tab) {
+    const s = S(), set = (label, hint, control) => h(control.tagName === 'BUTTON' ? 'div' : 'label', { class: 'set' }, h('span', {}, h('b', {}, label), hint && h('small', {}, hint)), control);
+    const toggle = (key) => h('input', { type: 'checkbox', class: 'sw-t', checked: s[key], onchange: (e) => setSetting(key, e.target.checked) }), pick = (key, options, num) => h('select', { onchange: (e) => setSetting(key, num ? Number(e.target.value) : e.target.value) }, options.map(([v, l]) => h('option', { value: String(v), selected: v === s[key] }, l)));
+    const def = h('button', { type: 'button', class: 'b', onclick: async () => { await native.call('default-browser', { set: true }); setTimeout(check, 1500); } }, 'Make default'), about = h('small', {}), perms = h('div', {});
+    const check = async () => { if (await native.call('default-browser')) { def.textContent = 'Talio is your default'; def.disabled = true; } };
+    const drawPerms = (all) => perms.replaceChildren(...Object.entries(all).map(([origin, p]) => h('div', { class: 'item' }, h('span', { class: 'open' }, h('span', {}, origin), h('small', {}, Object.entries(p).map(([k, v]) => `${k}: ${v ? 'allowed' : 'blocked'}`).join(', '))), h('button', { type: 'button', class: 'b', onclick: async () => drawPerms(await native.call('forget-permission', { origin })) }, 'Reset'))), ...(Object.keys(all).length ? [] : [h('p', { class: 'hint' }, 'No sites have saved permissions.')]));
+    check(); native.call('permissions').then(drawPerms); native.call('about').then(a => { about.textContent = `Talio ${a.version}, based on Chromium ${a.chromium}`; });
+    return wrap('Browser settings', PRIVATE && h('p', { class: 'hint' }, 'Changes made in a private window are not kept.'),
+        h('h2', {}, 'Appearance'), h('div', { class: 'card' }, set('Theme', 'Also tells websites which theme you prefer', pick('theme', [['system', 'Same as Mac'], ['light', 'Light'], ['dark', 'Dark']])), set('Vertical tabs', 'Show tabs down the side', toggle('vertical')), set('Bookmarks bar', null, toggle('bar')), set('Home button', null, toggle('home'))),
+        h('h2', {}, 'Start and search'), h('div', { class: 'card' }, set('When Talio starts', null, pick('startup', [['restore', 'Continue where I left off'], ['newtab', 'Open a new tab'], ['home', 'Open Talio Suite']])), set('Search engine', null, pick('engine', Object.keys(ENGINES).map(e => [e, e]))), set('Default browser', 'Open web links from other apps in Talio', def), set('Translate pages into', 'Uses Google Translate, which receives the page address', pick('language', Object.entries(LANGUAGES)))),
+        h('h2', {}, 'Privacy'), h('div', { class: 'card' }, set('Block trackers', 'Stops common advertising and tracking services. It is a short list, not a full ad blocker.', toggle('trackers')), set('Ask sites not to sell or share my data', 'Sends the Global Privacy Control signal', toggle('gpc')), set('Clear browsing data', 'History, cookies, cache and downloads', h('button', { type: 'button', class: 'b', onclick: () => run('clear') }, 'Clear...'))),
+        h('h2', {}, 'Site permissions'), perms, h('h2', {}, 'Downloads and performance'), h('div', { class: 'card' }, set('Ask where to save each file', 'Otherwise files go to your Downloads folder', toggle('askDownload')), set('Put inactive tabs to sleep', 'Saves memory. Sleeping tabs reload when you return to them.', pick('sleep', [[0, 'Never'], [30, 'After 30 minutes'], [120, 'After 2 hours'], [360, 'After 6 hours']], true))),
+        h('h2', {}, 'About'), h('div', { class: 'card' }, h('div', { class: 'set' }, h('span', {}, h('b', {}, 'Talio Browser'), about, h('small', {}, 'Not included: password saving, extensions, sync, and warnings about dangerous sites. Talio does not update itself, so install new versions to get security fixes.')))));
+}
+async function clearData() {
+    const box = (name, label, hint) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', name, checked: true }), h('span', {}, label, hint && h('small', {}, hint)));
+    const form = h('form', { class: 'dlg', onsubmit: async (e) => {
+        e.preventDefault(); const f = new FormData(form), from = Date.now() - Number(f.get('range')) * 3600000; shade.remove();
+        if (f.has('history')) { save('history', load('history').filter(x => x.time < from)); closed = closed.filter(x => x.time < from); refreshPages('history'); refreshPages('newtab'); }
+        if (f.has('downloads')) await native.call('download-action', { action: 'clear' });
+        await native.call('clear-browsing-data', { cookies: f.has('cookies'), cache: f.has('cache') }); showToast('Browsing data cleared');
+    } }, h('h3', {}, 'Clear browsing data'), h('label', {}, h('span', {}, 'Time range for history'), h('select', { name: 'range' }, [[1, 'Last hour'], [24, 'Last 24 hours'], [168, 'Last 7 days'], [1e6, 'All time']].map(([v, l]) => h('option', { value: String(v) }, l)))),
+        box('history', 'History'), box('cookies', 'Cookies and site data', 'All of it, whatever the time range. Signs you out of websites.'), box('cache', 'Cached images and files', 'All of it, whatever the time range.'), box('downloads', 'Download list', 'The files stay on your Mac.'),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'b', onclick: () => shade.remove() }, 'Cancel'), h('button', { type: 'submit', class: 'b main' }, 'Clear')));
+    const shade = h('div', { class: 'shade' }, form); document.body.append(shade); form.querySelector('select').focus();
+}
+
+// ---------- main menu, tab search, commands ----------
+function mainMenu() {
+    const t = active(), web = t && !isPage(t.url), z = h('span', {}, Math.round((load('zoom')[hostOf(t?.url || '')] || 1) * 100) + '%'), zz = (n) => () => { zoom(n); z.textContent = Math.round((load('zoom')[hostOf(t.url)] || 1) * 100) + '%'; };
+    const m = (label, name, opt = {}) => item(label, () => run(name), { ...opt, disabled: opt.web && !web });
+    openPopup(menuBtn, [m('New tab', 'new-tab', { icon: 'plus', keys: '⌘T' }), m('New window', 'new-window', { icon: 'page', keys: '⌘N' }), m('New private window', 'private', { icon: 'mask', keys: '⇧⌘N' }), line(),
+        h('div', { class: 'zm' }, 'Zoom', h('button', { type: 'button', class: 'b', disabled: !web, onclick: zz(-1) }, '−'), z, h('button', { type: 'button', class: 'b', disabled: !web, onclick: zz(1) }, '+'), h('button', { type: 'button', class: 'b', onclick: () => { closePopup(); toggleBrowserFullscreen(); } }, 'Full screen')), line(),
+        m('Bookmarks', 'bookmarks', { icon: 'star', keys: '⌥⌘B' }), m('Add to reading list', 'reading-list', { icon: 'book', web: true }), m('History', 'history', { icon: 'clock', keys: '⌘Y' }), m('Downloads', 'downloads', { icon: 'download', keys: '⇧⌘J' }), line(),
+        m('Find in page', 'find', { icon: 'search', keys: '⌘F', web: true }), m('Reading mode', 'reader', { icon: 'book', keys: '⌥⌘R', web: true }), m('Translate page', 'translate', { web: true }), m('Split view', 'split', { icon: 'split', keys: '⇧⌘S' }), m('Pop out video', 'pip', { web: true }), m('Take screenshot', 'screenshot', { web: true }), line(),
+        m('Print...', 'print', { keys: '⌘P', web: true }), m('Save as PDF...', 'save-pdf', { web: true }), m('Save page as...', 'save-page', { keys: '⌘S', web: true }), m('Copy page link', 'copy-link', { web: true }), m('Developer tools', 'devtools', { keys: '⌥⌘I', web: true }), line(),
+        m('Clear browsing data...', 'clear', { keys: '⇧⌘⌫' }), m('Settings', 'settings', { icon: 'gear', keys: '⌘,' })], 'menu');
+}
+function tabSearch() {
+    const list = h('div', {}), q = h('input', { type: 'text', placeholder: 'Search open and closed tabs' });
+    const fill = () => { const open = filter(tabs, q.value), old = filter(closed, q.value); list.replaceChildren(...open.map(t => item(t.title, () => select(t.id), { icon: 'page' })), ...(old.length ? [h('small', { class: 'hd' }, 'Recently closed')] : []), ...old.slice(0, 8).map(x => item(x.title, () => { closed = closed.filter(y => y !== x); newTab(x.url, { title: x.title }); }, { icon: 'clock' }))); };
+    q.addEventListener('input', fill); q.addEventListener('keydown', (e) => { if (e.key === 'Enter') list.querySelector('.mi')?.click(); }); fill(); openPopup(searchTabsBtn, [q, list], 'ts'); q.focus();
+}
+function step(n) { const list = tabs.filter(t => !groups.find(g => g.id === t.group)?.collapsed); if (list.length) select(list[(list.findIndex(t => t.id === activeId) + n + list.length) % list.length].id); }
+const COMMANDS = {
+    'new-tab': () => newTab(), 'new-window': () => native.call('new-window', {}), private: () => native.call('new-window', { kind: 'private' }), 'reopen-tab': reopen, 'close-tab': () => closeTab(activeId),
+    back: (t) => t.view?.goBack(), forward: (t) => t.view?.goForward(), stop: (t) => t.view?.stop(), reload: (t) => { if (t.error) go(t.url, t); else if (t.page) drawPage(t); else t.view?.reload(); }, 'hard-reload': (t) => t.view?.reloadIgnoringCache(),
+    location: () => { input.focus(); input.select(); }, find: openFind, 'find-next': () => find ? find.next(true, false) : openFind(), 'find-previous': () => find ? find.next(false, false) : openFind(),
+    'zoom-in': () => zoom(1), 'zoom-out': () => zoom(-1), 'zoom-reset': () => zoom(0), split: () => split(), vertical: () => setSetting('vertical', !S().vertical), 'toggle-bar': () => setSetting('bar', !S().bar), reader, translate: (t) => { if (isWeb(t.url)) newTab(`https://translate.google.com/translate?sl=auto&tl=${encodeURIComponent(S().language)}&u=${encodeURIComponent(t.url)}`, { link: true }); },
+    print: (t) => t.view?.print({}, () => {}), 'save-pdf': async (t) => { const r = t.view && await native.call('save-pdf', { id: t.wcId }); if (r) showToast(`Saved ${r}`); }, 'save-page': async (t) => { const r = t.view && await native.call('save-page', { id: t.wcId }); if (r) showToast(`Saved ${r}`); }, screenshot: screenshotMenu, pip,
+    devtools: (t) => t.view && (t.view.isDevToolsOpened() ? t.view.closeDevTools() : t.view.openDevTools()), source: (t) => showSource(t), bookmark: () => bookmark(), 'reading-list': () => bookmark('Reading list'), 'copy-link': (t) => navigator.clipboard.writeText(t.url).then(() => showToast('Link copied')),
+    bookmarks: () => openPage('bookmarks'), history: () => openPage('history'), downloads: () => openPage('downloads'), settings: () => openPage('settings'), clear: clearData, 'tab-search': tabSearch, 'next-tab': () => step(1), 'previous-tab': () => step(-1), 'tab-number': (_t, a) => { const t = a.n === 9 ? tabs.at(-1) : tabs[a.n - 1]; if (t) select(t.id); },
+    launcher: () => { if (KIND === 'main') window.closeFullBrowser(); }, search: (_t, a) => newTab(searchUrl(a.text), { link: true }), speak: (_t, a) => speak([a.text])
+};
+async function showSource(t) {
+    if (!t.view) return; const html = await t.view.executeJavaScript('document.documentElement.outerHTML').catch(() => ''); closeReader(t);
+    t.reader = h('div', { class: 'page source' }, h('div', { class: 'rbar' }, h('b', {}, 'Page source'), h('button', { type: 'button', class: 'b', onclick: () => closeReader(t) }, 'Close')), h('pre', {}, String(html).slice(0, 2e6))); stage.append(t.reader); layout();
+}
+const browserOpen = () => !root.classList.contains('hidden');
+function run(name, arg = {}) {
+    if (!browserOpen()) { // shortcuts pressed on the launcher screens
+        if (name === 'close-tab') return native.call('close-window');
+        if (['launcher', 'stop', 'back', 'forward', 'reload', 'print', 'bookmark'].includes(name)) return;
+        showBrowser();
+    }
+    const t = active(); if (t) COMMANDS[name]?.(t, arg);
+}
+native.on('command', (c) => run(c.name, c));
+native.on('open-tab', ({ url, background, split: inSplit }) => { if (!isWeb(url) && !/^file:.*\.(html?|pdf)$/i.test(url)) return; showBrowser(); if (inSplit) { const t = newTab(url, { link: true, background: true }), p = pairOf(activeId); if (p) unsplit(p); split(t.id); } else newTab(url, { background, link: true }); });
+
+// ---------- connecting to the launcher ----------
+function showBrowser() { if (!browserOpen()) switchTab('browser'); }
+function applySettings() {
+    const s = S(); root.classList.toggle('vertical', s.vertical); root.classList.toggle('narrow', s.vertical && s.narrow); homeBtn.hidden = !s.home;
+    native.call('set-prefs', { theme: s.theme, trackers: s.trackers, gpc: s.gpc, askDownload: s.askDownload }); drawBar(); draw(); syncBar(); refreshPages('settings'); refreshPages('newtab');
+}
+window.openInBrowser = (url) => { showBrowser(); const have = tabs.find(t => t.url === url); if (have) select(have.id); else if (active()?.url === 'talio://newtab') go(url); else newTab(url); };
+window.openBrowserSettingsModal = () => openPage('settings');
+const baseSwitch = window.switchTab;
+window.switchTab = (name) => { baseSwitch(name); if (name === 'browser') { const t = active(); if (t) { for (const id of shown()) mount(byId(id)); layout(); } } else closePopup(); };
+
+(async () => {
+    const saved = KIND === 'main' ? load('session') : null, start = params.get('url');
+    if (saved?.spaces?.length) { spaces = saved.spaces; spaceId = spaces.some(s => s.id === saved.spaceId) ? saved.spaceId : spaces[0].id; }
+    downloads = await native.call('downloads') || [];
+    applySettings();
+    if (KIND !== 'main') { baseSwitch('browser'); newTab(start && isWeb(start) ? start : undefined); }
+    else {
+        const space = spaces.find(s => s.id === spaceId);
+        if (S().startup === 'restore') restore(space.saved); else newTab(S().startup === 'home' ? HOME : undefined);
+    }
+    for (const url of await native.call('ready') || []) { showBrowser(); newTab(url); }
+    window.talioBrowserReady = true;
+})();
+})();
