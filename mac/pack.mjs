@@ -1,10 +1,14 @@
-// Builds Talio.app for Apple Silicon and Intel Macs into dist/
+// Builds one universal Talio.app (Apple Silicon and Intel) into dist/
 import { packager } from '@electron/packager';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
+if (process.platform !== 'darwin') {
+    console.error('Run this on a Mac: universal apps can only be built there.');
+    process.exit(1);
+}
 const { version } = createRequire(import.meta.url)('electron/package.json');
 const folders = await packager({
-    dir: '.', out: 'dist', name: 'Talio', platform: 'darwin', arch: ['arm64', 'x64'],
+    dir: '.', out: 'dist', name: 'Talio', platform: 'darwin', arch: 'universal',
     electronVersion: version, overwrite: true, asar: true,
     icon: 'build/icon.icns', appBundleId: 'com.talio.launcher',
     appCategoryType: 'public.app-category.business', darwinDarkModeSupport: false,
@@ -12,9 +16,6 @@ const folders = await packager({
 });
 for (const folder of folders) {
     // Local signature only. Sharing without a macOS warning needs an Apple Developer ID.
-    if (process.platform === 'darwin') {
-        execFileSync('codesign', ['--force', '--deep', '--sign', '-', `${folder}/Talio.app`], { stdio: 'inherit' });
-    }
+    execFileSync('codesign', ['--force', '--deep', '--sign', '-', `${folder}/Talio.app`], { stdio: 'inherit' });
     console.log(`Built ${folder}/Talio.app`);
 }
-if (process.platform !== 'darwin') console.log('Not signed: run this on a Mac, or sign the apps before using them.');

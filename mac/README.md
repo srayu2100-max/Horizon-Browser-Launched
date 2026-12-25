@@ -12,7 +12,7 @@ npm start        # try the app
 npm run build    # create Talio.app
 ```
 
-The apps are written to `dist/Talio-darwin-arm64` (Apple Silicon) and `dist/Talio-darwin-x64` (Intel). They need macOS 13 or later.
+The app is written to `dist/Talio-darwin-universal`. It is one universal app that runs on both Apple Silicon and Intel Macs, with macOS 13 or later.
 
 The app is not registered with Apple, so other Macs block it the first time. Go to System Settings > Privacy & Security and click **Open Anyway**. Removing that warning needs an Apple Developer account.
 
@@ -33,5 +33,5 @@ The VPN, app installs and updates are still simulated. See the [main README](../
 | `preload.js` | Lets the page clear browsing data, and nothing else |
 | `build-page.js` | Turns `../index.html` into the app's page |
 | `src/` | Address bar and tab syncing, and the style source |
-| `pack.mjs` | Creates the Mac apps |
+| `pack.mjs` | Creates the universal Mac app |
 | `build/icon.icns` | App icon |
