@@ -6,6 +6,10 @@ A browser-based launcher for the Talio Enterprise Suite. It is a single HTML pag
 
 Open `index.html` in a web browser. There is nothing to install or build. An internet connection is needed because the page loads Tailwind CSS and the Inter font from the web.
 
+## Mac app
+
+The source for the Mac version is in [`mac`](mac), with build steps in its [README](mac/README.md).
+
 ## What works
 
 - Searching and filtering apps, and locking the launcher controls
