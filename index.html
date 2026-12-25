@@ -572,6 +572,9 @@
                 </div>
             </div>
 
+        </section>
+
+        <!-- Shared modals: kept outside the Browser view so they also open from Settings -->
             <!-- Delete Browsing Data Modal -->
             <div id="delete-data-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
                 <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
@@ -745,8 +748,6 @@
                     </div>
                 </div>
             </div>
-        </section>
-
         <!-- ================= LAUNCHER SETTINGS VIEW ================= -->
         <section id="view-settings" class="hidden max-w-3xl">
             <div class="mb-6">
@@ -2217,9 +2218,9 @@
         }
 
         function toggleBrowserFullscreen() {
-            const view = document.getElementById('view-browser');
+            // Use the whole page, so the shared modals stay visible in fullscreen
             if (!document.fullscreenElement) {
-                view.requestFullscreen?.().catch(() => showToast('Fullscreen not supported in this preview'));
+                document.documentElement.requestFullscreen?.().catch(() => showToast('Fullscreen not supported in this preview'));
             } else {
                 document.exitFullscreen?.().catch(() => {});
             }
