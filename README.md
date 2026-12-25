@@ -22,7 +22,7 @@ The source for the Mac version is in [`mac`](mac), with build steps in its [READ
 
 This is a prototype. These parts change what is on screen but do nothing behind it:
 
-- **Company VPN:** no tunnel is created and traffic is not encrypted or rerouted. The IP address shown is a sample.
+- **Company VPN (labelled "Demo" in the app):** no tunnel is created and traffic is not encrypted or rerouted. The IP address shown is a sample.
 - **App installs and updates**, including launcher updates and update checks
 - **"Open" buttons** for every app except Enterprise Suite, including the apps in the Aegis folder
 - **Sign-in:** the login screen is turned off, and its code does not check passwords. Do not use it to protect anything.
