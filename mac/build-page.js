@@ -7,7 +7,7 @@ function swap(find, put) {
     s = s.replace(find, () => put);
 }
 // Bundled styles and font instead of loading them from the web
-swap('<script src="https://cdn.tailwindcss.com"></script>', `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'" />
+swap('<script src="https://cdn.tailwindcss.com"></script>', `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'" />
     <link rel="stylesheet" href="tw.css" /><link rel="stylesheet" href="inter.css" />`);
 swap(/\s*<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com" \/>/, '');
 swap(/\s*<link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin \/>/, '');

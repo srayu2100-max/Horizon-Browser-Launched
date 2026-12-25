@@ -2,6 +2,7 @@
 import { packager } from '@electron/packager';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
+import { harden } from './harden.mjs';
 if (process.platform !== 'darwin') {
     console.error('Run this on a Mac: universal apps can only be built there.');
     process.exit(1);
@@ -22,9 +23,10 @@ const folders = await packager({
             { CFBundleTypeName: 'PDF', CFBundleTypeRole: 'Viewer', LSHandlerRank: 'Alternate', LSItemContentTypes: ['com.adobe.pdf'] }
         ]
     },
-    ignore: [/^\/(src|build|dist|node_modules)($|\/)/, /^\/(pack\.mjs|build-page\.js|package-lock\.json|README\.md|\.gitignore)$/]
+    ignore: [/^\/(src|build|dist|node_modules)($|\/)/, /^\/(pack\.mjs|harden\.mjs|build-page\.js|package-lock\.json|README\.md|\.gitignore)$/]
 });
 for (const folder of folders) {
+    await harden(`${folder}/Talio.app`);
     // Local signature only. Sharing without a macOS warning needs an Apple Developer ID.
     execFileSync('codesign', ['--force', '--deep', '--sign', '-', `${folder}/Talio.app`], { stdio: 'inherit' });
     console.log(`Built ${folder}/Talio.app`);

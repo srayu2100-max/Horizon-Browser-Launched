@@ -1,15 +1,27 @@
-const { app, BrowserWindow, ClipboardItem, Menu, clipboard, dialog, ipcMain, nativeTheme, session, shell, systemPreferences, webContents } = require('electron');
+const { app, BrowserWindow, ClipboardItem, Menu, clipboard, dialog, ipcMain, nativeTheme, protocol, session, shell, systemPreferences, webContents } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const TRACKERS = new Set(require('./trackers.json'));
 
 const PARTITION = 'persist:orbit';
+const LAUNCHER = 'talio-app://launcher/';
 const isMac = process.platform === 'darwin';
 const isWeb = (url) => /^https?:\/\//i.test(url);
 const windows = new Map(); // webContents id -> { win, partition, isPrivate }
 const prefs = { theme: 'system', trackers: true, gpc: true, askDownload: false };
 let privateCount = 0;
 let pendingUrls = [];
+
+// The launcher has its own address instead of file://, so no file on the Mac shares its data
+protocol.registerSchemesAsPrivileged([{ scheme: 'talio-app', privileges: { standard: true, secure: true } }]);
+const PAGE_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
+function serveLauncher(request) {
+    const url = new URL(request.url), name = url.pathname.slice(1) || 'index.html', type = PAGE_TYPES[path.extname(name)];
+    if (url.host !== 'launcher' || !type || !/^[a-z0-9-]+\.[a-z0-9]+$/.test(name)) return new Response('Not found', { status: 404 });
+    return fs.promises.readFile(path.join(__dirname, 'app', name)).then(
+        (body) => new Response(body, { headers: { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' } }),
+        () => new Response('Not found', { status: 404 }));
+}
 
 // ---------- small JSON files in the app's data folder ----------
 const dataFile = (name) => path.join(app.getPath('userData'), name);
@@ -37,11 +49,11 @@ function createWindow({ kind = 'main', url = '' } = {}) {
     const partition = isPrivate ? `private-${++privateCount}` : PARTITION;
     const win = new BrowserWindow({
         width: 1280, height: 820, minWidth: 720, minHeight: 560,
-        title: isPrivate ? 'Talio (Private)' : 'Talio',
+        title: isPrivate ? 'Talio (Private)' : 'Talio', show: false,
         backgroundColor: isPrivate ? '#1e1b2e' : '#f8fafc',
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
-            contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true, plugins: true
+            contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true, plugins: true, spellcheck: false
         }
     });
     const id = win.webContents.id;
@@ -71,7 +83,8 @@ function createWindow({ kind = 'main', url = '' } = {}) {
     });
     win.webContents.on('did-attach-webview', (_event, contents) => setupGuest(contents, entry));
 
-    win.loadFile(path.join(__dirname, 'app', 'index.html'), { query: { kind, partition, url } });
+    win.once('ready-to-show', () => win.show());
+    win.loadURL(`${LAUNCHER}index.html?${new URLSearchParams({ kind, partition, url })}`);
     return entry;
 }
 
@@ -271,7 +284,7 @@ async function askPermission(contents, permission, done, details, isPrivate) {
 function handle(name, fn) {
     ipcMain.handle(name, (event, arg) => {
         const entry = windows.get(event.sender.id);
-        if (!entry || event.senderFrame !== event.sender.mainFrame) return null;
+        if (!entry || event.senderFrame !== event.sender.mainFrame || !event.senderFrame.url.startsWith(LAUNCHER)) return null;
         return fn(entry, arg ?? {}, event);
     });
 }
@@ -419,7 +432,13 @@ handle('ready', (entry) => {
 app.on('open-url', (event, url) => { event.preventDefault(); if (isWeb(url)) openFromOutside(url); });
 app.on('open-file', (event, file) => { event.preventDefault(); if (/\.(html?|pdf)$/i.test(file)) openFromOutside(require('url').pathToFileURL(file).href); });
 
+// Only the launcher's own windows may hold website views
+app.on('web-contents-created', (_event, contents) => {
+    contents.on('will-attach-webview', (event) => { if (!windows.has(contents.id)) event.preventDefault(); });
+});
+
 app.whenReady().then(() => {
+    session.defaultSession.protocol.handle('talio-app', serveLauncher);
     permissions = readJson('permissions.json', {});
     for (const d of readJson('downloads.json', [])) downloads.set(d.id, { ...d, state: d.state === 'progressing' ? 'interrupted' : d.state, paused: false });
     session.defaultSession.setPermissionRequestHandler((_c, permission, done) => done(AUTO_ALLOW.has(permission)));

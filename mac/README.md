@@ -31,7 +31,15 @@ The Mac app has its own full browser in place of the web version's preview.
 
 Not included: password saving, extensions, sync, and warnings about dangerous sites. Websites cannot get your location.
 
-**Keep it updated.** The browser is built on Chromium through Electron and does not update itself. To get security fixes, run `npm install electron@latest --save-dev --save-exact` regularly and build again.
+## Security
+
+- Websites run in a sandbox with no access to the launcher or the Mac.
+- The built app cannot be used to run other scripts or be opened with a debugger from outside.
+- Cookies are encrypted with a key in the Mac's Keychain. macOS may ask you to allow this, and asks again after installing a new build until the app has an Apple Developer signature.
+- The app will not start if its own files were changed.
+- Version 1.2.0 keeps its data in a safer place, so bookmarks, history, settings and notes from 1.1.0 and earlier are not carried over. Export bookmarks first if you need them.
+
+**Keep it updated.** The browser is built on Chromium through Electron and does not update itself. To get security fixes, run `npm audit`, then `npm install electron@latest --save-dev --save-exact` regularly and build again.
 
 The VPN, app installs and updates are still simulated. See the [main README](../README.md).
 
@@ -45,4 +53,5 @@ The VPN, app installs and updates are still simulated. See the [main README](../
 | `build-page.js` | Turns `../index.html` into the app's page |
 | `src/` | The browser (`browser.js`, `browser.css`) and the style source |
 | `pack.mjs` | Creates the universal Mac app |
+| `harden.mjs` | Turns off developer switches, turns on cookie encryption and tamper checks, and removes unused languages |
 | `build/icon.icns` | App icon |
