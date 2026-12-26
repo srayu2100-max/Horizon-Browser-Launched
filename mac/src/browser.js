@@ -774,8 +774,8 @@ let person = null;
 function drawAccount() {
     const b = document.getElementById('account-btn'), name = person?.name || '';
     if (!b) return;
-    b.dataset.user = name; b.dataset.offline = String(!!person && !person.online);
-    b.firstElementChild.textContent = !person ? 'Sign in' : person.online ? name : `${name} \u00b7 Offline`;
+    b.lastElementChild.textContent = [...name.trim()][0]?.toUpperCase() || ''; b.dataset.user = name; b.dataset.offline = String(!!person && !person.online);
+    b.firstElementChild.textContent = !person ? 'Sign in' : person.online ? name.split(' ')[0] : `${name.split(' ')[0]} \u00b7 Offline`;
     b.title = !person ? 'Sign in with your Talio account' : person.online ? `Signed in as ${name}` : `${name} is signed in without internet. Company data needs internet.`;
 }
 native.on('suite-user', ({ guest, name, door }) => {
