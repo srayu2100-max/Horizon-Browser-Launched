@@ -806,6 +806,21 @@ window.openOfficeApp = async (name) => {
 };
 native.on('suite-lost', (name) => showToast(`Go to Talio Hub to open ${name}. It opens by itself there.`));
 window.openMacApp = async (name) => showToast(await native.call('open-mac-app', { name }) ? `Opening ${name}` : `${name} could not be opened. Is it still in the Applications folder?`);
+const MB = (n) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
+window.getMacApp = (name) => { const a = apps.find(x => x.mac === name); if (!a || a.busy) return; a.note = ''; a.busy = { text: 'Finding the newest version...', percent: 0 }; window.renderApps(); native.call('get-mac-app', { name }); };
+window.cancelMacApp = (name) => native.call('cancel-mac-app', { name });
+native.on('app-progress', (p) => {
+    const a = apps.find(x => x.mac === p.name); if (!a) return;
+    if (p.state === 'done') {
+        a.busy = null; a.note = p.ok ? `Drag ${p.name} into Applications` : p.message || '';
+        window.renderApps();
+        showToast(p.cancelled ? 'Download cancelled' : p.ok ? (p.opened ? `${p.name} downloaded. Drag it into Applications to finish.` : `${p.name} is in your Downloads folder`) : p.message); return;
+    }
+    const first = !a.busy; a.busy = p.state === 'downloading' ? { text: `${MB(p.received)} of ${MB(p.total)}`, percent: Math.floor(p.received / p.total * 100) } : p.state === 'checking' ? { text: 'Checking the file...', percent: 100 } : { text: 'Finding the newest version...', percent: 0 };
+    const box = document.getElementById(`busy-${a.id}`); if (first || !box) return window.renderApps();
+    box.querySelector('[data-text]').textContent = a.busy.text; box.querySelector('[data-percent]').textContent = `${a.busy.percent}%`;
+    const bar = box.querySelector('[role=progressbar]'); bar.setAttribute('aria-valuenow', a.busy.percent); bar.firstElementChild.style.width = `${a.busy.percent}%`;
+});
 window.openLocalApp = async (url) => {
     if (await native.call('local-app')) return window.openInBrowser(url);
     await ask({ title: 'Talio Time Interface is not running here', text: 'It runs on the computer that is connected to your fingerprint or face scanners. Start it there, then open it from the launcher on that computer.', ok: 'OK', cancel: 'Close' });
@@ -814,7 +829,7 @@ async function findMacApps() {
     const found = await native.call('mac-apps');
     if (!found) return;
     let differs = false;
-    for (const a of apps) if (a.mac) { if (!a.looked) differs = a.looked = true; const f = found[a.mac], v = f?.version || ''; if (a.installed !== !!f || a.version !== v) { a.installed = !!f; a.version = v; differs = true; } }
+    for (const a of apps) if (a.mac) { if (!a.looked) differs = a.looked = true; const f = found[a.mac], v = f?.version || ''; if (a.installed !== !!f || a.version !== v) { a.installed = !!f; a.version = v; if (f) a.note = ''; differs = true; } }
     if (differs) window.renderApps();
 }
 window.addEventListener('focus', findMacApps);

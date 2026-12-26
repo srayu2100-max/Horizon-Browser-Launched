@@ -5,6 +5,7 @@ const path = require('path');
 const safety = require('./safety.js');
 const vault = require('./vault.js');
 const offline = require('./offline.js');
+const talioApps = require('./apps.js');
 
 const PARTITION = 'persist:orbit';
 const LAUNCHER = 'talio-app://launcher/';
@@ -504,6 +505,14 @@ const macApp = (name) => MAC_APPS.includes(name) && isMac ? ['/Applications', pa
 const plistVersion = (file) => new Promise(done => execFile('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', file], { timeout: 3000 }, (error, out) => done(error ? '' : String(out).trim().slice(0, 20))));
 handle('mac-apps', async () => Object.fromEntries(await Promise.all(MAC_APPS.map(async name => { const p = macApp(name); return [name, p ? { version: await plistVersion(path.join(p, 'Contents/Info.plist')) } : null]; }))));
 handle('open-mac-app', async (_e, { name }) => { const p = macApp(name); return p ? !(await shell.openPath(p)) : false; });
+handle('get-mac-app', async (_e, { name }) => {
+    const r = await talioApps.get(name, { fetcher: (url, options) => session.defaultSession.fetch(url, options), dir: app.getPath('downloads'), appleSilicon: process.arch === 'arm64' || app.runningUnderARM64Translation === true,
+        report: (p) => { for (const entry of windows.values()) if (!entry.isPrivate) sendTo(entry, 'app-progress', { name, ...p }); } });
+    const opened = r.ok && !(await shell.openPath(r.file)); // the disk image; macOS checks the app in it the first time it is opened
+    for (const entry of windows.values()) if (!entry.isPrivate) sendTo(entry, 'app-progress', { name, state: 'done', ok: r.ok, opened, cancelled: !!r.cancelled, message: r.message });
+    return r.ok;
+});
+handle('cancel-mac-app', (_e, { name }) => talioApps.cancel(name));
 handle('local-app', async () => { try { await session.fromPartition(PARTITION).fetch('http://127.0.0.1:8765/', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(2000) }); return true; } catch { return false; } });
 handle('suite-open', (entry, { guest, name }) => {
     const contents = guestOf(entry, guest);

@@ -28,6 +28,7 @@ The Mac app has its own full browser in place of the web version's preview.
 - **Page tools:** find, zoom per site, reading mode, read aloud, translate, screenshots, save as PDF, print, picture-in-picture, page source and developer tools
 - **Privacy:** private windows, ad and tracker blocking, permission questions for each site, and clearing cookies and cache
 - **Passwords:** save, fill, generate, and import from Chrome or Edge
+- **Get an app:** Mesh (NetConfig) and Pulse (T-Play) download from the card with a progress bar. The file is checked against the checksum GitHub publishes, then its installer opens
 - **Sign-in first:** every time Talio is opened it asks for a Talio account, on Talio Enterprise's own page, before anything else can be used. It asks again after signing out, after 20 minutes without using the Mac, and when all windows are closed
 - **Without internet:** for 14 days after signing in with internet on this Mac, the same username and password open the launcher offline. Company data still needs internet
 - **Settings:** theme, search engine, startup, and default browser
@@ -63,6 +64,7 @@ The VPN, app installs and updates are still simulated. See the [main README](../
 | `guest.js` | Finds and fills login fields. Websites cannot see or call it |
 | `vault.js` | Saved passwords |
 | `offline.js` | Sign-in without internet |
+| `apps.js` | Downloads the other Talio apps and checks them |
 | `safety.js`, `safety-worker.js`, `safety-hash.js` | Dangerous-site, ad and tracker lists |
 | `trackers.json` | Trackers blocked before the first list download |
 | `build-page.js` | Turns `../index.html` into the app's page |

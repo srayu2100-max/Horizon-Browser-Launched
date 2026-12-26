@@ -2110,7 +2110,9 @@
                         : app.looked ? 'Not installed on this Mac' : 'Mac app';
 
                 let actionBtn = '';
-                if (app.updateAvailable) {
+                if (app.busy) {
+                    actionBtn = `<button onclick="cancelMacApp('${app.mac}')" class="px-4 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-semibold transition">Cancel</button>`;
+                } else if (app.updateAvailable) {
                     actionBtn = `<button onclick="handleAppAction('${app.id}')" ${isLocked ? 'disabled' : ''} class="px-4 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs font-semibold shadow-sm transition">Update</button>`;
                 } else if (app.installed) {
                     actionBtn = `<button onclick="handleAppAction('${app.id}')" ${isLocked ? 'disabled' : ''} class="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold transition">Open</button>`;
@@ -2139,13 +2141,18 @@
                             </p>
                         </div>
 
-                        <div class="pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <div class="pt-3.5 border-t border-slate-100 flex items-center justify-between gap-3">
+                            ${app.busy ? `
+                            <div id="busy-${app.id}" class="min-w-0 flex-1">
+                                <div class="flex justify-between gap-2 text-[11px] font-medium text-slate-600"><span data-text class="truncate">${escapeAttr(app.busy.text)}</span><span data-percent>${app.busy.percent}%</span></div>
+                                <div role="progressbar" aria-label="Downloading ${escapeAttr(app.mac)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${app.busy.percent}" class="mt-2 h-2 rounded-full bg-slate-200 overflow-hidden"><div class="h-full rounded-full bg-orange-500 transition-all" style="width:${app.busy.percent}%"></div></div>
+                            </div>` : `
                             <div class="min-w-0">
                                 <div class="text-[11px] font-medium ${app.updateAvailable ? 'text-orange-600' : 'text-slate-500'} truncate">
                                     ${escapeAttr(versionLabel)}
                                 </div>
-                                <div class="text-[11px] text-slate-400 mt-0.5">${escapeAttr(app.size)}</div>
-                            </div>
+                                <div class="text-[11px] ${app.note ? 'text-orange-700 font-medium' : 'text-slate-400'} mt-0.5">${escapeAttr(app.note || app.size)}</div>
+                            </div>`}
                             ${actionBtn}
                         </div>
                     </article>`;
@@ -2167,6 +2174,8 @@
                 renderApps();
             } else if (app.mac && app.installed) {
                 openMacApp(app.mac);
+            } else if (app.mac && window.getMacApp) {
+                getMacApp(app.mac);
             } else if (app.local) {
                 openLocalApp(app.local);
             } else if (app.url) {
