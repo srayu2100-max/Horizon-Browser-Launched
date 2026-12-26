@@ -38,6 +38,8 @@ The Mac app has its own full browser in place of the web version's preview.
 - **Your modules:** after sign-in the Apps page shows only the Talio modules the person's role allows, for hotels, businesses or Central admins. One click opens a module in the tab that is already signed in. Modules share that one tab, and closing it keeps the sign-in until the person signs out.
 - **Sign-in first:** every time Horizon is opened it asks for a Talio account on its own sign-in page, in English, Lao, Thai, French or Chinese. Talio Enterprise's sign-in runs behind that page and does all the checking, so its rules, codes and activity log apply, and Talio Enterprise is then already open. Steps that only Talio Enterprise has (a first password, setting up an authenticator, passkeys) are shown from its own page. Horizon asks again after signing out, after 20 minutes without using the Mac, and when all windows are closed
 - **Without internet:** for 14 days after signing in with internet on this Mac, the same username and password open the launcher offline. Company data still needs internet, and so do the Aegis apps
+- **The menu under the name:** change password, passkeys, company sign-in, language, switch role and sign out. The first three and the role open Talio Enterprise's own windows, and show only what Talio offers that person
+- **First page:** the new tab page, with the person's earlier tabs if there were any. Talio Enterprise waits out of sight after sign-in and opens from its tile, or with a module
 - **Settings:** theme, search engine, startup, and default browser
 
 Not included: extensions and sync. Websites cannot get your location.

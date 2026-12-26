@@ -42,6 +42,7 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
     const own = (x) => !!x && x.user === person()?.user;
     // What is known about this person: from this sign-in, or else from the last one (kept on this Mac)
     const known = () => own(data) ? data : own(load('modules')) ? load('modules') : null;
+    const chief = (d) => d.central && (d.lists.admin || []).includes('security');
     const listOf = (d) => d.central ? kind : d.lists.business && !d.lists.hotel ? 'business' : 'hotel';
     const info = (key, d = known(), t = null) => {
         const biz = d && listOf(d) === 'business', m = M[key];
@@ -107,13 +108,14 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
         const hour = new Date().getHours(), first = p.name.trim().split(/\s+/)[0], typing = document.activeElement === input && input ? [input.selectionStart, input.selectionEnd] : null;
         const hello = `${hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}, ${first}`;
         if (wait) { page.replaceChildren(h('div', { class: 'mo-band' }, scene('0 262 1280 330')), h('div', { class: 'mo-top' }, h('div', {}, h('h1', {}, hello), h('p', { role: 'status' }, 'Getting your modules...')))); return; }
+        if (d.central && !d.lists[kind]) kind = kind === 'hotel' ? 'business' : 'hotel';
         const names = d.lists[kind]?.places || []; if (place && !names.includes(place)) place = '';
         input = h('input', { id: 'module-search', type: 'search', placeholder: 'Find a module or app', 'aria-label': 'Find a module or app', oninput: (e) => { query = e.target.value; redrawBody(d); }, onkeydown: (e) => { if (e.key === 'Enter') box.querySelector('[data-module], [data-app]')?.click(); if (e.key === 'Escape') { query = input.value = ''; redrawBody(d); } } }); input.value = query;
         const find = h('label', { class: 'ap-find' }, draw('M11 18a7 7 0 1 0 0-14a7 7 0 0 0 0 14M16.500 16.500L21 21', 18), input);
         const to = (k) => { kind = k; place = ''; save('moduleKind', k); render(); };
         const where = d.central && h('div', { class: 'mo-where' }, h('div', { class: 'mo-switch', role: 'group', 'aria-label': 'Show' }, [['hotel', 'Hotels'], ['business', 'Businesses']].map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(kind === k), onclick: () => to(k) }, n))),
             names.length > 0 && h('select', { id: 'module-place', 'aria-label': 'Property', onchange: (e) => { place = e.target.value; } }, h('option', { value: '' }, kind === 'business' ? 'All businesses' : 'All hotels'), names.map(n => h('option', { value: n, raw: true, selected: n === place }, n))));
-        page.replaceChildren(h('div', { class: 'mo-band' }, scene('0 262 1280 330')), h('div', { class: 'mo-top' }, h('div', {}, h('h1', {}, hello), d.central ? h('p', {}, 'All hotels and businesses \u00b7 Central admin') : h('p', { raw: true }, d.title)), h('div', { class: 'mo-tools' }, where, find)),
+        page.replaceChildren(h('div', { class: 'mo-band' }, scene('0 262 1280 330')), h('div', { class: 'mo-top' }, h('div', {}, h('h1', {}, hello), chief(d) ? h('p', {}, 'All hotels and businesses \u00b7 Central admin') : h('p', { raw: true }, d.title)), h('div', { class: 'mo-tools' }, where, find)),
             ...(p.online ? [] : [h('p', { class: 'mo-offline', role: 'status' }, 'There is no internet. The modules open again when it is back.')]), box);
         redrawBody(d);
         if (typing) { input.focus(); input.setSelectionRange(...typing); }
@@ -125,7 +127,7 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
             const before = JSON.stringify(data && { ...data, at: '' }); data = m;
             if (own(m)) { if (m.at && !['security', 'mail', 'licence'].includes(m.at) && load('lastModule') !== m.at) { save('lastModule', m.at); if (!m.central) render(); } if (JSON.stringify({ ...m, at: '' }) !== before) { save('modules', m); render(); } }
         },
-        ready: () => !!known(), at: () => own(data) ? data.at : '',
+        title: () => { const d = known(); return !d ? '' : chief(d) ? tr('All hotels and businesses \u00b7 Central admin') : d.title; }, ready: () => !!known(), at: () => own(data) ? data.at : '',
         cover: (m) => h('div', { class: 'mo-open' }, scene('0 60 1280 800'), h('div', { role: 'status' }, m.icon, h('h1', {}, `Opening ${m.name}`), h('p', {}, `You are already signed in, ${person()?.name.trim().split(/\s+/)[0] || ''}.`), h('i', { style: { color: m.color } })))
     };
 };

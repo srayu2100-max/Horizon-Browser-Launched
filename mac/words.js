@@ -77,6 +77,14 @@ Property|ສະຖານທີ່|สถานที่|Établissement|物业
 All hotels and businesses · Central admin|ທຸກໂຮງແຮມ ແລະ ທຸລະກິດ · ຜູ້ດູແລສ່ວນກາງ|ทุกโรงแรมและธุรกิจ · ผู้ดูแลส่วนกลาง|Tous les hôtels et entreprises · Admin central|所有酒店和企业 · 总部管理员
 There is no internet. The modules open again when it is back.|ບໍ່ມີອິນເຕີເນັດ. ໂມດູນຈະເປີດໄດ້ອີກເມື່ອອິນເຕີເນັດກັບມາ.|ไม่มีอินเทอร์เน็ต โมดูลจะเปิดได้อีกเมื่ออินเทอร์เน็ตกลับมา|Pas d'internet. Les modules s'ouvriront à nouveau à son retour.|没有网络。网络恢复后可再次打开模块。
 You are already signed in, {0}.|ທ່ານເຂົ້າສູ່ລະບົບແລ້ວ, {0}.|คุณเข้าสู่ระบบแล้ว {0}|Vous êtes déjà connecté, {0}.|{0}，您已登录。
+Change my password|ປ່ຽນລະຫັດຜ່ານຂອງຂ້ອຍ|เปลี่ยนรหัสผ่านของฉัน|Changer mon mot de passe|更改我的密码
+My passkeys|ພາສຄີຂອງຂ້ອຍ|พาสคีย์ของฉัน|Mes clés d'accès|我的通行密钥
+Company sign-in|ການເຂົ້າລະບົບຂອງບໍລິສັດ|การเข้าสู่ระบบของบริษัท|Connexion de l'entreprise|公司登录
+Switch Role|ປ່ຽນບົດບາດ|สลับบทบาท|Changer de rôle|切换角色
+Your account|ບັນຊີຂອງທ່ານ|บัญชีของคุณ|Votre compte|您的账户
+Sign in with internet|ເຂົ້າລະບົບດ້ວຍອິນເຕີເນັດ|เข้าสู่ระบบผ่านอินเทอร์เน็ต|Se connecter avec internet|联网登录
+There is still no internet|ຍັງບໍ່ມີອິນເຕີເນັດ|ยังไม่มีอินเทอร์เน็ต|Toujours pas d'internet|仍然没有网络
+An app is open full screen in Talio Enterprise. Close it there, then choose this again.|ມີແອັບເປີດເຕັມຈໍໃນ Talio Enterprise. ປິດມັນກ່ອນ, ແລ້ວເລືອກອີກຄັ້ງ.|มีแอปเปิดเต็มจอใน Talio Enterprise ปิดก่อน แล้วเลือกอีกครั้ง|Une appli est ouverte en plein écran dans Talio Enterprise. Fermez-la, puis réessayez.|Talio Enterprise 中有应用正在全屏打开。请先关闭它，然后重试。
 My modules|ໂມດູນຂອງຂ້ອຍ|โมดูลของฉัน|Mes modules|我的模块
 The till is open. Press Exit in the till first.|ເຄື່ອງຂາຍເປີດຢູ່. ກົດອອກໃນເຄື່ອງຂາຍກ່ອນ.|เครื่องขายเปิดอยู่ กดออกในเครื่องขายก่อน|La caisse est ouverte. Quittez-la d'abord.|收银台已打开，请先在收银台中退出。
 {0} did not open. Your role may have changed: choose it on the Talio start page.|{0} ບໍ່ເປີດ. ສິດຂອງທ່ານອາດປ່ຽນແລ້ວ: ເລືອກໃນໜ້າເລີ່ມຕົ້ນ Talio.|{0} ไม่เปิด สิทธิ์ของคุณอาจเปลี่ยนไป เลือกจากหน้าเริ่มต้น Talio|{0} ne s'est pas ouvert. Votre rôle a peut-être changé : choisissez-le sur la page d'accueil Talio.|{0} 未打开。您的角色可能已更改：请在 Talio 起始页中选择。
@@ -443,7 +451,7 @@ In the toolbar|ໃນແຖບເຄື່ອງມື|ในแถบเคร�
 Home button|ປຸ່ມໜ້າຫຼັກ|ปุ่มหน้าแรก|Bouton d'accueil|主页按钮
 Start and search|ເລີ່ມຕົ້ນ ແລະ ຄົ້ນຫາ|เริ่มต้นและค้นหา|Démarrage et recherche|启动和搜索
 When Horizon starts|ເມື່ອເປີດ Horizon|เมื่อเปิด Horizon|Au démarrage d'Horizon|Horizon 启动时
-Talio Enterprise and my earlier tabs|Talio Enterprise ແລະ ແທັບກ່ອນໜ້າ|Talio Enterprise และแท็บก่อนหน้า|Talio Enterprise et mes onglets précédents|Talio Enterprise 和之前的标签页
+My earlier tabs|ແທັບກ່ອນໜ້າຂອງຂ້ອຍ|แท็บก่อนหน้าของฉัน|Mes onglets précédents|我之前的标签页
 Only Talio Enterprise|ສະເພາະ Talio Enterprise|เฉพาะ Talio Enterprise|Seulement Talio Enterprise|仅 Talio Enterprise
 A new tab|ແທັບໃໝ່|แท็บใหม่|Un nouvel onglet|新标签页
 Search engine|ເຄື່ອງມືຄົ້ນຫາ|เครื่องมือค้นหา|Moteur de recherche|搜索引擎

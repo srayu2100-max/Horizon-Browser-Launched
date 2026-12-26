@@ -22,9 +22,11 @@ document.addEventListener('input', (e) => { if (e.isTrusted && asked) { asked = 
 // Talio Enterprise only: tell the app who is signed in, so the header can show the name, and pass on the password being
 // used to sign in so that a one-way check of it can be kept for signing in without internet (see offline.js).
 if (location.origin === 'https://talioenterprisesuite.cloud' && window === window.top) {
-    let door = '', told, seen = 0; const tell = () => {
+    let door = '', told, seen = 0, me = ''; const tell = () => {
         let s = null; try { s = JSON.parse(sessionStorage.getItem('talio_session_v1')); } catch { /* no session */ }
         const live = s && Date.now() - s.at < 8 * 36e5 && Date.now() - s.seen < 20 * 6e4; // the Suite's own limits
+        // An administrator may look at Talio as another person. At this Mac it is still the person who signed in.
+        if (!s || document.querySelector('#loginUser')) me = ''; else if (live) { if (me && String(s.username || '') !== me) return; me = String(s.username || ''); }
         const name = live ? String(s.who || s.username || 'Signed in').slice(0, 80) : '';
         if (s) seen = s.seen; // the record disappearing soon after use means the person logged out; later, that it timed out
         const out = !!told && !s && Date.now() - seen < 19 * 6e4;
@@ -114,10 +116,40 @@ if (location.origin === 'https://talioenterprisesuite.cloud' && window === windo
         const now = readHub(); if (now) lists[kindNow()] = now;
         if (!lists.hotel && !lists.business) return;
         const s = JSON.parse(sessionStorage.getItem('talio_session_v1')) || {}, at = hub ? '' : q('.shell[data-system]')?.dataset.system || (q('#shellMain') ? 'hrm' : '');
-        const out = { user: String(s.username || s.who || ''), central, staff, title, at, lists }, key = JSON.stringify(out);
+        const out = { user: me || String(s.username || s.who || ''), central, staff, title, at, lists }, key = JSON.stringify(out);
         if (key !== modulesTold) { modulesTold = key; ipcRenderer.send('guest-suite-modules', out); }
     };
-    window.addEventListener('DOMContentLoaded', () => setInterval(tellModules, 700));
+    // The account menu of Talio's own page: Horizon shows the same items and presses them there
+    const nameBtn = () => q('#secureOffice, #posTill') ? null : q('#hubUser, header button[aria-haspopup="menu"]'), menu = () => nameBtn()?.parentElement.querySelector('[role="menu"]');
+    const openMenu = async () => { if (menu()) return true; nameBtn()?.click(); return until(menu, 1500); };
+    const chips = () => [...menu()?.querySelectorAll('button.justify-between') || []]; // Language, and Switch Role for a person with more than one
+    const readAccount = async () => {
+        const was = !!menu(); if (!nameBtn() || !await openMenu()) return null;
+        const role = chips()[1], out = { password: !!q('#menuPassword'), passkeys: !!q('#menuPasskeys'), sso: !!q('#menuSso'), role: role ? short(role.lastElementChild, 40) : '' };
+        if (!was) nameBtn().click();
+        accountTold = true; ipcRenderer.send('guest-suite-account', out); return out;
+    };
+    let accountTold = false, asking = false;
+    window.addEventListener('DOMContentLoaded', () => setInterval(() => { tellModules(); if (modulesTold && !accountTold && !working && !asking) { asking = true; readAccount().finally(() => { asking = false; }); } if (!inside()) accountTold = false; }, 700));
+    ipcRenderer.on('suite-account', async (_event, { what, lang }) => {
+        if (!inside()) return;
+        await until(() => !asking && !working, 4000);
+        if (what === 'read') return void readAccount();
+        if (what === 'home') { if (q('#posTill')) return void ipcRenderer.send('guest-suite-opened', { key: 'hrm', ok: false, why: 'till' }); if (!q('#talioHub')) q('#toHub')?.click(); return; }
+        if (!nameBtn() || !await openMenu()) { if (what !== 'lang') ipcRenderer.send('guest-suite-account', { busy: true }); return; }
+        const role = what === 'role' && chips()[1], before = role ? short(role.lastElementChild, 40) : '';
+        const button = { password: q('#menuPassword'), passkeys: q('#menuPasskeys'), sso: q('#menuSso'), lang: chips()[0], role }[what];
+        if (!button) { nameBtn().click(); return void readAccount(); }
+        button.click();
+        if (what === 'lang') { const at = ['en', 'la', 'th', 'fr', 'zh'].indexOf(lang); await until(() => q('[role="dialog"] .space-y-2 > button'), 1500); [...document.querySelectorAll('[role="dialog"]:not(#talioHub) .space-y-2 > button')].slice(0, 5)[at]?.click(); }
+        if (what === 'role') { // another role may open other modules: look again on the start page
+            await pause(600); await until(() => !inside() || !q('[role="dialog"]:not(#talioHub)'), 5 * 60000); await pause(300);
+            const now = inside() && await readAccount(); if (!now || now.role === before) return;
+            delete lists.hotel; delete lists.business; delete lists.admin; surveyed = 0; staff = undefined; title = '';
+            if (!q('#talioHub')) { q('#toHub')?.click(); await until(() => q('#talioHub')); }
+            q('#suiteHome')?.click(); // hotels and businesses are both read again
+        }
+    });
     ipcRenderer.on('suite-open-module', async (_event, x) => {
         const mine = wantedModule = {}, alive = () => wantedModule === mine, end = Date.now() + 5 * 60000, done = (ok, why = '') => { if (alive()) { wantedModule = null; ipcRenderer.send('guest-suite-opened', { key: x.key, ok, why }); } };
         if (!/^[a-z]{2,20}$/.test(x.key)) return;

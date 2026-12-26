@@ -560,6 +560,7 @@ ipcMain.on('guest-suite-modules', (event, m) => { // what Talio's start page lis
     sendTo(from.entry, 'suite-modules', { guest: from.guest, user: text(m?.user, 200).toLowerCase(), central: m?.central === true, staff: typeof m?.staff === 'boolean' ? m.staff : null, title: text(m?.title, 120), at: key(m?.at) ? m.at : '',
         lists: { hotel: set(m?.lists?.hotel), business: set(m?.lists?.business), admin: list(m?.lists?.admin, 10).filter(key) } });
 });
+ipcMain.on('guest-suite-account', (event, a) => { const from = suiteEvent(event); if (from) sendTo(from.entry, 'suite-account', { guest: from.guest, busy: a?.busy === true, password: a?.password === true, passkeys: a?.passkeys === true, sso: a?.sso === true, role: String(a?.role || '').slice(0, 40) }); });
 ipcMain.on('guest-suite-opened', (event, r) => { const from = suiteEvent(event); if (from) sendTo(from.entry, 'suite-opened', { guest: from.guest, key: String(r?.key || '').slice(0, 20), ok: r?.ok === true, why: r?.why === 'till' ? 'till' : '' }); });
 ipcMain.on('guest-suite-forget', (event) => offline.forget(event.sender.id));
 // Nothing in the launcher can be used until somebody signs in with a Talio account, each time Horizon is opened.
@@ -637,6 +638,12 @@ handle('suite-open-module', (entry, { guest, key, kind, place }) => {
     const contents = guestOf(entry, guest);
     if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE || !/^[a-z]{2,20}$/.test(key)) return false;
     contents.mainFrame.send('suite-open-module', { key, kind: kind === 'business' ? 'business' : 'hotel', place: typeof place === 'string' ? place.slice(0, 120) : undefined });
+    return true;
+});
+handle('suite-account', (entry, { guest, what, lang }) => {
+    const contents = guestOf(entry, guest);
+    if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE || !['read', 'home', 'password', 'passkeys', 'sso', 'lang', 'role'].includes(what)) return false;
+    contents.mainFrame.send('suite-account', { what, lang: /^(en|la|th|fr|zh)$/.test(lang) ? lang : undefined });
     return true;
 });
 ipcMain.on('guest-signin', (event, s) => {

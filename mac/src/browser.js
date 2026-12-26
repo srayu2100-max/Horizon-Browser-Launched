@@ -108,7 +108,7 @@ const readBtn = btn('book', 'Reading mode', () => run('reader'));
 const zoomBtn = h('button', { type: 'button', class: 'zoom', title: 'Reset zoom', onclick: () => run('zoom-reset') });
 const suggest = h('div', { class: 'suggest', hidden: true });
 const omni = h('div', { class: 'omni' }, siteBtn, input, zoomBtn, readBtn, starBtn, suggest);
-const backBtn = btn('back', 'Back', () => run('back')), fwdBtn = btn('forward', 'Forward', () => run('forward')), reloadBtn = btn('reload', 'Reload', () => run(active()?.loading ? 'stop' : 'reload')), homeBtn = btn('home', 'Home', () => go(HOME));
+const backBtn = btn('back', 'Back', () => run('back')), fwdBtn = btn('forward', 'Forward', () => run('forward')), reloadBtn = btn('reload', 'Reload', () => run(active()?.loading ? 'stop' : 'reload')), homeBtn = btn('home', 'Home', () => { const t = active(); if (t?.url === 'talio://newtab') return; if (t?.user) newTab(); else go('talio://newtab'); });
 const splitBtn = btn('split', 'Split view', () => run('split')), favBtn = btn('star', 'Favorites', () => favoritesMenu(favBtn)), dlBtn = btn('download', 'Downloads', () => downloadsMenu()), menuBtn = btn('dots', 'Settings and more', () => mainMenu());
 const spaceBtn = h('button', { type: 'button', class: 'space', title: 'Workspaces', onclick: () => spacesMenu() });
 const sideBtn = btn('side', 'Vertical tabs', () => run('vertical')), searchTabsBtn = btn('down', 'Search tabs', () => run('tab-search')), appsBtn = btn('apps', 'Back to apps', () => run('launcher'));
@@ -243,8 +243,8 @@ function closeTab(id, sure) {
     else { layout(); draw(); }
     persist(); refreshPages('history');
 }
-// Talio Enterprise is the first page of the browser, unless the person chose the new tab page in Settings
-const firstTab = () => newTab(S().startup === 'newtab' ? undefined : HOME);
+// The browser starts with the new tab page. Talio Enterprise is first only for a person who chose that in Settings
+const firstTab = () => newTab(S().startup === 'home' ? HOME : undefined);
 function reopen() { const t = closed.shift(); if (t) newTab(t.url, { title: t.title, icon: t.icon }); else showToast('No recently closed tabs'); }
 function tidy() { // pinned tabs first, grouped tabs together
     const out = [], seen = new Set();
@@ -751,7 +751,7 @@ function settingsGroups() {
     const groups = [
         { name: 'General', rows: [
             { label: 'Language', wide: h('div', { class: 'st-langs', role: 'radiogroup', 'aria-label': 'Language' }, [['en', 'English'], ['la', 'ລາວ'], ['th', 'ไทย'], ['fr', 'Français'], ['zh', '中文']].map(([id, name]) => h('button', { type: 'button', role: 'radio', raw: true, lang: { la: 'lo', zh: 'zh-CN' }[id] || id, 'aria-checked': String(W.lang() === id), onclick: () => setLanguage(id) }, name))) },
-            set('When Horizon starts', null, pick('startup', [['restore', 'Talio Enterprise and my earlier tabs'], ['home', 'Only Talio Enterprise'], ['newtab', 'A new tab']])),
+            set('When Horizon starts', null, pick('startup', [['restore', 'My earlier tabs'], ['newtab', 'A new tab'], ['home', 'Only Talio Enterprise']])),
             set('Default browser', 'Open links from other apps in Horizon', info.def ? h('span', { class: 'st-note' }, 'Horizon is your default') : b('Make default', async () => { await native.call('default-browser', { set: true }); setTimeout(settingsInfo, 1500); })),
             set('Search engine', null, pick('engine', Object.keys(ENGINES).map(e => [e, e]), false, true)),
             set('Translate pages into', 'Uses Google Translate, which receives the page address', pick('language', Object.entries(LANGUAGES))),
@@ -905,12 +905,60 @@ native.on('suite-user', ({ guest, name, door }) => {
     const tab = [...tabs, parked].find(t => { try { return t?.view?.getWebContentsId() === guest; } catch { return false; } });
     if (tab) { tab.user = name; if (!name && tab === parked) { unmount(tab); parked = null; } drawAccount(); }
 });
-window.openAccount = async () => {
-    if (shut() || !person) return;
-    if (!person.online && (await native.call('account'))?.online) return window.openInBrowser(HOME); // the internet is back: sign in properly
+// ---------- the menu under the person's name ----------
+const KEY_ICON = ['M2.6 17.400A2 2 0 0 0 2 18.800V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.2a2 2 0 0 0 1.400-.6l.8-.8a6.500 6.500 0 1 0-4-4z', 'M16.500 7.500h.01'];
+const ACCOUNT_ICONS = { password: ['#c2620c', ...KEY_ICON], passkeys: ['#0b7a50', ...KEY_ICON], sso: ['#2f5fd0', ...KEY_ICON], lang: ['#0b7a50', 'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18M3 12h18M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18'],
+    role: ['#c2620c', 'M12 3L20 6V11.500C20 16.500 16.600 19.800 12 21.500C7.400 19.800 4 16.500 4 11.500V6ZM12 8.500V12.500M12 16h.01'], out: ['#a12e0c', 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'] };
+const accountIcon = (what) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); for (const [k, v] of [['viewBox', '0 0 24 24'], ['width', 22], ['height', 22], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', 2], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true']]) s.setAttribute(k, v); s.style.color = ACCOUNT_ICONS[what][0]; p.setAttribute('d', ACCOUNT_ICONS[what].slice(1).join('')); s.append(p); return s; };
+let accountMenu = null, accountHas = null, langOpen = false; // accountHas: what Talio's own menu offers this person
+const accountBtn = document.getElementById('account-btn');
+function closeAccount(focus) { if (!accountMenu) return; accountMenu.remove(); accountMenu = null; langOpen = false; accountBtn.setAttribute('aria-expanded', 'false'); if (focus) accountBtn.focus(); }
+function drawAccountMenu() {
+    if (!accountMenu || !person) return;
+    const at = [...accountMenu.querySelectorAll('button')].indexOf(document.activeElement), has = person.online ? accountHas || { password: true } : {}, lang = W.lang();
+    const row = (what, label, onclick, end) => h('button', { type: 'button', role: 'menuitem', 'data-do': what, 'aria-expanded': what === 'lang' ? String(langOpen) : null, onclick }, accountIcon(what), h('span', {}, label), end);
+    const talio = (what, label, end) => row(what, label, () => { closeAccount(); doInTalio(what); }, end), title = modules?.title() || '';
+    accountMenu.replaceChildren(...[
+        h('div', { class: 'who' }, h('b', { raw: true }, person.name), person.online ? title && h('small', { raw: true }, title) : h('small', {}, 'No internet')),
+        has.password && talio('password', 'Change my password'), has.passkeys && talio('passkeys', 'My passkeys'), has.sso && talio('sso', 'Company sign-in'),
+        row('lang', 'Language', () => { langOpen = !langOpen; drawAccountMenu(); }, h('em', { class: 'blue', raw: true }, { la: 'LO' }[lang] || lang.toUpperCase())),
+        langOpen && h('div', { class: 'langs', role: 'group', 'aria-label': 'Language' }, [['en', 'English'], ['la', 'ລາວ'], ['th', 'ไทย'], ['fr', 'Français'], ['zh', '中文']].map(([k, n]) => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(k === lang), 'data-lang': k, raw: true, onclick: () => { setLanguage(k); drawAccountMenu(); const t = suiteTab(); if (t?.user && t.wcId) native.call('suite-account', { guest: t.wcId, what: 'lang', lang: k }); } }, n))),
+        has.role && talio('role', 'Switch Role', h('em', { class: 'amber', raw: true }, has.role)),
+        h('hr'), !person.online && row('sso', 'Sign in with internet', async () => { closeAccount(); if ((await native.call('account'))?.online) window.openInBrowser(HOME); else showToast('There is still no internet'); }),
+        row('out', 'Sign out', () => { closeAccount(); signOut(); })
+    ].filter(Boolean));
+    if (at >= 0) accountMenu.querySelectorAll('button')[at]?.focus();
+}
+// These steps are Talio Enterprise's own windows, so a new password is typed there and never in Horizon
+async function doInTalio(what) {
+    const tab = suiteTab(); if (!tab?.user || !tab.wcId) return window.openInBrowser(HOME);
+    window.openInBrowser(HOME); native.call('suite-account', { guest: tab.wcId, what });
+}
+native.on('suite-account', (a) => {
+    if (a.guest !== suiteTab()?.wcId) return;
+    if (a.busy) return showToast('An app is open full screen in Talio Enterprise. Close it there, then choose this again.');
+    accountHas = a; drawAccountMenu();
+});
+async function signOut() {
     const text = person.online ? 'If you sign out, Talio Enterprise closes. Save your work there first.' : 'There is no internet. You can use the other apps. Company data opens again when the internet is back.';
     if (await ask({ title: `Signed in as ${person.name}`, text, ok: 'Sign out', cancel: 'Close' })) { signingOut = true; await native.call('sign-out'); }
+}
+window.openAccount = () => {
+    if (accountMenu) return closeAccount();
+    if (shut() || !person) return;
+    accountMenu = h('div', { id: 'account-menu', role: 'menu', 'aria-label': 'Your account' }); accountBtn.parentElement.append(accountMenu); accountBtn.setAttribute('aria-expanded', 'true'); drawAccountMenu();
+    accountMenu.querySelector('button')?.focus({ preventScroll: true });
+    const t = suiteTab(); if (person.online && t?.user && t.wcId && !t.view.classList.contains('show')) native.call('suite-account', { guest: t.wcId, what: 'read' });
 };
+accountBtn.setAttribute('aria-haspopup', 'menu'); accountBtn.setAttribute('aria-expanded', 'false');
+document.addEventListener('pointerdown', (e) => { if (accountMenu && !accountMenu.contains(e.target) && !accountBtn.contains(e.target)) closeAccount(); }, true);
+window.addEventListener('blur', () => closeAccount());
+document.addEventListener('keydown', (e) => {
+    if (!accountMenu) return;
+    if (e.key === 'Escape') return closeAccount(true);
+    const all = [...accountMenu.querySelectorAll('button')], at = all.indexOf(document.activeElement), to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (to !== undefined) { e.preventDefault(); all.at(to % all.length).focus(); }
+});
 
 // ---------- the sign-in screen: shown until somebody signs in with a Talio account ----------
 let idleNote = null;
@@ -923,7 +971,7 @@ let gate = null, signingOut = false, before = null, made = null; // made: the ta
 const shut = () => !!cover || !!gate;
 function openGate() {
     if (gate) return;
-    closePopup(); uncover(); if (parked) unpark(); speechSynthesis.cancel(); window.closeAegisFolder(); document.querySelectorAll('.shade').forEach(x => x.remove());
+    closeAccount(); accountHas = null; closePopup(); uncover(); if (parked) unpark(); speechSynthesis.cancel(); window.closeAegisFolder(); document.querySelectorAll('.shade').forEach(x => x.remove());
     document.body.classList.add('signed-out');
     if (signingOut) for (const t of tabs.filter(t => isSuite(t.url))) unmount(t); // ends its sign-in
     if (KIND !== 'main') { signingOut = false; // other windows wait for the main one
@@ -964,6 +1012,12 @@ async function closeGate() {
     const last = load('person'); save('person', person.user);
     if (last && last !== person.user) { swapPerson(last, person.user); const keep = suiteTab() || newTab('talio://newtab', { background: true }); for (const t of tabs.filter(t => t !== keep)) unmount(t); tabs = [keep]; pairs = []; groups = []; closed = []; select(keep.id); } // another person: do not show the tabs of the one before
     if (!person.online && made && tabs.includes(made)) { unmount(made); tabs = tabs.filter(t => t !== made); }
+    const talio = tabs.includes(suiteTab()) && S().startup !== 'home' ? suiteTab() : null;
+    if (talio) { // it was only needed for signing in: it waits out of sight, signed in, until somebody opens Talio or a module
+        tabs = tabs.filter(t => t !== talio); pairs = pairs.filter(p => p.left !== talio.id && p.right !== talio.id); groups = groups.filter(g => tabs.some(t => t.group === g.id));
+        if (person.online && talio.view) park(talio); else unmount(talio);
+        if (tabs.length) select((byId(before) || tabs.at(-1)).id); persist();
+    }
     native.call('update-state').then(u => { if (u) { update = u; drawUpdate(); } });
     modules?.signedIn(); window.switchTab('apps'); if (!tabs.length) firstTab(); else if (!person.online && byId(before)) select(before); showToast(`Welcome, ${person.name}`); findMacApps();
     downloads = await native.call('downloads') || []; draw();
@@ -972,7 +1026,12 @@ async function closeGate() {
 native.on('person', (p) => { person = p; drawAccount(); if (p) closeGate(); else openGate(); });
 
 // ---------- Talio's modules on the Apps page (modules.js) ----------
-const modules = KIND === 'main' ? window.horizonModules({ h, tr, load, save, apps, person: () => person, act: (id) => window.handleAppAction(id), open: (m) => openModule(m), home: () => window.openInBrowser(HOME) }) : null;
+const modules = KIND === 'main' ? window.horizonModules({ h, tr, load, save, apps, person: () => person, act: (id) => window.handleAppAction(id), open: (m) => openModule(m), home: () => startPage() }) : null;
+async function startPage() { // Talio Enterprise on its own start page, also when a module was open there
+    const tab = suiteTab(); window.openInBrowser(HOME); if (!tab?.user || !tab.wcId) return;
+    if (modules.at() && await native.call('unsaved', { guest: tab.wcId }).catch(() => false) && !await ask({ title: 'Leave without saving?', text: `Unfinished work in "${tab.title}" will be lost.`, ok: 'Leave', cancel: 'Stay' })) return;
+    openedAt = null; native.call('suite-account', { guest: tab.wcId, what: 'home' });
+}
 let opening = null, openedAt = null; // opening: the module on its way; openedAt: the hotel or company it was last opened for
 function uncover() { opening?.cover.remove(); clearTimeout(opening?.timer); opening = null; }
 async function openModule(m) {
@@ -1080,7 +1139,7 @@ async function findMacApps(check) {
 native.on('apps-changed', () => { if (!gate) findMacApps(); });
 window.addEventListener('focus', () => findMacApps());
 window.addEventListener('online', () => { if (gate) return gateCheck(); const t = suiteTab(); if (t?.error) go(HOME, t); if (person && !person.online) showToast('The internet is back. Click your name to sign in to Talio Enterprise.'); });
-window.openInBrowser = (url) => { if (shut()) return; showBrowser(); if (url === HOME) unpark(); const have = (url === HOME && suiteTab()) || tabs.find(t => t.url === url); if (have) select(have.id); else if (active()?.url === 'talio://newtab') go(url); else newTab(url); };
+window.openInBrowser = (url) => { if (shut()) return; showBrowser(); const empty = url === HOME && parked && active()?.url === 'talio://newtab' ? active() : null; if (url === HOME) unpark(); const have = (url === HOME && suiteTab()) || tabs.find(t => t.url === url); if (have) { select(have.id); if (empty) closeTab(empty.id, true); } else if (active()?.url === 'talio://newtab') go(url); else newTab(url); };
 window.openBrowserSettingsModal = () => openSettings();
 const baseSwitch = window.switchTab;
 window.switchTab = (name) => { if (gate) return; baseSwitch(name); if (name === 'browser') { const t = active(); if (t) { for (const id of shown()) mount(byId(id)); layout(); } } else { closePopup(); if (name === 'settings') { drawSettings(); settingsInfo(); } } };
@@ -1094,7 +1153,7 @@ window.switchTab = (name) => { if (gate) return; baseSwitch(name); if (name === 
     if (KIND !== 'main') { baseSwitch('browser'); newTab(start && isWeb(start) ? start : undefined); }
     else {
         const space = spaces.find(s => s.id === spaceId);
-        if (S().startup === 'restore') { restore(space.saved); const t = suiteTab(); if (t) select(t.id); else if (tabs.length === 1 && tabs[0].url === 'talio://newtab') go(HOME, tabs[0]); else newTab(HOME); }
+        if (S().startup === 'restore') restore(space.saved);
         else firstTab();
     }
     if (person) document.body.classList.remove('signed-out'); else openGate();
