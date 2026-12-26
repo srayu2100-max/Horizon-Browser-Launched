@@ -20,7 +20,7 @@ The app is not registered with Apple, so other Macs block it the first time. Go 
 
 The Mac app has its own full browser in place of the web version's preview.
 
-- **Tabs:** groups, pinning, muting, drag to reorder, search, reopen closed, vertical tabs, sleeping tabs, and tabs restored when you restart
+- **Tabs:** groups, pinning, muting, drag to reorder, search, reopen closed, vertical tabs, sleeping tabs, and tabs restored when you restart. Talio Enterprise is the first page
 - **Split view and workspaces**
 - **Address bar:** search or type an address, with suggestions from your tabs, bookmarks and history (they stay on your Mac)
 - **Bookmarks:** bar, folders, reading list, and import or export with Chrome and Edge

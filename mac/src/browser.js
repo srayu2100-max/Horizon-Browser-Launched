@@ -213,11 +213,13 @@ function closeTab(id) {
     const partner = pairOf(id); pairs = pairs.filter(p => p !== partner);
     unmount(tab); tabs.splice(at, 1);
     groups = groups.filter(g => tabs.some(t => t.group === g.id));
-    if (!tabs.length) { newTab(); if (KIND !== 'main') native.call('close-window'); else window.closeFullBrowser(); return; }
+    if (!tabs.length) { if (KIND !== 'main') native.call('close-window'); else { window.closeFullBrowser(); firstTab(); } return; }
     if (activeId === id) select(partner ? (partner.left === id ? partner.right : partner.left) : (tabs[at] || tabs[at - 1]).id);
     else { layout(); draw(); }
     persist(); refreshPages('history');
 }
+// Talio Enterprise is the first page of the browser, unless the person chose the new tab page in Settings
+const firstTab = () => newTab(S().startup === 'newtab' ? undefined : HOME);
 function reopen() { const t = closed.shift(); if (t) newTab(t.url, { title: t.title, icon: t.icon }); else showToast('No recently closed tabs'); }
 function tidy() { // pinned tabs first, grouped tabs together
     const out = [], seen = new Set();
@@ -651,7 +653,7 @@ function pageSettings(tab) {
     drawLists(); check(); native.call('permissions').then(drawPerms); native.call('about').then(a => { about.textContent = `Talio ${a.version}, based on Chromium ${a.chromium}`; });
     return wrap('Browser settings', PRIVATE && h('p', { class: 'hint' }, 'Changes made in a private window are not kept.'),
         h('h2', {}, 'Appearance'), h('div', { class: 'card' }, set('Theme', 'Also tells websites which theme you prefer', pick('theme', [['system', 'Same as Mac'], ['light', 'Light'], ['dark', 'Dark']])), set('Vertical tabs', 'Show tabs down the side', toggle('vertical')), set('Bookmarks bar', null, toggle('bar')), set('Home button', null, toggle('home'))),
-        h('h2', {}, 'Start and search'), h('div', { class: 'card' }, set('When Talio starts', null, pick('startup', [['restore', 'Continue where I left off'], ['newtab', 'Open a new tab'], ['home', 'Open Talio Suite']])), set('Search engine', null, pick('engine', Object.keys(ENGINES).map(e => [e, e]))), set('Default browser', 'Open web links from other apps in Talio', def), set('Translate pages into', 'Uses Google Translate, which receives the page address', pick('language', Object.entries(LANGUAGES)))),
+        h('h2', {}, 'Start and search'), h('div', { class: 'card' }, set('When Talio starts', null, pick('startup', [['restore', 'Talio Enterprise and my earlier tabs'], ['home', 'Only Talio Enterprise'], ['newtab', 'A new tab']])), set('Search engine', null, pick('engine', Object.keys(ENGINES).map(e => [e, e]))), set('Default browser', 'Open web links from other apps in Talio', def), set('Translate pages into', 'Uses Google Translate, which receives the page address', pick('language', Object.entries(LANGUAGES)))),
         h('h2', {}, 'Privacy'), h('div', { class: 'card' }, set('Warn about dangerous sites', 'Checked on this Mac. The addresses you visit are not sent anywhere.', toggle('safe')), set('Always use encrypted connections', 'Asks before opening a site that has none', toggle('secure')), set('Block ads', 'Stops known advertising services. Ads that sites host themselves can still appear.', toggle('ads')), set('Block trackers', 'Stops services that follow you between sites', toggle('trackers')), set('Sign in without internet', 'After you sign in to Talio Enterprise, this Mac can check your password without internet for 14 days. It keeps a scrambled check, not the password. Turning this off removes it.', toggle('offline')), set('Lock Talio when not in use', lockNote, pick('lock', [[0, 'Never'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [30, 'After 30 minutes']], true)), set('Protection lists', lists, h('button', { type: 'button', class: 'b', onclick: async (e) => { e.currentTarget.disabled = true; showToast(await native.call('update-safety') ? 'Protection lists updated' : 'Some lists could not be updated'); drawLists(); } }, 'Update now')), set('Offer to save passwords', null, toggle('passwords')), set('Saved passwords', 'View, add, import and delete', h('button', { type: 'button', class: 'b', onclick: () => openPage('passwords') }, 'Manage...')), set('Ask sites not to sell or share my data', 'Sends the Global Privacy Control signal', toggle('gpc')), set('Clear browsing data', 'History, cookies, cache and downloads', h('button', { type: 'button', class: 'b', onclick: () => run('clear') }, 'Clear...'))),
         h('h2', {}, 'Site permissions'), perms, h('h2', {}, 'Downloads and performance'), h('div', { class: 'card' }, set('Ask where to save each file', 'Otherwise files go to your Downloads folder', toggle('askDownload')), set('Put inactive tabs to sleep', 'Saves memory. Sleeping tabs reload when you return to them.', pick('sleep', [[0, 'Never'], [30, 'After 30 minutes'], [120, 'After 2 hours'], [360, 'After 6 hours']], true))),
         h('h2', {}, 'About'), h('div', { class: 'card' }, h('div', { class: 'set' }, h('span', {}, h('b', {}, 'Talio Browser'), about, h('small', {}, 'Not included: extensions and sync. Talio does not update itself, so install new versions to get security fixes.')))));
@@ -782,8 +784,8 @@ async function closeGate() {
     if (KIND !== 'main') return;
     const last = load('person'); save('person', person.user);
     if (last && last !== person.user) { const keep = suiteTab() || newTab('talio://newtab', { background: true }); for (const t of tabs.filter(t => t !== keep)) unmount(t); tabs = [keep]; pairs = []; groups = []; closed = []; select(keep.id); } // another person: do not show the tabs of the one before
-    if (!person.online && made && tabs.includes(made)) { unmount(made); tabs = tabs.filter(t => t !== made); if (tabs.length) select(byId(before) ? before : tabs[0].id); else newTab(); }
-    window.switchTab('apps'); showToast(`Welcome, ${person.name}`); findMacApps();
+    if (!person.online && made && tabs.includes(made)) { unmount(made); tabs = tabs.filter(t => t !== made); }
+    window.switchTab('apps'); if (!tabs.length) firstTab(); else if (!person.online && byId(before)) select(before); showToast(`Welcome, ${person.name}`); findMacApps();
     downloads = await native.call('downloads') || []; draw();
     for (const url of await native.call('ready') || []) { showBrowser(); newTab(url); }
 }
@@ -816,7 +818,7 @@ async function findMacApps() {
     if (differs) window.renderApps();
 }
 window.addEventListener('focus', findMacApps);
-window.addEventListener('online', () => { if (gate) gateCheck(); else if (person && !person.online) showToast('The internet is back. Click your name to sign in to Talio Enterprise.'); });
+window.addEventListener('online', () => { if (gate) return gateCheck(); const t = suiteTab(); if (t?.error) go(HOME, t); if (person && !person.online) showToast('The internet is back. Click your name to sign in to Talio Enterprise.'); });
 window.openInBrowser = (url) => { if (shut()) return; showBrowser(); const have = (url === HOME && suiteTab()) || tabs.find(t => t.url === url); if (have) select(have.id); else if (active()?.url === 'talio://newtab') go(url); else newTab(url); };
 window.openBrowserSettingsModal = () => openPage('settings');
 const baseSwitch = window.switchTab;
@@ -830,7 +832,8 @@ window.switchTab = (name) => { if (gate) return; baseSwitch(name); if (name === 
     if (KIND !== 'main') { baseSwitch('browser'); newTab(start && isWeb(start) ? start : undefined); }
     else {
         const space = spaces.find(s => s.id === spaceId);
-        if (S().startup === 'restore') restore(space.saved); else newTab(S().startup === 'home' ? HOME : undefined);
+        if (S().startup === 'restore') { restore(space.saved); const t = suiteTab(); if (t) select(t.id); else if (tabs.length === 1 && tabs[0].url === 'talio://newtab') go(HOME, tabs[0]); else newTab(HOME); }
+        else firstTab();
     }
     if (person) document.body.classList.remove('signed-out'); else openGate();
     for (const url of await native.call('ready') || []) { showBrowser(); newTab(url); }
