@@ -1,0 +1,82 @@
+name: Build Horizon Browser for Mac
+
+# Builds the Mac installer on a real Mac, opens the app to see that it starts, and keeps the installer with the run.
+# Publishing a release on GitHub also attaches the installer to that release, about 10 minutes later.
+on:
+  push:
+    branches: [main, browser-features]
+    paths: ["mac/**", "index.html", ".github/workflows/mac.yml"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mac
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: The release and the app have the same version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: test "$TAG" = "v$(node -p "require('./package.json').version")" || { echo "::error::The tag is $TAG but the app is v$(node -p "require('./package.json').version")"; exit 1; }
+      - run: npm run build
+      - name: Check the app
+        run: |
+          APP="dist/Horizon Browser-darwin-universal/Horizon Browser.app"
+          codesign --verify --deep --strict "$APP"
+          lipo -archs "$APP/Contents/MacOS/Horizon Browser" | tee /tmp/archs; grep -q x86_64 /tmp/archs; grep -q arm64 /tmp/archs
+      - name: Make the installer
+        run: |
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q dmgbuild==1.6.7
+          /tmp/venv/bin/dmgbuild -s installer/settings.py -D settings=installer/settings.py -D app="dist/Horizon Browser-darwin-universal/Horizon Browser.app" "Horizon Browser" dist/Horizon-Browser-Mac.dmg
+          ls -l dist/Horizon-Browser-Mac.dmg; shasum -a 256 dist/Horizon-Browser-Mac.dmg
+      - name: Install from it and open the app
+        run: |
+          hdiutil attach dist/Horizon-Browser-Mac.dmg -mountpoint /tmp/horizon -noautoopen
+          test -L /tmp/horizon/Applications; ls -la /tmp/horizon
+          open /tmp/horizon; sleep 4; screencapture -x dist/installer.png || true
+          ditto "/tmp/horizon/Horizon Browser.app" "/Applications/Horizon Browser.app"
+          codesign --verify --deep --strict "/Applications/Horizon Browser.app"
+          open -a "/Applications/Horizon Browser.app"; sleep 25
+          pgrep -fl "Horizon Browser Helper" | cut -c1-120
+          pgrep -x "Horizon Browser" || { echo "::error::Horizon Browser did not stay open"; exit 1; }
+          screencapture -x dist/app.png || true
+          test -d "$HOME/Library/Application Support/Horizon Browser"
+          osascript -e 'quit app "Horizon Browser"' || pkill -x "Horizon Browser"
+          sleep 3; hdiutil detach /tmp/horizon -force
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Horizon-Browser-Mac
+          path: |
+            mac/dist/Horizon-Browser-Mac.dmg
+            mac/dist/*.png
+
+  attach:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Horizon-Browser-Mac
+      - name: Attach the installer to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" Horizon-Browser-Mac.dmg --clobber --repo "$GITHUB_REPOSITORY"

@@ -23,7 +23,7 @@ const folders = await packager({
             { CFBundleTypeName: 'PDF', CFBundleTypeRole: 'Viewer', LSHandlerRank: 'Alternate', LSItemContentTypes: ['com.adobe.pdf'] }
         ]
     },
-    ignore: [/^\/(src|build|dist|node_modules)($|\/)/, /^\/(pack\.mjs|harden\.mjs|build-page\.js|package-lock\.json|README\.md|\.gitignore)$/]
+    ignore: [/^\/(src|build|dist|installer|node_modules)($|\/)/, /^\/(pack\.mjs|harden\.mjs|build-page\.js|package-lock\.json|README\.md|\.gitignore)$/]
 });
 for (const folder of folders) {
     await harden(`${folder}/Horizon Browser.app`);
