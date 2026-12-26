@@ -908,6 +908,7 @@ native.on('suite-user', ({ guest, name, door }) => {
 // ---------- the menu under the person's name ----------
 const KEY_ICON = ['M2.6 17.400A2 2 0 0 0 2 18.800V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.2a2 2 0 0 0 1.400-.6l.8-.8a6.500 6.500 0 1 0-4-4z', 'M16.500 7.500h.01'];
 const ACCOUNT_ICONS = { password: ['#c2620c', ...KEY_ICON], passkeys: ['#0b7a50', ...KEY_ICON], sso: ['#2f5fd0', ...KEY_ICON], lang: ['#0b7a50', 'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18M3 12h18M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18'],
+    settings: ['#7a5a4c', 'M4 7H13M19 7H20M4 17H5M11 17H20M16 7m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M8 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0'],
     role: ['#c2620c', 'M12 3L20 6V11.500C20 16.500 16.600 19.800 12 21.500C7.400 19.800 4 16.500 4 11.500V6ZM12 8.500V12.500M12 16h.01'], out: ['#a12e0c', 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'] };
 const accountIcon = (what) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); for (const [k, v] of [['viewBox', '0 0 24 24'], ['width', 22], ['height', 22], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', 2], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true']]) s.setAttribute(k, v); s.style.color = ACCOUNT_ICONS[what][0]; p.setAttribute('d', ACCOUNT_ICONS[what].slice(1).join('')); s.append(p); return s; };
 let accountMenu = null, accountHas = null, langOpen = false; // accountHas: what Talio's own menu offers this person
@@ -924,6 +925,7 @@ function drawAccountMenu() {
         row('lang', 'Language', () => { langOpen = !langOpen; drawAccountMenu(); }, h('em', { class: 'blue', raw: true }, { la: 'LO' }[lang] || lang.toUpperCase())),
         langOpen && h('div', { class: 'langs', role: 'group', 'aria-label': 'Language' }, [['en', 'English'], ['la', 'ລາວ'], ['th', 'ไทย'], ['fr', 'Français'], ['zh', '中文']].map(([k, n]) => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(k === lang), 'data-lang': k, raw: true, onclick: () => { setLanguage(k); drawAccountMenu(); const t = suiteTab(); if (t?.user && t.wcId) native.call('suite-account', { guest: t.wcId, what: 'lang', lang: k }); } }, n))),
         has.role && talio('role', 'Switch Role', h('em', { class: 'amber', raw: true }, has.role)),
+        row('settings', 'Settings', () => { closeAccount(); openSettings(); }),
         h('hr'), !person.online && row('sso', 'Sign in with internet', async () => { closeAccount(); if ((await native.call('account'))?.online) window.openInBrowser(HOME); else showToast('There is still no internet'); }),
         row('out', 'Sign out', () => { closeAccount(); signOut(); })
     ].filter(Boolean));
