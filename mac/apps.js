@@ -3,10 +3,11 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
-// An app is known by its bundle id, which stays the same when the app gets another name (LinkCore was NetConfig until 1.0.34).
+// An app is known by its bundle id, which stays the same when the app gets another name (LinkCore was NetConfig, Chrono was Talio Time).
 const APPS = {
-    LinkCore: { id: 'app.netconfig.desktop', names: ['LinkCore', 'NetConfig'], repo: 'srayu2100-max/NetConfig', file: /-mac\.dmg$/ },
-    'T-Play': { id: 'com.tplay.player', names: ['T-Play'], repo: 'srayu2100-max/T-Play', file: /^T-Play-macOS\.dmg$/, appleSiliconOnly: true }
+    LinkCore: { id: 'app.netconfig.desktop', names: ['LinkCore', 'NetConfig'], repo: 'srayu2100-max/NetConfig', file: () => /-mac\.dmg$/ },
+    'T-Play': { id: 'com.tplay.player', names: ['T-Play'], repo: 'srayu2100-max/T-Play', file: () => /^T-Play-macOS\.dmg$/, appleSiliconOnly: true },
+    Chrono: { id: 'com.talio.time', names: ['Chrono', 'Talio Time'], repo: 'srayu2100-max/Talio-Time-interface', file: (arm) => arm ? /-macOS-arm64\.dmg$/ : /-macOS-x86_64\.dmg$/ }
 };
 const running = new Map(); // name -> AbortController
 const MAX = 1024 ** 3;
@@ -84,13 +85,13 @@ async function find(name) {
     return best;
 }
 const newest = new Map(); // name -> version
-async function release(app, fetcher, signal) {
+async function release(app, fetcher, appleSilicon, signal) {
     const res = await fetcher(`https://api.github.com/repos/${app.repo}/releases/latest`, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store', signal });
     if (!res.ok) throw fail(res.status === 403 || res.status === 429 ? 'GitHub is busy. Try again in an hour.' : 'The newest version could not be found.');
-    const r = await res.json(); return { version: String(r.tag_name || '').replace(/^v/, '').slice(0, 20), asset: (r.assets || []).find(a => app.file.test(a.name)) };
+    const r = await res.json(); return { version: String(r.tag_name || '').replace(/^v/, '').slice(0, 20), asset: (r.assets || []).filter(a => app.file(appleSilicon).test(a.name)).sort((a, b) => b.name.startsWith(app.names[0]) - a.name.startsWith(app.names[0]))[0] };
 }
-async function look(fetcher) { // which versions are out; true if every app could be looked up
-    const done = await Promise.all(Object.entries(APPS).map(async ([name, app]) => { try { const r = await release(app, fetcher, AbortSignal.timeout(20000)); if (r.asset && parts(r.version).length) newest.set(name, r.version); return true; } catch { return false; } }));
+async function look(fetcher, appleSilicon) { // which versions are out; true if every app could be looked up
+    const done = await Promise.all(Object.entries(APPS).map(async ([name, app]) => { try { const r = await release(app, fetcher, appleSilicon, AbortSignal.timeout(20000)); if (r.asset && parts(r.version).length) newest.set(name, r.version); return true; } catch { return false; } }));
     return done.every(Boolean);
 }
 async function list(appleSilicon) {
@@ -135,7 +136,7 @@ async function get(name, { fetcher, dir, tmp, appleSilicon, report }) {
     const r = await guarded(name, async (stop, alive) => {
         report({ state: 'starting' });
         const have = await find(name); if (have && await isOpen(have.path)) throw fail(`Close ${name} first, then try again.`);
-        const next = await release(app, fetcher, stop.signal);
+        const next = await release(app, fetcher, appleSilicon, stop.signal);
         if (!mac) return fetchFile(next.asset, { fetcher, dir, report, stop, alive });
         const own = path.join(tmp, name); fs.rmSync(own, { recursive: true, force: true }); fs.mkdirSync(own, { recursive: true });
         try {
@@ -147,5 +148,11 @@ async function get(name, { fetcher, dir, tmp, appleSilicon, report }) {
     });
     return { ...r, installed };
 }
+// Moves an app to the Trash. Its settings stay, so it can come back as it was.
+async function remove(name, trash) {
+    const f = await find(name); if (!f) return { ok: true };
+    if (await isOpen(f.path)) return { ok: false, message: `Close ${name} first, then try again.` };
+    try { await trash(f.path); return { ok: true }; } catch { return { ok: false, message: `${name} could not be removed. In Finder, open Applications and drag it to the Trash.` }; }
+}
 const cancel = (name) => { running.get(name)?.abort(Object.assign(new Error('cancelled'), { cancelled: true })); };
-module.exports = { APPS, setup, find, look, list, get, download, cancel, newer };
+module.exports = { APPS, setup, find, look, list, get, remove, download, cancel, newer };

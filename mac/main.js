@@ -515,11 +515,16 @@ const everywhere = (event, data) => { for (const entry of windows.values()) if (
 let lookedAt = 0;
 async function lookForApps(byHand) { // new versions: once every 6 hours is enough, and GitHub allows only 60 questions an hour from one office
     if (!byHand && Date.now() - lookedAt < 6 * 3600000) return;
-    lookedAt = Date.now(); if (!await talioApps.look(plainFetch)) lookedAt = Date.now() - 5.5 * 3600000; // no internet: again in half an hour
+    lookedAt = Date.now(); if (!await talioApps.look(plainFetch, appleSilicon())) lookedAt = Date.now() - 5.5 * 3600000; // no internet: again in half an hour
     everywhere('apps-changed');
 }
 setInterval(() => { if (person) lookForApps(false); }, 10 * 60000);
-handle('mac-apps', async (_e, { check }) => { const looking = lookForApps(check === true); if (check === true) await looking; return isMac ? talioApps.list(appleSilicon()) : {}; });
+handle('mac-apps', async (_e, { check }) => { const looking = lookForApps(check === true); if (check === true) await looking; if (!isMac) return {};
+    const all = await talioApps.list(appleSilicon());
+    if (!all.Chrono.installed) all.Chrono.running = await localApp(); // installed another way, without its Mac app
+    return all; });
+handle('remove-mac-app', async (_e, { name }) => talioApps.remove(String(name), (file) => shell.trashItem(file)));
+handle('show-mac-app', async (_e, { name }) => { const f = await talioApps.find(String(name)); if (f) shell.showItemInFolder(f.path); return !!f; });
 handle('open-mac-app', async (_e, { name }) => { const f = await talioApps.find(String(name)); return f ? !(await shell.openPath(f.path)) : false; });
 handle('get-mac-app', async (_e, { name }) => {
     const r = await talioApps.get(String(name), { fetcher: plainFetch, dir: app.getPath('downloads'), tmp: path.join(app.getPath('userData'), 'get'), appleSilicon: appleSilicon(), report: (p) => everywhere('app-progress', { name, ...p }) });
@@ -532,7 +537,8 @@ handle('check-update', () => updates.check(true));
 handle('restart-to-update', () => { if (updates.install(true)) app.quit(); });
 app.on('will-quit', () => { if (prefs.autoUpdate) updates.install(false); });
 handle('cancel-mac-app', (_e, { name }) => talioApps.cancel(name));
-handle('local-app', async () => { try { await session.fromPartition(PARTITION).fetch('http://127.0.0.1:8765/', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(2000) }); return true; } catch { return false; } });
+const localApp = async () => { try { await session.fromPartition(PARTITION).fetch('http://127.0.0.1:8765/', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(2000) }); return true; } catch { return false; } };
+handle('local-app', localApp);
 handle('suite-open', (entry, { guest, name }) => {
     const contents = guestOf(entry, guest);
     if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE) return false;

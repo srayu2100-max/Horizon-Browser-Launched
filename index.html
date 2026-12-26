@@ -66,6 +66,12 @@
         .ap-btn.new { background: #c43d17; color: #fff; }
         .ap-btn.new:hover { background: #a93211; }
         .ap-btn.big { height: 50px; padding: 0 30px; font-size: 17px; }
+        .ap-acts { display: flex; gap: 8px; }
+        .ap-more { flex: none; position: relative; margin-left: -8px; }
+        .ap-more summary { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; list-style: none; cursor: pointer; font-size: 20px; color: #7a2e12; }
+        .ap-more summary::-webkit-details-marker { display: none; } .ap-more summary:hover, .ap-more[open] summary { background: #fdf3e7; }
+        .ap-more div { position: absolute; z-index: 20; right: 0; top: 42px; width: 230px; padding: 6px; border-radius: 16px; background: #fff; box-shadow: 0 12px 32px #3d120d33; }
+        .ap-more div button { display: block; width: 100%; padding: 10px 14px; border-radius: 11px; text-align: left; font-size: 15px; } .ap-more div button:hover { background: #fdf3e7; }
         .ap-none { padding: 28px 0; color: #5c3a2d; }
         .hd button:focus-visible, .ap button:focus-visible { outline: 3px solid #7a2a1d; outline-offset: 2px; }
         @media (max-width: 1000px) {
@@ -83,6 +89,9 @@
             .ap-status, .ap-busy { flex: 1; }
         }
         @media (prefers-reduced-motion: reduce) { .ap-busy i { transition: none; } }
+        #app-updates { border-top-width: 1px; border-color: #f1f5f9; }
+        #app-updates .app-card { padding: 16px 20px; border-color: #f1f5f9; }
+        #app-updates h3 { font-size: 14px; font-weight: 600; } #app-updates p { font-size: 12px; color: #64748b; } #app-updates p.new { color: #a12e0c; font-weight: 500; }
         /* Hide scrollbars cleanly */
         .no-scrollbar::-webkit-scrollbar {
             display: none;
@@ -658,7 +667,7 @@
                 </div>
                 <div class="p-5 flex flex-wrap items-center justify-between gap-4">
                     <div>
-                        <div class="text-sm font-semibold text-slate-900">Manual update</div>
+                        <div class="text-sm font-semibold text-slate-900">Horizon Browser</div>
                         <div id="update-status-text" class="text-xs text-slate-500 mt-0.5">Channel: Automatic · All components up to date</div>
                         <div id="update-last-checked" class="text-[11px] text-slate-400 mt-0.5">Last checked: Never</div>
                     </div>
@@ -671,6 +680,7 @@
                         </button>
                     </div>
                 </div>
+                <div id="app-updates" hidden></div>
                 <div class="p-5 flex items-center justify-between gap-4">
                     <div>
                         <div class="text-sm font-semibold text-slate-900">Open web apps inside built-in browser</div>
@@ -840,15 +850,15 @@
                 id: 'chrono',
                 prefix: 'Chro',
                 suffix: 'no',
-                description: 'Time Interface. Fingerprint and face scanners.',
+                description: 'Fingerprint and face scanners. For the scanner computer.',
                 author: 'Talio APP',
                 source: 'Talio APP',
-                version: 'Scanner computer',
+                version: '',
                 latestVersion: '',
-                size: 'Works on the local network',
-                installed: true,
+                size: 'Chrono for Mac',
+                installed: false,
                 updateAvailable: false,
-                local: 'http://127.0.0.1:8765/',
+                mac: 'Chrono', local: 'http://127.0.0.1:8765/',
                 artType: 'chrono'
             }
         ];
@@ -1954,9 +1964,10 @@
             if (!list.length) { grid.innerHTML = '<p class="ap-none">No app has that name.</p>'; return; }
             grid.innerHTML = list.map(app => {
                 const status = app.updateAvailable ? `${app.latestVersion} is out`
-                    : app.installed ? (app.mac ? (app.version ? `Version ${app.version}` : 'Installed') : app.version)
+                    : app.installed ? (app.mac ? (app.running ? 'Running here' : app.version ? `Version ${app.version}` : 'Installed') : app.version)
                     : app.looked ? 'Not on this Mac' : 'Mac app';
                 const action = app.busy ? 'Cancel' : app.updateAvailable ? 'Update' : app.installed ? 'Open' : 'Get';
+                const more = app.mac && app.installed && !app.running && !app.busy && window.removeMacApp ? `<details class="ap-more"><summary aria-label="More for ${escapeAttr(app.prefix + app.suffix)}" title="More">⋯</summary><div><button type="button" onclick="showMacApp('${app.mac}')">Show in Finder</button><button type="button" onclick="removeMacApp('${app.mac}')">Remove from this Mac...</button></div></details>` : '';
                 const click = app.busy ? `cancelMacApp('${app.mac}')` : `handleAppAction('${app.id}')`;
                 return `
                     <article class="app-card">
@@ -1970,7 +1981,7 @@
                             <div><span data-text>${escapeAttr(app.busy.text)}</span><span data-percent>${app.busy.percent}%</span></div>
                             <div role="progressbar" aria-label="Getting ${escapeAttr(app.mac)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${app.busy.percent}"><i style="width:${app.busy.percent}%"></i></div>
                         </div>` : `<span class="ap-status${app.updateAvailable ? ' new' : ''}">${escapeAttr(status)}</span>`}
-                        <button type="button" onclick="${click}" aria-label="${action} ${escapeAttr(app.prefix + app.suffix)}" class="ap-btn${action === 'Update' ? ' new' : action === 'Open' ? '' : ' line'}">${action}</button>
+                        <button type="button" onclick="${click}" aria-label="${action} ${escapeAttr(app.prefix + app.suffix)}" class="ap-btn${action === 'Update' ? ' new' : action === 'Open' ? '' : ' line'}">${action}</button>${more}
                     </article>`;
             }).join('');
         }
@@ -1990,6 +2001,8 @@
                 app.updateAvailable = false;
                 showToast(`${name} updated to v${app.version}`);
                 renderApps();
+            } else if (app.local && app.running) {
+                openLocalApp(app.local);
             } else if (app.mac && app.installed) {
                 openMacApp(app.mac);
             } else if (app.mac && window.getMacApp) {

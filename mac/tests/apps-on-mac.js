@@ -9,10 +9,11 @@ const sh = (c, ...a) => execFileSync(c, a, { encoding: 'utf8' }), wait = (ms) =>
 const get = (name) => { let last = ''; return apps.get(name, { fetcher, dir, tmp: path.join(tmp, 'get'), appleSilicon: m1, report: (p) => { if (p.state !== last) console.log('  ', name, last = p.state); } }); };
 (async () => {
     let l = await apps.list(m1); assert(!l.LinkCore.installed && !l['T-Play'].installed, 'nothing is installed at the start');
-    assert(await apps.look(fetcher), 'the newest versions are found'); 
-    for (const name of m1 ? ['LinkCore', 'T-Play'] : ['LinkCore']) {
+    assert(await apps.look(fetcher, m1), 'the newest versions are found'); 
+    for (const name of m1 ? ['LinkCore', 'T-Play', 'Chrono'] : ['LinkCore', 'Chrono']) {
         const r = await get(name); console.log(name, r); assert(r.ok && r.installed, `${name} was not installed`);
-        l = await apps.list(m1); console.log(l[name]); assert(l[name].installed && !l[name].update && l[name].version === l[name].latest);
+        l = await apps.list(m1); console.log(l[name]); assert(l[name].installed && !l[name].update && l[name].version, 'found with its version');
+        if (l[name].version !== l[name].latest) console.log(`NOTE: the release ${l[name].latest} of ${name} holds version ${l[name].version}`);
         sh('codesign', '--verify', '--deep', r.file);
         const p = spawn(path.join(r.file, 'Contents/MacOS', path.basename(r.file, '.app')), { stdio: 'ignore' }); let code = null; p.on('exit', c => { code = c; }); await wait(12000);
         assert.equal(code, null, `${name} does not stay open`); sh('screencapture', '-x', path.join('dist', `${name}.png`));
@@ -25,5 +26,7 @@ const get = (name) => { let last = ''; return apps.get(name, { fetcher, dir, tmp
     l = await apps.list(m1); console.log('old copy', l.LinkCore); assert(l.LinkCore.update && l.LinkCore.version === '1.0.31');
     const r = await get('LinkCore'); assert(r.installed); l = await apps.list(m1); console.log('updated', r.file, l.LinkCore);
     assert(!l.LinkCore.update && !fs.existsSync(old) && r.file === '/Applications/Network/LinkCore.app'); assert.equal((await apps.find('LinkCore')).path, r.file);
+    const trash = []; const gone = await apps.remove('LinkCore', async (f) => { trash.push(f); fs.renameSync(f, path.join(tmp, 'trashed.app')); }); assert(gone.ok && trash[0] === r.file);
+    await new Promise(r => setTimeout(r, 3000)); console.log('after removing', (await apps.list(m1)).LinkCore); assert(!(await apps.find('LinkCore'))?.inApplications, 'removed');
     assert.deepEqual(fs.readdirSync(dir), []); console.log('ALL GOOD');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -855,6 +855,13 @@ window.openOfficeApp = async (name) => {
     if (tab.wcId) native.call('suite-open', { guest: tab.wcId, name });
 };
 native.on('suite-lost', (name) => showToast(`Go to Talio Hub to open ${name}. It opens by itself there.`));
+window.showMacApp = (name) => native.call('show-mac-app', { name });
+window.removeMacApp = async (name) => {
+    if (!await ask({ title: `Remove ${name} from this Mac?`, text: 'The app goes to the Trash. Its settings stay on this Mac, so they are back if you get it again.', ok: 'Remove', cancel: 'Cancel' })) return;
+    const r = await native.call('remove-mac-app', { name }); if (!r) return;
+    showToast(r.ok ? `${name} is in the Trash` : r.message); findMacApps();
+};
+document.addEventListener('click', (e) => { for (const m of document.querySelectorAll('.ap-more[open]')) if (!m.contains(e.target) || e.target.closest('button')) m.open = false; });
 window.openMacApp = async (name) => showToast(await native.call('open-mac-app', { name }) ? `Opening ${name}` : `${name} could not be opened. Is it still in the Applications folder?`);
 const MB = (n) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
 window.getMacApp = (name) => { const a = apps.find(x => x.mac === name); if (!a || a.busy) return; a.note = ''; a.busy = { text: 'Finding the newest version...', percent: 0 }; window.renderApps(); native.call('get-mac-app', { name }); };
@@ -869,7 +876,7 @@ native.on('app-progress', (p) => {
     const first = !a.busy; a.busy = p.state === 'downloading' ? { text: `${MB(p.received)} of ${MB(p.total)}`, percent: Math.floor(p.received / p.total * 100) } : p.state === 'installing' ? { text: 'Installing...', percent: 100 } : p.state === 'checking' ? { text: 'Checking the file...', percent: 100 } : { text: 'Finding the newest version...', percent: 0 };
     const box = document.getElementById(`busy-${a.id}`); if (first || !box) return window.renderApps();
     box.querySelector('[data-text]').textContent = a.busy.text; box.querySelector('[data-percent]').textContent = `${a.busy.percent}%`;
-    const bar = box.querySelector('[role=progressbar]'); bar.setAttribute('aria-valuenow', a.busy.percent); bar.firstElementChild.style.width = `${a.busy.percent}%`;
+    const bar = box.querySelector('[role=progressbar]'); bar.setAttribute('aria-valuenow', a.busy.percent); bar.firstElementChild.style.width = `${a.busy.percent}%`; drawAppUpdates();
 });
 // ---------- updates of Horizon itself (updates.js) ----------
 let update = null;
@@ -878,13 +885,26 @@ document.getElementById('account-btn')?.before(pill);
 async function restart() { if (await ask({ title: `Update to Horizon ${update.version}`, text: 'Horizon closes and opens again in a few seconds. Save your work in Talio Enterprise first. You then sign in again.', ok: 'Restart now', cancel: 'Later' })) native.call('restart-to-update'); }
 function drawUpdate() {
     if (!update) return; const u = update, line = document.getElementById('update-status-text'), go = document.getElementById('update-launcher-btn'), look = document.getElementById('check-updates-btn'), auto = document.getElementById('auto-update-toggle'), again = document.getElementById('update-last-checked');
-    const say = { checking: 'Checking for a new version...', downloading: `Downloading ${u.version}: ${u.percent}%`, preparing: `Checking ${u.version}...`, ready: `Version ${u.version} is ready. It is put in place when Horizon closes.`, manual: `Version ${u.version} is out. Horizon cannot replace itself here, so download it from the releases page.`, latest: 'You have the newest version.', error: u.message, idle: u.message || '' }[u.state] || '';
-    if (line) line.textContent = `Horizon Browser ${u.current}${say ? ` \u00b7 ${say}` : ''}`; if (again) again.hidden = true; if (auto) auto.checked = S().autoUpdate;
+    const say = { checking: 'Checking...', downloading: `Downloading ${u.version}: ${u.percent}%`, preparing: `Checking ${u.version}...`, ready: `Version ${u.version} is ready. It is put in place when Horizon closes.`, manual: `Version ${u.version} is out. Horizon cannot replace itself here, so download it from the releases page.`, latest: 'You have the newest version.', error: u.message, idle: u.message || '' }[u.state] || '';
+    if (line) line.textContent = `Version ${u.current}${say ? ` \u00b7 ${say}` : ''}`; if (again) again.hidden = true; if (auto) auto.checked = S().autoUpdate;
     if (go) { go.hidden = u.state !== 'ready'; go.style.display = u.state === 'ready' ? '' : 'none'; go.textContent = `Restart to update (${u.version})`; } if (look) { look.disabled = ['checking', 'downloading', 'preparing'].includes(u.state); look.textContent = 'Check for updates'; }
     pill.hidden = !['ready', 'manual'].includes(u.state); pill.textContent = u.state === 'ready' ? `Update ready \u00b7 Restart` : `New version ${u.version}`;
 }
 native.on('update', (u) => { const was = update?.state; update = u; drawUpdate(); if (u.state === 'ready' && was !== 'ready' && !gate) showToast(`Horizon ${u.version} is ready. Restart to use it.`); });
-window.checkForUpdatesManually = async () => { findMacApps(true); const u = await native.call('check-update'); if (u) { update = u; drawUpdate(); } };
+// Settings: the other apps, with their versions
+let lookingForApps = false;
+function drawAppUpdates() {
+    const box = document.getElementById('app-updates'); if (!box) return; box.hidden = false;
+    const say = (a) => a.note || (a.busy ? `${a.busy.text}${a.busy.percent ? ` \u00b7 ${a.busy.percent}%` : ''}` : lookingForApps ? 'Checking...' : !a.looked ? '' : !a.installed ? `Not on this Mac${a.latestVersion ? ` \u00b7 Newest is ${a.latestVersion}` : ''}`
+        : `${a.version ? `Version ${a.version}` : 'Installed'}${a.updateAvailable ? ` \u00b7 ${a.latestVersion} is out` : !a.latestVersion ? ' \u00b7 Could not check for a new version' : a.running ? ' \u00b7 Runs here without its Mac app' : a.version ? ' \u00b7 You have the newest version.' : ` \u00b7 Newest is ${a.latestVersion}. It updates itself.`}`);
+    const row = (a, text, button) => { const pic = h('span', { class: 'ap-icon' }); pic.innerHTML = getArtIcon(a.artType, 38); return h('div', { class: 'app-card' }, pic, h('div', { class: 'ap-what' }, h('h3', {}, a.title), h('p', { class: a.updateAvailable ? 'new' : '' }, text)), button); };
+    box.replaceChildren(...apps.filter(a => a.mac).map(a => { const name = a.prefix + a.suffix, act = a.busy ? 'Cancel' : a.updateAvailable ? 'Update' : a.installed ? '' : 'Get';
+        return row({ ...a, title: name === a.mac ? name : `${name} (${a.mac})` }, say(a), h('span', { class: 'ap-acts' }, a.installed && !a.running && !a.busy && h('button', { type: 'button', class: 'ap-btn line', 'aria-label': `Remove ${name}`, onclick: () => window.removeMacApp(a.mac) }, 'Remove'), act && !lookingForApps && a.looked && h('button', { type: 'button', class: `ap-btn ${act === 'Update' ? 'new' : 'line'}`, 'aria-label': `${act} ${name}`, onclick: () => act === 'Cancel' ? window.cancelMacApp(a.mac) : window.getMacApp(a.mac) }, act))); }),
+        row({ title: 'Talio Enterprise, Nova and Aegis', artType: 'talio' }, 'Always the newest version. They open from the web.'));
+}
+const baseRender = window.renderApps;
+window.renderApps = () => { baseRender(); drawAppUpdates(); };
+window.checkForUpdatesManually = async () => { lookingForApps = true; drawAppUpdates(); findMacApps(true).finally(() => { lookingForApps = false; drawAppUpdates(); }); const u = await native.call('check-update'); if (u) { update = u; drawUpdate(); } };
 window.applyLauncherUpdate = () => { if (update?.state === 'ready') restart(); };
 window.toggleAutoUpdate = (on) => { save('settings', { ...S(), autoUpdate: !!on }); applySettings(); showToast(on ? 'Automatic updates are on' : 'Automatic updates are off'); };
 window.syncLauncherUpdateUi = drawUpdate;
@@ -897,7 +917,7 @@ async function findMacApps(check) {
     if (!found) return;
     let differs = false;
     for (const a of apps) if (a.mac) {
-        const f = found[a.mac] || {}, next = { looked: true, installed: !!f.installed, version: f.version || '', latestVersion: f.latest || '', updateAvailable: !!f.update };
+        const f = found[a.mac] || {}, next = { looked: true, installed: !!(f.installed || f.running), running: !!f.running, version: f.version || '', latestVersion: f.latest || '', updateAvailable: !!f.update };
         if (f.installed && !a.installed) a.note = '';
         for (const k in next) if (a[k] !== next[k]) { a[k] = next[k]; differs = true; }
     }
