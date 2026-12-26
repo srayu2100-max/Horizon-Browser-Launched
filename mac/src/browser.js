@@ -695,8 +695,8 @@ function pageNew(tab) {
         h('header', {}, h('b', {}, h('div', { class: 'logo' }), 'Horizon'), day), h('div', { class: 'top' }, clock, hello,
             h('form', { onsubmit: (e) => { e.preventDefault(); if (q.value.trim()) go(toUrl(q.value), tab); } }, icon('search'), q, h('button', { type: 'submit' }, 'Search'))),
         h('div', { class: 'tiles' }, app('#e4572e', 'M3 21V6L12 2L21 6V21M9 21V14H15V21M8 9H8.1M12 9H12.1M16 9H16.1', 'Talio', () => window.openInBrowser(HOME)),
-            app('#2f5fd0', 'M5 2H15L20 7V22H5ZM9 11H16M9 15H16M9 19H13', 'WordCraft', () => window.openOfficeApp('WordCraft')), app('#0f7a55', 'M3 4H21V20H3ZM3 10H21M3 15H21M10 4V20', 'GridCraft', () => window.openOfficeApp('GridCraft')),
-            app('#0f7490', 'M2 5H22V19H2ZM2 6L12 13L22 6', 'MailCraft', () => window.openOfficeApp('MailCraft')), app('#7a2a1d', 'M3 4H21V16H3ZM8 21H16M12 16V21', 'T-Assistance', () => window.openInBrowser(`${HOME}?app=tassist`)),
+            app('#2f5fd0', 'M5 2H15L20 7V22H5ZM9 11H16M9 15H16M9 19H13', appTitle('WordCraft'), () => window.openOfficeApp('WordCraft')), app('#0f7a55', 'M3 4H21V20H3ZM3 10H21M3 15H21M10 4V20', appTitle('GridCraft'), () => window.openOfficeApp('GridCraft')),
+            app('#0f7490', 'M2 5H22V19H2ZM2 6L12 13L22 6', appTitle('MailCraft'), () => window.openOfficeApp('MailCraft')), app('#7a2a1d', 'M3 4H21V16H3ZM8 21H16M12 16V21', 'T-Assistance', () => window.openInBrowser(`${HOME}?app=tassist`)),
             mine.map(s => site(s, true)), often.map(s => site(s)), app('', 'M12 4V20M4 12H20', 'Add', add)));
     const tick = () => {
         const now = new Date(), hour = now.getHours(), name = (person?.name || '').trim().split(/\s+/)[0];
@@ -770,8 +770,8 @@ function settingsGroups() {
             set('Update by itself', 'Horizon gets new versions and puts them in place when it closes', toggle('autoUpdate', { id: 'auto-update-toggle' })),
             set('Horizon', u ? `Version ${u.current}${horizonSays(u) ? ` \u00b7 ${horizonSays(u)}` : ''}` : '', u && ['ready', 'manual'].includes(u.state) && b(u.state === 'ready' ? 'Restart now' : 'Get', () => pill.click(), 'new'), { head: 'On this Mac', raw: true, picture: h('span', { class: 'logo st-pic' }), id: 'horizon-version' }),
             ...macApps().map(a => { const name = a.prefix + a.suffix, act = a.busy ? 'Cancel' : a.updateAvailable ? 'Update' : a.installed ? '' : 'Get';
-                return set(name === a.mac ? name : `${name} (${a.mac})`, appSays(a), [a.busy?.percent > 0 && h('progress', { max: '100', value: String(a.busy.percent), 'aria-label': a.busy.text }), a.installed && !a.running && !a.busy && b('Remove', () => window.removeMacApp(a.mac), 'line', { 'aria-label': `Remove ${name}` }), act && !lookingForApps && a.looked && b(act, () => act === 'Cancel' ? window.cancelMacApp(a.mac) : window.getMacApp(a.mac), act === 'Update' ? 'new' : 'line', { 'aria-label': `${act} ${name}` })], { raw: true, picture: picture(a.artType), fresh: a.updateAvailable, app: a.mac }); }),
-            set('Talio Enterprise, Nova and MailCraft', 'Always the newest version', null, { head: 'From the web', picture: picture('talio') })] },
+                return set(name === a.mac || isAegis(a) ? name : `${name} (${a.mac})`, appSays(a), [a.busy?.percent > 0 && h('progress', { max: '100', value: String(a.busy.percent), 'aria-label': a.busy.text }), a.installed && !a.running && !a.busy && b('Remove', () => window.removeMacApp(a.mac), 'line', { 'aria-label': `Remove ${name}` }), act && !lookingForApps && a.looked && b(act, () => act === 'Cancel' ? window.cancelMacApp(a.mac) : window.getMacApp(a.mac), act === 'Update' ? 'new' : 'line', { 'aria-label': `${act} ${name}` })], { raw: true, picture: picture(a.artType), fresh: a.updateAvailable, app: a.mac }); }),
+            set('Talio Enterprise, Nova and Courier', 'Always the newest version', null, { head: 'From the web', picture: picture('talio') })] },
         { name: 'Safety and privacy', rows: [
             set('Warn about dangerous sites', 'Checked on this Mac. The addresses you visit are not sent anywhere.', toggle('safe')), set('Always use encrypted connections', 'Asks before opening a site that has none', toggle('secure')),
             set('Block ads', 'Stops known advertising services. Ads that sites host themselves can still appear.', toggle('ads')), set('Block trackers', 'Stops services that follow you between sites', toggle('trackers')),
@@ -1068,15 +1068,15 @@ native.on('suite-modules', (m) => { if (!modules || m.guest !== suiteTab()?.wcId
 function drawModulesButton() { const on = !!modules?.ready(); if (appsBtn.dataset.on === String(on)) return; appsBtn.dataset.on = String(on); appsBtn.classList.toggle('mine', on); if (on) appsBtn.append(h('span', {}, 'My modules')); else appsBtn.querySelector('span')?.remove(); }
 native.on('load-failed', () => { if (gate) gateCheck(); });
 window.openOfficeApp = async (name) => {
-    const own = macApps().find(a => isAegis(a) && a.name === name);
+    const own = macApps().find(a => isAegis(a) && a.key === name);
     if (own?.installed) return window.openMacApp(name);
-    if (own?.busy) return showToast(`${name} is being installed`);
+    if (own?.busy) return showToast(`${appTitle(name)} is being installed`);
     if (own?.latestVersion && navigator.onLine) { const choice = await askInstall(own); if (choice === 'install') return window.getMacApp(name); if (choice !== 'web') return; }
     if (!suiteTab()?.user || !aegisState.online || !navigator.onLine) {
         if (!await lookForInternet()) {
-            await ask({ title: 'No internet', text: `${name} opens inside Talio Enterprise, so it needs internet.`, ok: 'OK', cancel: 'Close' }); return;
+            await ask({ title: 'No internet', text: `${appTitle(name)} opens inside Talio Enterprise, so it needs internet.`, ok: 'OK', cancel: 'Close' }); return;
         }
-        if (!suiteTab()?.user) showToast(`Sign in, and ${name} opens next`);
+        if (!suiteTab()?.user) showToast(`Sign in, and ${appTitle(name)} opens next`);
     }
     window.openInBrowser(HOME);
     const tab = active();
@@ -1103,32 +1103,32 @@ function drawNotice() {
     document.getElementById('view-apps').append(el); notice = { key, el };
 }
 window.updateAegisApps = () => macApps().filter(a => isAegis(a) && a.updateAvailable && !a.busy).forEach(a => window.getMacApp(a.mac));
-// MailCraft, and the other Aegis apps when they are not on this Mac, are part of Talio Enterprise, so they need internet
+// Courier (MailCraft), and the other Aegis apps when they are not on this Mac, are part of Talio Enterprise, so they need internet
 async function lookForInternet() { const online = navigator.onLine && !!(await native.call('account'))?.online; if (aegisState.online !== online) { aegisState.online = online; window.renderAegis(); } return online; }
-native.on('suite-lost', (name) => showToast(`Go to Talio Hub to open ${name}. It opens by itself there.`));
+native.on('suite-lost', (name) => showToast(`Go to Talio Hub to open ${appTitle(name)}. It opens by itself there.`));
 window.showMacApp = (name) => native.call('show-mac-app', { name });
 window.removeMacApp = async (name) => {
-    if (!await ask({ title: `Remove ${name} from this Mac?`, text: 'The app goes to the Trash. Its settings stay on this Mac, so they are back if you get it again.', ok: 'Remove', cancel: 'Cancel' })) return;
+    if (!await ask({ title: `Remove ${appTitle(name)} from this Mac?`, text: 'The app goes to the Trash. Its settings stay on this Mac, so they are back if you get it again.', ok: 'Remove', cancel: 'Cancel' })) return;
     const r = await native.call('remove-mac-app', { name }); if (!r) return;
-    showToast(r.ok ? `${name} is in the Trash` : r.message); findMacApps();
+    showToast(r.ok ? `${appTitle(name)} is in the Trash` : r.message); findMacApps();
 };
 document.addEventListener('click', (e) => { for (const m of document.querySelectorAll('.ap-more[open]')) if (!m.contains(e.target) || e.target.closest('button')) m.open = false; });
-window.openMacApp = async (name) => showToast(await native.call('open-mac-app', { name }) ? `Opening ${name}` : `${name} could not be opened. Is it still in the Applications folder?`);
+window.openMacApp = async (name) => showToast(await native.call('open-mac-app', { name }) ? `Opening ${appTitle(name)}` : `${appTitle(name)} could not be opened. Is it still in the Applications folder?`);
 const MB = (n) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
 // The Aegis apps that can be on this Mac are looked after like the other apps, but shown on the Aegis page
-for (const a of aegisApps()) if (a.look !== 'mail') Object.assign(a, { mac: a.name, id: a.name, prefix: a.name, suffix: '', artType: a.look, installed: false });
-const macApps = () => [...apps.filter(a => a.mac), ...aegisApps().filter(a => a.mac)], isAegis = (a) => aegisApps().includes(a);
+for (const a of aegisApps()) if (a.look !== 'mail') Object.assign(a, { mac: a.key, id: a.key, prefix: a.name, suffix: '', artType: a.look, installed: false });
+const macApps = () => [...apps.filter(a => a.mac), ...aegisApps().filter(a => a.mac)], isAegis = (a) => aegisApps().includes(a), appTitle = (key) => aegisApps().find(a => a.key === key)?.name || key;
 window.getMacApp = (name) => { const a = macApps().find(x => x.mac === name); if (!a || a.busy) return; a.note = ''; a.busy = { text: 'Finding the newest version...', percent: 0 }; window.renderApps(); native.call('get-mac-app', { name }); };
 window.cancelMacApp = (name) => native.call('cancel-mac-app', { name });
 native.on('app-progress', (p) => {
     const a = macApps().find(x => x.mac === p.name); if (!a) return;
     if (p.state === 'done') {
-        a.busy = null; a.note = p.installed ? '' : p.ok ? `Drag ${p.name} into Applications` : p.message || '';
+        a.busy = null; a.note = p.installed ? '' : p.ok ? `Drag ${appTitle(p.name)} into Applications` : p.message || '';
         window.renderApps(); if (p.installed) findMacApps();
-        showToast(p.cancelled ? 'Download cancelled' : p.installed ? `${p.name} is installed and ready to open` : p.ok ? (p.opened ? `${p.name} downloaded. Drag it into Applications to finish.` : `${p.name} is in your Downloads folder`) : p.message); return;
+        showToast(p.cancelled ? 'Download cancelled' : p.installed ? `${appTitle(p.name)} is installed and ready to open` : p.ok ? (p.opened ? `${appTitle(p.name)} downloaded. Drag it into Applications to finish.` : `${appTitle(p.name)} is in your Downloads folder`) : p.message); return;
     }
     const first = !a.busy; a.busy = p.state === 'downloading' ? { text: `${MB(p.received)} of ${MB(p.total)}`, percent: Math.floor(p.received / p.total * 100) } : p.state === 'installing' ? { text: 'Installing...', percent: 100 } : p.state === 'checking' ? { text: 'Checking the file...', percent: 100 } : { text: 'Finding the newest version...', percent: 0 };
-    const chip = isAegis(a) && document.querySelector(`.ag-chip[data-app="${a.name}"].busy`); if (chip) { chip.textContent = `${a.busy.percent}%`; chip.closest('.ag-tile').querySelector('.ag-bar-in').style.width = `${a.busy.percent}%`; return drawAppUpdates(); }
+    const chip = isAegis(a) && document.querySelector(`.ag-chip[data-app="${a.key}"].busy`); if (chip) { chip.textContent = `${a.busy.percent}%`; chip.closest('.ag-tile').querySelector('.ag-bar-in').style.width = `${a.busy.percent}%`; return drawAppUpdates(); }
     const box = document.getElementById(`busy-${a.id}`); if (first || !box) return window.renderApps();
     say(box.querySelector('[data-text]'), a.busy.text); box.querySelector('[data-percent]').textContent = `${a.busy.percent}%`;
     const bar = box.querySelector('[role=progressbar]'); bar.setAttribute('aria-valuenow', a.busy.percent); bar.firstElementChild.style.width = `${a.busy.percent}%`; const small = document.querySelector(`.mo-app[data-app="${a.id}"] b`); if (small) small.textContent = `${a.busy.percent}%`; drawAppUpdates();

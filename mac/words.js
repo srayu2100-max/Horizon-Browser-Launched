@@ -104,7 +104,7 @@ It is not on this Mac yet.|ມັນຍັງບໍ່ຢູ່ໃນ Mac ນີ
 After that it opens without internet and saves your files on this Mac.|ຫຼັງຈາກນັ້ນ ມັນເປີດໄດ້ໂດຍບໍ່ມີອິນເຕີເນັດ ແລະ ບັນທຶກໄຟລ໌ໃນ Mac ນີ້.|หลังจากนั้นจะเปิดได้โดยไม่มีอินเทอร์เน็ต และบันทึกไฟล์ใน Mac นี้|Ensuite, elle s'ouvre sans internet et enregistre vos fichiers sur ce Mac.|之后无需网络即可打开，并将文件保存在此 Mac 上。
 Open in Talio Enterprise instead|ເປີດໃນ Talio Enterprise ແທນ|เปิดใน Talio Enterprise แทน|Ouvrir plutôt dans Talio Enterprise|改为在 Talio Enterprise 中打开
 {0} is being installed|ກຳລັງຕິດຕັ້ງ {0}|กำลังติดตั้ง {0}|{0} est en cours d'installation|正在安装 {0}
-Talio Enterprise, Nova and MailCraft|Talio Enterprise, Nova ແລະ MailCraft|Talio Enterprise, Nova และ MailCraft|Talio Enterprise, Nova et MailCraft|Talio Enterprise、Nova 和 MailCraft
+Talio Enterprise, Nova and Courier|Talio Enterprise, Nova ແລະ Courier|Talio Enterprise, Nova และ Courier|Talio Enterprise, Nova et Courier|Talio Enterprise、Nova 和 Courier
 Leave room for others|ເຫຼືອໄວ້ໃຫ້ຄົນອື່ນ|เผื่อให้คนอื่น|Laisser de la place aux autres|为他人留出带宽
 Downloads use less of the internet, so calls and the till stay quick|ການດາວໂຫຼດໃຊ້ອິນເຕີເນັດໜ້ອຍລົງ, ການໂທ ແລະ ເຄື່ອງຂາຍຈຶ່ງໄວ|การดาวน์โหลดใช้อินเทอร์เน็ตน้อยลง การโทรและเครื่องขายจึงเร็ว|Les téléchargements utilisent moins d'internet, les appels et la caisse restent rapides|下载占用更少网络，通话和收银保持流畅
 Leave room keeps calls and the till quick for everyone here.|ເຫຼືອໄວ້ຊ່ວຍໃຫ້ການໂທ ແລະ ເຄື່ອງຂາຍໄວສຳລັບທຸກຄົນ.|การเผื่อไว้ช่วยให้การโทรและเครื่องขายเร็วสำหรับทุกคน|Laisser de la place garde les appels et la caisse rapides pour tous.|留出带宽可让这里所有人的通话和收银保持流畅。

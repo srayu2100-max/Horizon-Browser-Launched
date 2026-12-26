@@ -12,7 +12,9 @@ const APPS = {
 };
 // The Aegis apps that work without internet. They share one project, so its releases are read once for all of them, and an app's
 // version is in the name of its file, because Aegis itself is released there too.
-for (const n of ['WordCraft', 'GridCraft', 'DeckCraft', 'PdfCraft', 'DiagramCraft', 'NetCraft']) APPS[n] = { id: `cloud.talioenterprisesuite.${n.toLowerCase()}`, names: [n], repo: 'srayu2100-max/Aegis', file: () => new RegExp(`^${n}-(\\d+(?:\\.\\d+){1,3})-Mac-Universal\\.zip$`), many: true };
+// They were renamed on 26 December 2026; files and installed apps may still have the name from before.
+for (const [n, title] of Object.entries({ WordCraft: 'Quill', GridCraft: 'Sumbook', DeckCraft: 'Stage', PdfCraft: 'PDF', DiagramCraft: 'Blueprint', NetCraft: 'Netprint' })) APPS[n] = { title, id: `cloud.talioenterprisesuite.${n.toLowerCase()}`, names: [title, n], repo: 'srayu2100-max/Aegis', file: () => new RegExp(`^(?:${n}|${title})-(\\d+(?:\\.\\d+){1,3})-Mac-Universal\\.zip$`), many: true };
+const titleOf = (name) => APPS[name]?.title || name;
 const running = new Map(); // name -> AbortController
 const MAX = 1024 ** 3;
 const trusted = (url) => { try { const u = new URL(url); return u.protocol === 'https:' && (u.hostname === 'github.com' || u.hostname.endsWith('.githubusercontent.com')); } catch { return false; } };
@@ -142,7 +144,7 @@ async function place(name, file, version, tmp) {
         let from = ''; for (const e of fs.readdirSync(at, { withFileTypes: true })) if (e.isDirectory() && e.name.endsWith('.app') && await plist(path.join(at, e.name), 'CFBundleIdentifier') === app.id) from = path.join(at, e.name);
         if (!from) throw new Error('The app is not in the file');
         await run('/usr/bin/codesign', ['--verify', '--deep', from], 180000);
-        const have = await find(name); if (have && await isOpen(have.path)) throw fail(`Close ${name} first, then try again.`);
+        const have = await find(name); if (have && await isOpen(have.path)) throw fail(`Close ${titleOf(name)} first, then try again.`);
         const can = (d) => { try { fs.accessSync(d, fs.constants.W_OK); return true; } catch { return false; } };
         const old = have?.inApplications ? have.path : '', dir = old ? path.dirname(old) : folders().find(can) || folders()[1];
         fs.mkdirSync(dir, { recursive: true });
@@ -164,11 +166,11 @@ async function place(name, file, version, tmp) {
 async function get(name, { fetcher, dir, tmp, appleSilicon, report }) {
     const app = APPS[name];
     if (!app) return { ok: false };
-    if (app.appleSiliconOnly && !appleSilicon) return { ok: false, message: `${name} needs a Mac with Apple silicon (M1 or newer).` };
+    if (app.appleSiliconOnly && !appleSilicon) return { ok: false, message: `${titleOf(name)} needs a Mac with Apple silicon (M1 or newer).` };
     let installed = false;
     const r = await guarded(name, async (stop, alive) => {
         report({ state: 'starting' });
-        const have = await find(name); if (have && await isOpen(have.path)) throw fail(`Close ${name} first, then try again.`);
+        const have = await find(name); if (have && await isOpen(have.path)) throw fail(`Close ${titleOf(name)} first, then try again.`);
         const next = await release(app, fetcher, appleSilicon, stop.signal);
         if (!mac) return fetchFile(next.asset, { fetcher, dir, report, stop, alive });
         const own = path.join(tmp, name); fs.rmSync(own, { recursive: true, force: true }); fs.mkdirSync(own, { recursive: true });
@@ -184,8 +186,8 @@ async function get(name, { fetcher, dir, tmp, appleSilicon, report }) {
 // Moves an app to the Trash. Its settings stay, so it can come back as it was.
 async function remove(name, trash) {
     const f = await find(name); if (!f) return { ok: true };
-    if (await isOpen(f.path)) return { ok: false, message: `Close ${name} first, then try again.` };
-    try { await trash(f.path); return { ok: true }; } catch { return { ok: false, message: `${name} could not be removed. In Finder, open Applications and drag it to the Trash.` }; }
+    if (await isOpen(f.path)) return { ok: false, message: `Close ${titleOf(name)} first, then try again.` };
+    try { await trash(f.path); return { ok: true }; } catch { return { ok: false, message: `${titleOf(name)} could not be removed. In Finder, open Applications and drag it to the Trash.` }; }
 }
 const cancel = (name) => { running.get(name)?.abort(Object.assign(new Error('cancelled'), { cancelled: true })); };
 module.exports = { APPS, setup, find, look, list, get, remove, download, cancel, newer };

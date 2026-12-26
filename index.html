@@ -868,15 +868,16 @@
                 updateAvailable: false,
                 isFolder: true,
                 artType: 'shield',
+                // key: the name before 26 December 2026, which Talio Enterprise's page and the app files still use
                 // look: the picture and color of the tile; words: more words that find the app
                 children: [
-                    { name: 'WordCraft', look: 'word', desc: 'Letters, reports and documents', words: 'writing word text' },
-                    { name: 'GridCraft', look: 'grid', desc: 'Spreadsheets and data', words: 'excel tables sheets numbers budget' },
-                    { name: 'DeckCraft', look: 'deck', desc: 'Presentations and slide shows', words: 'slides powerpoint chart' },
-                    { name: 'MailCraft', look: 'mail', desc: 'Mail, calendar and contacts', words: 'email meetings' },
-                    { name: 'PdfCraft', look: 'pdf', desc: 'Read, organize and protect PDFs', words: 'sign merge' },
-                    { name: 'DiagramCraft', look: 'dia', desc: 'Flowcharts and org charts', words: 'diagrams' },
-                    { name: 'NetCraft', look: 'net', desc: 'Plan and simulate networks', words: 'network diagrams routers' }
+                    { key: 'WordCraft', name: 'Quill', look: 'word', desc: 'Letters, reports and documents', words: 'writing word text' },
+                    { key: 'GridCraft', name: 'Sumbook', look: 'grid', desc: 'Spreadsheets and data', words: 'excel tables sheets numbers budget' },
+                    { key: 'DeckCraft', name: 'Stage', look: 'deck', desc: 'Presentations and slide shows', words: 'slides powerpoint chart' },
+                    { key: 'MailCraft', name: 'Courier', look: 'mail', desc: 'Mail, calendar and contacts', words: 'email meetings' },
+                    { key: 'PdfCraft', name: 'PDF', look: 'pdf', desc: 'Read, organize and protect PDFs', words: 'sign merge' },
+                    { key: 'DiagramCraft', name: 'Blueprint', look: 'dia', desc: 'Flowcharts and org charts', words: 'diagrams' },
+                    { key: 'NetCraft', name: 'Netprint', look: 'net', desc: 'Plan and simulate networks', words: 'network diagrams routers' }
                 ]
             },
             {
@@ -2015,7 +2016,7 @@
             const grid = document.getElementById('apps-grid');
             const query = (document.getElementById('app-search').value || '').toLowerCase().trim();
             document.getElementById('suite-icon').innerHTML = getArtIcon('talio', 72);
-            const list = apps.filter(app => app.id !== 'talio-suite' && (!query || (app.prefix + app.suffix + ' ' + app.description + ' ' + (app.children || []).map(c => `${c.name} ${c.desc} ${c.words}`).join(' ')).toLowerCase().includes(query)));
+            const list = apps.filter(app => app.id !== 'talio-suite' && (!query || (app.prefix + app.suffix + ' ' + app.description + ' ' + (app.children || []).map(c => `${c.name} ${c.key} ${c.desc} ${c.words}`).join(' ')).toLowerCase().includes(query)));
             if (!list.length) { grid.innerHTML = '<p class="ap-none">No app has that name.</p>'; return; }
             grid.innerHTML = list.map(app => {
                 const status = app.updateAvailable ? `${app.latestVersion} is out`
@@ -2078,7 +2079,8 @@
         function openLocalApp(url) {
             window.open(url, '_blank', 'noopener');
         }
-        function openOfficeApp(name) {
+        function openOfficeApp(key) {
+            const name = aegisApps().find(a => a.key === key)?.name || key;
             if (!navigator.onLine) return showToast(`${name} needs internet`);
             showToast(`Sign in, then open Aegis and choose ${name}`);
             window.open('https://talioenterprisesuite.cloud/', '_blank', 'noopener');
@@ -2101,7 +2103,7 @@
         function renderAegis() {
             const { online } = aegisState, id = (name) => document.getElementById(name);
             const query = id('aegis-search').value.toLowerCase().trim();
-            const list = aegisApps().filter(a => !query || `${a.name} ${a.desc} ${a.words} ${inWords(a.desc)}`.toLowerCase().includes(query));
+            const list = aegisApps().filter(a => !query || `${a.name} ${a.key} ${a.desc} ${a.words} ${inWords(a.desc)}`.toLowerCase().includes(query));
             id('aegis-page').classList.toggle('night', !online);
             id('aegis-net').textContent = online ? 'Online' : 'No internet';
             id('aegis-intro').textContent = online ? window.getMacApp ? 'Your secure office. Installed apps open without internet.' : 'Your secure office. Pick an app and it opens in Talio Enterprise.'
@@ -2112,11 +2114,11 @@ const mac = !!window.getMacApp, fresh = aegisApps().filter(a => a.updateAvailabl
             all.hidden = !fresh; all.textContent = fresh === 1 ? 'Update 1 app' : `Update ${fresh} apps`;
             // Only the Mac app can install apps, so the web version shows the tiles without these
             const chip = (a) => !mac ? '' : !a.mac ? (online ? '<span class="ag-chip">Opens in Talio</span>' : '')
-                : a.busy ? `<button type="button" class="ag-chip busy" data-app="${a.name}" title="Cancel" onclick="cancelMacApp('${a.name}')">${a.busy.percent}%</button>`
-                : a.updateAvailable ? `<button type="button" class="ag-chip new" onclick="getMacApp('${a.name}')" aria-label="Update ${a.name}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.300 6M20 5V11H14"/></svg><span>Update</span></button>`
+                : a.busy ? `<button type="button" class="ag-chip busy" data-app="${a.key}" title="Cancel" onclick="cancelMacApp('${a.key}')">${a.busy.percent}%</button>`
+                : a.updateAvailable ? `<button type="button" class="ag-chip new" onclick="getMacApp('${a.key}')" aria-label="Update ${a.name}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.300 6M20 5V11H14"/></svg><span>Update</span></button>`
                 : a.installed ? '<span class="ag-chip on"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500L10 17.500L19 7"/></svg><span>On this Mac</span></span>'
-                : a.latestVersion && online ? `<button type="button" class="ag-chip get" onclick="openOfficeApp('${a.name}')" aria-label="Install ${a.name}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V15M7 10.500L12 15.500L17 10.500M5 20H19"/></svg><span>Install</span></button>` : '';
-            id('aegis-tiles').innerHTML = list.map(a => `<div class="ag-tile ag-${a.look === 'net' ? 'net-app' : a.look}${online || a.installed ? '' : ' off'}"><button type="button" class="ag-open" onclick="openOfficeApp('${a.name}')" aria-label="${a.name}"></button><div class="ag-head"><b class="raw">${a.name}</b>${chip(a)}</div><span class="ag-desc">${a.note ? escapeAttr(a.note) : online || a.installed ? a.desc : 'Needs internet'}</span>${AEGIS_ART[a.look]}${a.busy ? `<span class="ag-done"><i class="ag-bar-in" style="width:${a.busy.percent}%"></i></span>` : ''}</div>`).join('');
+                : a.latestVersion && online ? `<button type="button" class="ag-chip get" onclick="openOfficeApp('${a.key}')" aria-label="Install ${a.name}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V15M7 10.500L12 15.500L17 10.500M5 20H19"/></svg><span>Install</span></button>` : '';
+            id('aegis-tiles').innerHTML = list.map(a => `<div class="ag-tile ag-${a.look === 'net' ? 'net-app' : a.look}${online || a.installed ? '' : ' off'}"><button type="button" class="ag-open" onclick="openOfficeApp('${a.key}')" aria-label="${a.name}"></button><div class="ag-head"><b class="raw">${a.name}</b>${chip(a)}</div><span class="ag-desc">${a.note ? escapeAttr(a.note) : online || a.installed ? a.desc : 'Needs internet'}</span>${AEGIS_ART[a.look]}${a.busy ? `<span class="ag-done"><i class="ag-bar-in" style="width:${a.busy.percent}%"></i></span>` : ''}</div>`).join('');
         }
         function openAegisFolder() {
             document.getElementById('aegis-search').value = '';

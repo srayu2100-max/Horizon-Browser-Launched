@@ -88,7 +88,7 @@ function start({ url, file, found, saved, parts = () => 8, limit = () => 0, head
                 if (code === 'CHANGED') return void setImmediate(() => finish({ ok: false, code: 'CHANGED' }));
                 if (['EIO', 'EBADF', 'EACCES', 'EROFS'].includes(code)) return void setImmediate(() => finish({ ok: false, code: 'DISK' }));
                 if (['BUSY', 'DENIED'].includes(code) && active > 1) { most = Math.max(1, active - 1); fails--; } // this server allows fewer at a time
-                else if (code === 'DENIED' && fails > 4) return void setImmediate(() => finish({ ok: false, code: 'DENIED' }));
+                else if (code === 'DENIED' && fails > 2) return void setImmediate(() => finish({ ok: false, code: 'DENIED' }));
                 at = ''; // an address that a redirect gave may be used up: ask the first one again
                 if (fails > 2) { waiting = true; report(); }
                 if (Date.now() - lastGood > GIVE_UP) return void setImmediate(() => finish({ ok: false, code: 'OFFLINE' }));
