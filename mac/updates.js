@@ -12,7 +12,7 @@ const newer = (a, b) => { const x = parts(a), y = parts(b); if (x.length < 3 || 
 const run = (cmd, args) => new Promise((ok, no) => execFile(cmd, args, { timeout: 10 * 60000 }, (error, out, err) => error ? no(error) : ok(`${out}${err}`)));
 const bundle = () => path.resolve(process.execPath, '..', '..', '..');
 const dir = () => path.join(app.getPath('userData'), 'update');
-let state = { state: 'idle', version: '', percent: 0, message: '' }, pending = null, busy = false, leaving = false, tell = () => {}, fetcher = null;
+let state = { state: 'idle', version: '', percent: 0, message: '' }, pending = null, busy = false, leaving = false, missed = false, tell = () => {}, fetcher = null;
 const set = (next) => { state = { ...state, ...next }; tell(status()); };
 const status = () => ({ ...state, current: app.getVersion() });
 
@@ -46,7 +46,7 @@ async function check(byHand) {
     busy = true;
     try {
         if (byHand) set({ state: 'checking', message: '' });
-        const next = await newest();
+        const next = await newest(); missed = false;
         if (!next) { set({ state: 'latest', version: '', message: '' }); return status(); }
         if (!canReplace()) { set({ state: 'manual', version: next.version }); return status(); }
         set({ state: 'downloading', version: next.version, percent: 0 });
@@ -58,7 +58,7 @@ async function check(byHand) {
         const fresh = await unpack(got.file, next.version); fs.rmSync(got.file, { force: true });
         pending = { version: next.version, app: fresh }; fs.writeFileSync(path.join(dir(), 'ready'), next.version);
         set({ state: 'ready' });
-    } catch (error) { set({ state: byHand ? 'error' : 'idle', message: byHand ? 'The update did not work. Check the internet and try again.' : String(error?.message || error).slice(0, 200) }); }
+    } catch (error) { missed = true; console.error('Update:', error?.message || error); set({ state: byHand ? 'error' : 'idle', message: byHand ? 'The update did not work. Check the internet and try again.' : String(error?.message || error).slice(0, 200) }); }
     finally { busy = false; }
     return status();
 }
@@ -88,6 +88,7 @@ function start(options) {
     if (last === 'failed') state.message = 'The last update could not be put in place.';
     const auto = () => { if (options.auto()) check(false); };
     setTimeout(auto, 12000); setInterval(auto, 3 * 3600000);
+    setInterval(() => { if (missed) auto(); }, 20 * 60000); // GitHub was busy or there was no internet: again soon, not in 3 hours
     return last;
 }
 module.exports = { start, check, install, status, newer };
