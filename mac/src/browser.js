@@ -48,6 +48,7 @@ function icon(name, fill) {
 const btn = (name, title, onclick, extra = {}) => h('button', { type: 'button', class: 'ib', title, 'aria-label': title, onclick, ...extra }, icon(name));
 const isWeb = (u) => /^https?:\/\//i.test(u);
 const isPage = (u) => u.startsWith('talio://');
+const isOffice = (u) => u.startsWith('talio-office://'); // an Aegis app kept on this Mac
 const hostOf = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return ''; } };
 const uid = () => Math.random().toString(36).slice(2, 10);
 const bytes = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n > 1e3 ? Math.round(n / 1e3) + ' KB' : (n || 0) + ' bytes';
@@ -374,9 +375,9 @@ function syncBar() {
     backBtn.disabled = !b; fwdBtn.disabled = !f;
     reloadBtn.replaceChildren(icon(t.loading ? 'close' : 'reload')); nameIt(reloadBtn, 'title', t.loading ? 'Stop' : 'Reload'); progress.hidden = !t.loading;
     const secure = t.url.startsWith('https:') && !t.error, danger = t.error?.classList.contains('danger');
-    siteBtn.replaceChildren(icon(isPage(t.url) ? 'search' : secure ? 'lock' : 'warn'), danger ? 'Dangerous' : !secure && t.url.startsWith('http:') ? 'Not secure' : '');
+    siteBtn.replaceChildren(icon(isPage(t.url) ? 'search' : secure || isOffice(t.url) ? 'lock' : 'warn'), danger ? 'Dangerous' : !secure && t.url.startsWith('http:') ? 'Not secure' : '');
     siteBtn.classList.toggle('bad', danger || t.url.startsWith('http:'));
-    readBtn.hidden = starBtn.hidden = isPage(t.url); readBtn.classList.toggle('lit', !!t.reader);
+    readBtn.hidden = starBtn.hidden = isPage(t.url) || isOffice(t.url); readBtn.classList.toggle('lit', !!t.reader);
     const z = load('zoom')[hostOf(t.url)] || 1; zoomBtn.hidden = isPage(t.url) || z === 1; zoomBtn.textContent = Math.round(z * 100) + '%';
     drawStar();
 }
@@ -407,6 +408,7 @@ input.addEventListener('keydown', (e) => {
 });
 function siteMenu() {
     const t = active(); if (!t || isPage(t.url)) return input.focus();
+    if (isOffice(t.url)) return openPopup(siteBtn, h('div', { class: 'info' }, h('b', { raw: true }, t.title), h('p', {}, icon('lock'), 'This app runs on this Mac and sends nothing out.')));
     const origin = new URL(t.url).origin, secure = t.url.startsWith('https:') && !t.error;
     openPopup(siteBtn, [h('div', { class: 'info' }, h('b', {}, hostOf(t.url)), h('p', {}, icon(secure ? 'lock' : 'warn'), secure ? 'Connection is encrypted' : 'Connection is not secure. Do not enter passwords or card numbers.'), h('p', {}, icon('shield'), S().trackers || S().ads ? `${blocked.get(t.wcId) || 0} ad and tracker request${blocked.get(t.wcId) === 1 ? '' : 's'} blocked on this page` : 'Ad and tracker blocking is off')), line(),
         item('Clear cookies and data for this site', async () => { await native.call('clear-browsing-data', { cookies: true, origin }); t.view?.reload(); showToast('Site data cleared'); }), item('Reset camera, microphone and other permissions', async () => { await native.call('forget-permission', { origin }); showToast('Permissions reset'); }), item('Privacy settings', () => openSettings('Safety and privacy'))], 'wide');
@@ -805,7 +807,7 @@ function setLanguage(lang, fromOther) {
     if (!W.LANGS.includes(lang)) return;
     W.use(lang); document.documentElement.lang = { la: 'lo', zh: 'zh-CN' }[lang] || lang;
     if (!fromOther) { if (!PRIVATE) save('signin', { ...(load('signin') || {}), lang }); native.call('set-language', { lang }); }
-    inLanguage(document.body); window.renderApps(); drawAccount(); draw(); syncBar(); drawBar(); drawUpdate(); drawSettings(); tabs.forEach(t => t.page && drawPage(t)); login?.redraw();
+    inLanguage(document.body); window.renderApps(); window.renderAegis(); drawAccount(); draw(); syncBar(); drawBar(); drawUpdate(); drawSettings(); tabs.forEach(t => t.page && drawPage(t)); login?.redraw();
 }
 // Shows what is already on the screen in the chosen language. all: also texts with names and numbers in them (the apps page)
 function inLanguage(root, all) {
@@ -962,17 +964,36 @@ async function closeGate() {
 native.on('person', (p) => { person = p; drawAccount(); if (p) closeGate(); else openGate(); });
 native.on('load-failed', () => { if (gate) gateCheck(); });
 window.openOfficeApp = async (name) => {
-    window.closeAegisFolder();
-    if (!suiteTab()?.user) {
-        const a = await native.call('account');
-        if (!a) return;
-        if (!a.online) { await ask({ title: 'No internet', text: `${name} opens inside Talio Enterprise, so it needs internet.`, ok: 'OK', cancel: 'Close' }); return; }
-        showToast(`Sign in, and ${name} opens next`);
+    if (!suiteTab()?.user || !aegisState.online || !navigator.onLine) {
+        if (!await lookForInternet()) {
+            const url = await native.call('office-address', { name });
+            if (url) return window.openInBrowser(url); // the copy on this Mac
+            const can = aegisState.canSave && aegisState.office[name];
+            await ask({ title: 'No internet', text: can ? `${name} is not saved on this Mac. When you have internet, choose Use offline in Aegis to save it.` : `${name} opens inside Talio Enterprise, so it needs internet.`, ok: 'OK', cancel: 'Close' }); return;
+        }
+        if (!suiteTab()?.user) showToast(`Sign in, and ${name} opens next`);
     }
     window.openInBrowser(HOME);
     const tab = active();
     for (let i = 0; i < 60 && (!tab.wcId || tab.loading); i++) await new Promise(r => setTimeout(r, 250));
     if (tab.wcId) native.call('suite-open', { guest: tab.wcId, name });
+};
+// Aegis: with internet, or with the apps kept on this Mac
+async function lookForInternet() { const online = navigator.onLine && !!(await native.call('account'))?.online; if (aegisState.online !== online) { aegisState.online = online; window.renderAegis(); } return online; }
+function officeIs(list) {
+    if (!list || PRIVATE) return;
+    for (const name in list) { const note = aegisState.office[name]?.note; aegisState.office[name] = { ...list[name], note: list[name].saved || list[name].percent !== null ? '' : note }; }
+    aegisState.canSave = true; window.renderAegis();
+}
+native.on('office-changed', officeIs);
+window.saveOffice = async (name) => {
+    const r = await native.call('office-save', { name }); if (!r || (!r.ok && !r.message)) return;
+    if (!r.ok) { aegisState.office[name].note = r.message; return window.renderAegis(); }
+    showToast(`${name} is saved on this Mac`);
+};
+window.saveAllOffice = async () => { for (const name in aegisState.office) if (!aegisState.office[name].saved && aegisState.office[name].percent === null) await window.saveOffice(name); };
+window.removeOffice = async (name) => {
+    if (await ask({ title: `Remove ${name} from this Mac?`, text: 'It will not open without internet until you save it again. Your files in Downloads stay.', ok: 'Remove', cancel: 'Cancel' })) native.call('office-remove', { name });
 };
 native.on('suite-lost', (name) => showToast(`Go to Talio Hub to open ${name}. It opens by itself there.`));
 window.showMacApp = (name) => native.call('show-mac-app', { name });
@@ -1014,7 +1035,8 @@ let lookingForApps = false;
 const drawAppUpdates = () => drawSettings();
 const baseRender = window.renderApps;
 window.renderApps = () => { baseRender(); inLanguage(document.getElementById('apps-grid'), true); drawAppUpdates(); };
-const baseAegis = window.openAegisFolder; window.openAegisFolder = (app) => { baseAegis(app); inLanguage(document.getElementById('aegis-folder-modal'), true); };
+const baseRenderAegis = window.renderAegis; window.renderAegis = () => { baseRenderAegis(); inLanguage(document.getElementById('aegis-page'), true); };
+const baseAegis = window.openAegisFolder; window.openAegisFolder = () => { baseAegis(); lookForInternet(); native.call('office-list').then(officeIs); };
 const baseToast = window.showToast; window.showToast = (text) => baseToast(tr(String(text)));
 window.checkForUpdatesManually = async () => { lookingForApps = true; drawAppUpdates(); findMacApps(true).finally(() => { lookingForApps = false; drawAppUpdates(); }); const u = await native.call('check-update'); if (u) { update = u; drawUpdate(); } };
 window.applyLauncherUpdate = () => { if (update?.state === 'ready') restart(); };

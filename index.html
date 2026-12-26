@@ -33,7 +33,7 @@
         #account-btn { display: flex; align-items: center; gap: 10px; max-width: 15rem; padding: 4px; border-radius: 24px; font-size: 16px; font-weight: 500; color: #3a1509; white-space: nowrap; }
         #account-btn i { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #7a2a1d; color: #fff; font-style: normal; font-weight: 600; }
         #account-btn i:empty { display: none; }
-        #view-apps, #aegis-folder-modal { font-family: Outfit, Inter, 'Noto Sans Lao', 'Lao Sangam MN', sans-serif; color: #3a1509; }
+        #view-apps { font-family: Outfit, Inter, 'Noto Sans Lao', 'Lao Sangam MN', sans-serif; color: #3a1509; }
         .ap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 48px; min-height: calc(100vh - 136px); }
         .ap-suite { position: sticky; top: 100px; overflow: hidden; min-height: 460px; height: calc(100vh - 136px); max-height: 820px; border-radius: 34px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: 36px; }
         .ap-suite > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -89,6 +89,34 @@
             .ap-status, .ap-busy { flex: 1; }
         }
         @media (prefers-reduced-motion: reduce) { .ap-busy i { transition: none; } }
+        /* Aegis: its own page inside Apps. Sunset with internet, night without */
+        #view-apps [hidden] { display: none; }
+        .ag { --stars: 0; --s0: #5a1a1c; --s1: #7a2a1d; --s2: #b23e1f; --s3: #ffc48a; --s4: #8f3120; --s5: #3d120d; }
+        .ag.night, .ag-night { --stars: 1; --s0: #2a1830; --s1: #45294a; --s2: #6d4a6e; --s3: #f6dfb8; --s4: #3b2140; --s5: #180d1d; }
+        .ag-top { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 28px; min-height: 236px; padding: 28px 36px 32px; border-radius: 34px; background: var(--s0); color: #fff3e4; }
+        .ag-top > svg, .ag-side > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .ag-top > .ag-small { display: none; }
+        .ag-row { position: relative; display: flex; gap: 8px; }
+        .ag-pill { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 12px; border-radius: 22px; background: var(--s1); font-size: 16px; font-weight: 500; color: #fff3e4; }
+        .ag-net { padding: 0 16px; background: var(--s5); } .ag.night .ag-net { background: var(--s3); color: #2a1830; }
+        .ag-net::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #8fe0a8; } .ag.night .ag-net::before { box-sizing: border-box; background: none; border: 2.500px solid #2a1830; }
+        .ag-text { position: relative; max-width: 470px; } .ag-text h1 { font-size: 56px; font-weight: 600; line-height: 1; } .ag-text p { margin-top: 10px; font-size: 18px; line-height: 1.4; }
+        .ag-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin: 24px 0 16px; } .ag-bar h2 { font-size: 26px; font-weight: 600; } .ag-bar .ap-btn { height: 46px; margin-left: auto; } .ag-bar .ap-find { width: 300px; }
+        .ag-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(160px, calc((100% - 48px) / 4)), 1fr)); gap: 16px; }
+        .ag-tile { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; height: 200px; padding: 18px 18px 0; border-radius: 24px; background: var(--ag-bg); text-align: left; }
+        .ag-tile b { display: block; font-size: 20px; font-weight: 600; line-height: 1.25; } .ag-tile span span { display: block; margin-top: 3px; font-size: 15px; line-height: 1.35; color: #5c3a2d; }
+        .ag-tile svg { flex: none; align-self: center; max-width: 100%; margin-bottom: -12px; transition: transform .22s cubic-bezier(.2, .8, .3, 1); }
+        .ag-tile:hover svg, .ag-tile:focus-visible svg { transform: translateY(-10px); }
+        .ag-word { --ag-bg: #dbe7fb; grid-column: span 2; } .ag-grid { --ag-bg: #d5efdf; } .ag-deck { --ag-bg: #ffe0c7; } .ag-mail { --ag-bg: #d3ebf9; } .ag-pdf { --ag-bg: #fbdcd8; } .ag-dia { --ag-bg: #d2eef2; --ag-line: #0e7490; } .ag-net-app { --ag-bg: #d3eee8; --ag-line: #0f766e; }
+        .ag-tile.off { --ag-bg: #efe7e1; } .ag-tile.off svg { filter: grayscale(1); opacity: .5; } .ag-tile.off:hover svg { transform: none; }
+        .ag .ag-side { background: var(--s0); color: #fff3e4; } .ag-side .ag-text h1 { margin: 0; font-size: 46px; line-height: 1.05; } .ag-side .ag-text p { max-width: 420px; }
+        .ag-saved.ap-btn { background: #d5efdf; color: #075c43; } .ag-saved.ap-btn:hover { background: #c2e6d0; }
+        .ag button:focus-visible { outline: 3px solid #c43d17; outline-offset: 2px; }
+        @media (max-width: 1000px) { .ag-side > svg { height: 100%; } }
+        @media (max-width: 600px) {
+            .ag-top { min-height: 290px; padding: 18px 20px 22px; } .ag-top > .ag-wide { display: none; } .ag-top > .ag-small { display: block; } .ag-text h1 { font-size: 40px; }
+            .ag-bar .ap-find { width: 100%; } .ag-tile { height: 220px; }
+        }
+        @media (prefers-reduced-motion: reduce) { .ag-tile svg { transition: none; } }
         #app-updates { border-top-width: 1px; border-color: #f1f5f9; }
         #app-updates .app-card { padding: 16px 20px; border-color: #f1f5f9; }
         #app-updates h3 { font-size: 14px; font-weight: 600; } #app-updates p { font-size: 12px; color: #64748b; } #app-updates p.new { color: #a12e0c; font-weight: 500; }
@@ -103,13 +131,14 @@
         @media (prefers-color-scheme: dark) {
             body { background-color: #1c1310; color: #fbeadb; color-scheme: dark; }
             .hd { background: #2d1c15; color: #fbeadb; } .hd-nav { background: #3f281e; } .hd-nav button { color: #f0cfb6; } .hd-nav button:hover { background: #4d3225; color: #fff; } .hd-nav button.on { background: #6a4431; color: #fff; }
-            #account-btn, #view-apps, #aegis-folder-modal { color: #fbeadb; } .ap-suite { color: #3a1509; }
+            #account-btn, #view-apps { color: #fbeadb; } .ap-suite { color: #3a1509; }
             .ap-find { background: #2d1c15; } .ap-find svg { stroke: #f0b48c; } .ap-find input::placeholder { color: #c9a48f; }
             .app-card + .app-card { border-color: #3f281e; } .ap-what p, .ap-status, .ap-busy, .ap-none { color: #d9b9a5; } .ap-status.new, .ap-what .ap-note, #app-updates p.new { color: #ffb48a; }
-            .ap-list .ap-btn, #app-updates .ap-btn, #aegis-folder-modal .ap-btn { background: #573526; color: #ffdcc4; } .ap-list .ap-btn:hover, #app-updates .ap-btn:hover, #aegis-folder-modal .ap-btn:hover { background: #6a4431; }
+            .ap-list .ap-btn, #app-updates .ap-btn { background: #573526; color: #ffdcc4; } .ap-list .ap-btn:hover, #app-updates .ap-btn:hover { background: #6a4431; }
             .ap-list .ap-btn.line, #app-updates .ap-btn.line { background: transparent; box-shadow: inset 0 0 0 1.5px #8a5e48; } .ap-list .ap-btn.new, #app-updates .ap-btn.new { background: #d9481c; color: #fff; }
             .ap-busy [role=progressbar] { background: #3f281e; } .ap-more summary { color: #f0b48c; } .ap-more summary:hover, .ap-more[open] summary, .ap-more div button:hover { background: #3f281e; } .ap-more div { background: #2d1c15; }
-            #aegis-folder-modal > div { background: #241813; border-color: #3f281e; } #aegis-folder-modal .rounded-2xl { background: #33211a; } #aegis-folder-modal p, #aegis-folder-modal .truncate + .truncate { color: #d9b9a5; }
+            .ag-tile span span { color: #e2c8b8; } .ag-word { --ag-bg: #1f3560; } .ag-grid { --ag-bg: #17442f; } .ag-deck { --ag-bg: #5a2f17; } .ag-mail { --ag-bg: #143f5a; } .ag-pdf { --ag-bg: #5c2422; } .ag-dia { --ag-bg: #12454f; --ag-line: #5fb9cb; } .ag-net-app { --ag-bg: #134640; --ag-line: #5fc0b0; } .ag-tile.off { --ag-bg: #33261f; }
+            .ag-bar .ap-btn { background: #573526; color: #ffdcc4; } .ag-bar .ap-btn:hover { background: #6a4431; } .ap-list .ag-saved.ap-btn { background: #17442f; color: #bff0d5; } .ap-list .ag-saved.ap-btn:hover { background: #1f5a3f; }
             #view-settings h2, #view-settings .text-sm, #app-updates h3 { color: #fbeadb; } #view-settings h2 + p, #view-settings .text-xs:not(button), #app-updates p { color: #d9b9a5; }
             #view-settings > div:last-child { background: #241813; } #view-settings > div > *, #view-settings #app-updates, #view-settings #app-updates .app-card { border-color: #3f281e; }
         }
@@ -128,7 +157,7 @@
     <header class="hd sticky top-0 z-40">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4">
             <!-- Brand Logo (Orange Rounded-Square T + Talio Enterprise Suite) -->
-            <div class="flex items-center gap-3 cursor-pointer select-none" onclick="switchTab('apps')">
+            <div class="flex items-center gap-3 cursor-pointer select-none" onclick="closeAegisFolder(); switchTab('apps')">
                 <svg class="w-10 h-10 shrink-0" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#e4572e"/><path d="M0 38H64V49A15 15 0 0 1 49 64H15A15 15 0 0 1 0 49Z" fill="#c43d17"/><path d="M14 38a18 18 0 0 1 36 0Z" fill="#fff"/><path d="M18 45H46M24 52H40" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg>
                 <div class="leading-tight">
                     <div class="hd-name">Horizon</div>
@@ -137,7 +166,7 @@
 
             <!-- Main Nav Tabs -->
             <nav class="hd-nav" aria-label="Main">
-                <button onclick="switchTab('apps')" id="nav-apps" class="on">Apps</button>
+                <button onclick="closeAegisFolder(); switchTab('apps')" id="nav-apps" class="on">Apps</button>
                 <button onclick="switchTab('browser')" id="nav-browser">Browser</button>
                 <button onclick="switchTab('settings')" id="nav-settings">Settings</button>
             </nav>
@@ -184,7 +213,7 @@
 
         <!-- ================= APPS VIEW ================= -->
         <section id="view-apps">
-            <div class="ap">
+            <div id="apps-home" class="ap">
                 <section class="ap-suite">
                     <svg aria-hidden="true" viewBox="560 130 600 720" preserveAspectRatio="xMidYMid slice"><rect y="-200" width="1280" height="1100" fill="#ffc48a"></rect><circle cx="900" cy="540" r="230" fill="#ffd49c"></circle><circle cx="900" cy="540" r="165" fill="#ffe6bb"></circle><circle cx="900" cy="540" r="108" fill="#fff6df"></circle><path d="M0 520 C90 470 150 492 230 456 C320 416 380 470 470 480 C560 490 610 520 700 508 C800 494 850 440 940 446 C1040 452 1090 500 1160 488 C1210 480 1250 462 1280 456 L1280 900 L0 900Z" fill="#e9784f"></path><path d="M0 566 C120 520 210 552 320 536 C430 520 520 556 640 558 C770 560 850 512 970 524 C1080 534 1180 560 1280 530 L1280 900 L0 900Z" fill="#c4533a"></path><path d="M0 616 C160 596 300 622 470 614 C640 606 800 622 960 610 C1100 600 1200 616 1280 608 L1280 900 L0 900Z" fill="#ffb98a"></path></svg>
                     <div class="ap-suite-text"><span id="suite-icon"></span><h1>Talio Enterprise</h1><p>People, payroll, attendance and your company tools.</p></div>
@@ -196,26 +225,34 @@
                     <div id="apps-grid"><!-- filled by renderApps() --></div>
                 </section>
             </div>
-        </section>
 
-        <!-- Aegis Folder Modal (8 included apps) -->
-        <div id="aegis-folder-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if (event.target === this) closeAegisFolder()">
-            <div class="bg-white border border-slate-200 rounded-3xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
-                <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4 shrink-0">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <span id="aegis-icon"></span>
-                        <div class="min-w-0">
-                            <h3 class="text-xl font-semibold">Aegis</h3>
-                            <p class="text-xs text-slate-500">Secure Office, 8 apps</p>
-                        </div>
+            <!-- Aegis: opened by openAegisFolder(), filled by renderAegis() -->
+            <div id="aegis-page" class="ag" hidden>
+                <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ag-scene" overflow="visible"><rect y="-300" width="1216" height="1300" fill="var(--s0)"/><g fill="var(--s3)" style="opacity:var(--stars)"><circle cx="620" cy="52" r="2.5"/><circle cx="700" cy="110" r="2"/><circle cx="742" cy="30" r="3"/><circle cx="1102" cy="40" r="2.5"/><circle cx="1150" cy="96" r="3"/><circle cx="1186" cy="34" r="2"/><circle cx="560" cy="128" r="2"/><circle cx="1080" cy="132" r="2"/><circle cx="760" cy="-90" r="3"/><circle cx="850" cy="-150" r="2"/><circle cx="1010" cy="-120" r="2.5"/><circle cx="1090" cy="-60" r="2"/><circle cx="930" cy="-90" r="2"/></g><path d="M930 -34 L1072 18 V104 C1072 196 1012 254 930 286 C848 254 788 196 788 104 V18Z" fill="var(--s1)"/><path d="M930 2 L1038 42 V108 C1038 178 993 222 930 248 C867 222 822 178 822 108 V42Z" fill="var(--s2)"/><path d="M930 38 L1004 66 V112 C1004 160 974 192 930 211 C886 192 856 160 856 112 V66Z" fill="var(--s3)"/><path d="M896 116 L921 141 L966 94" fill="none" stroke="var(--s1)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M560 214 C660 176 742 190 830 176 C920 162 1000 192 1080 178 C1140 168 1180 160 1216 164 V236 H480Z" fill="var(--s4)"/><path d="M500 236 C640 196 760 214 880 204 C1000 194 1110 214 1216 198 V236Z" fill="var(--s5)"/><rect x="480" y="235" width="736" height="700" fill="var(--s5)"/></symbol></svg>
+                <div id="aegis-apps">
+                    <div class="ag-top">
+                        <svg class="ag-wide" aria-hidden="true" viewBox="0 0 1216 236" preserveAspectRatio="xMaxYMid slice"><use href="#ag-scene"/></svg>
+                        <svg class="ag-small" aria-hidden="true" viewBox="640 -4 400 320" preserveAspectRatio="xMidYMin slice"><use href="#ag-scene"/></svg>
+                        <div class="ag-row"><button type="button" class="ag-pill" onclick="closeAegisFolder()"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12 15 19"/></svg><span>All apps</span></button><span class="ag-pill ag-net" role="status"><span id="aegis-net">Online</span></span></div>
+                        <div class="ag-text"><h1>Aegis</h1><p id="aegis-intro"></p></div>
                     </div>
-                    <button onclick="closeAegisFolder()" title="Close folder" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 hover:text-slate-900 flex items-center justify-center transition shrink-0">✕</button>
+                    <div class="ag-bar"><h2 id="aegis-count"></h2>
+                        <button type="button" id="aegis-offline-btn" class="ap-btn" onclick="showAegisOffline(true)" hidden>Use offline</button>
+                        <label class="ap-find"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7a2e12" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg><input id="aegis-search" type="text" oninput="renderAegis()" placeholder="Try slides, letter or mail" aria-label="Find an Aegis app"/></label></div>
+                    <div id="aegis-tiles" class="ag-tiles"></div>
+                    <p id="aegis-none" class="ap-none" hidden>No Aegis app matches that. Try what you want to make, like a letter or a chart.</p>
                 </div>
-                <div id="aegis-folder-grid" class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto">
-                    <!-- Populated dynamically by openAegisFolder() -->
+                <!-- Choosing apps for offline use. Only the Mac app can keep them, so the web version never shows this -->
+                <div id="aegis-offline" class="ap" hidden>
+                    <section class="ap-suite ag-side ag-night">
+                        <svg aria-hidden="true" viewBox="700 -210 460 630" preserveAspectRatio="xMidYMid slice"><use href="#ag-scene"/></svg>
+                        <button type="button" class="ag-pill" onclick="showAegisOffline(false)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12 15 19"/></svg><span>Aegis</span></button>
+                        <div class="ag-text"><h1>Use Aegis offline</h1><p>Save the apps you need while you have internet. They open from this Mac when you do not.</p></div>
+                    </section>
+                    <section class="ap-list"><div class="ap-top"><h2 id="aegis-saved-count"></h2><button type="button" id="aegis-save-all" class="ap-btn new" onclick="saveAllOffice()">Save all</button></div><div id="aegis-offline-list"></div></section>
                 </div>
             </div>
-        </div>
+        </section>
 
         <!-- ================= BUILT-IN WEB BROWSER VIEW ================= -->
         <section id="view-browser" class="hidden fixed inset-0 z-50 flex flex-col bg-slate-200">
@@ -834,22 +871,22 @@
                 description: 'Secure Office. Documents, sheets, slides, mail.',
                 author: 'Talio APP',
                 source: 'Talio APP',
-                version: '8 apps',
+                version: '7 apps',
                 latestVersion: 'Web App',
-                size: '8 apps',
+                size: '7 apps',
                 installed: true,
                 updateAvailable: false,
                 isFolder: true,
                 artType: 'shield',
+                // look: the picture and color of the tile; words: more words that find the app
                 children: [
-                    { name: 'DeckCraft', desc: 'Presentations and slide shows', color: 'bg-orange-500' },
-                    { name: 'DiagramCraft', desc: 'Diagrams, flowcharts and org charts', color: 'bg-cyan-600' },
-                    { name: 'GridCraft', desc: 'Spreadsheets and data', color: 'bg-emerald-600' },
-                    { name: 'PdfCraft', desc: 'Reading, organizing and protecting PDFs', color: 'bg-red-600' },
-                    { name: 'WordCraft', desc: 'Writing and document design', color: 'bg-blue-600' },
-                    { name: 'OCRX', desc: 'Read PDFs and scans', color: 'bg-violet-600' },
-                    { name: 'MailCraft', desc: 'Mail, calendar and contacts', color: 'bg-sky-600' },
-                    { name: 'NetCraft', desc: 'Network diagrams and simulation', color: 'bg-teal-600' }
+                    { name: 'WordCraft', look: 'word', desc: 'Letters, reports and documents', words: 'writing word text' },
+                    { name: 'GridCraft', look: 'grid', desc: 'Spreadsheets and data', words: 'excel tables sheets numbers budget' },
+                    { name: 'DeckCraft', look: 'deck', desc: 'Presentations and slide shows', words: 'slides powerpoint chart' },
+                    { name: 'MailCraft', look: 'mail', desc: 'Mail, calendar and contacts', words: 'email meetings' },
+                    { name: 'PdfCraft', look: 'pdf', desc: 'Read, organize and protect PDFs', words: 'sign merge' },
+                    { name: 'DiagramCraft', look: 'dia', desc: 'Flowcharts and org charts', words: 'diagrams' },
+                    { name: 'NetCraft', look: 'net', desc: 'Plan and simulate networks', words: 'network diagrams routers' }
                 ]
             },
             {
@@ -1073,6 +1110,13 @@
             assistant: ['#0f766e', 'M3 5 H21 V16 H3 Z M8.5 10.5 L11 13 L15.5 8.5 M9 21 H15 M12 16 V21'],
             shield: ['#7a2a1d', 'M12 3 L20 6 V11.5 C20 16.5 16.6 19.8 12 21.5 C7.4 19.8 4 16.5 4 11.5 V6 Z M8.8 11.8 L11.2 14.2 L15.4 9.6'],
             pulse: ['#b45309', 'M9 18 V5 L19 3 V16 M9 18 a2.6 2.6 0 1 1-5.2 0 a2.6 2.6 0 0 1 5.2 0 M19 16 a2.6 2.6 0 1 1-5.2 0 a2.6 2.6 0 0 1 5.2 0'],
+            word: ['#1d4ed8', 'M6 3 H15 L19 7 V21 H6 Z M9.5 11 H15.5 M9.5 15 H15.5'],
+            grid: ['#047857', 'M4 5 H20 V19 H4 Z M4 10 H20 M4 14.5 H20 M10 5 V19'],
+            deck: ['#c2410c', 'M3 5 H21 V16 H3 Z M12 16 V20 M8.5 20 H15.5 M8 12 V10.5 M12 12 V8.5 M16 12 V9.5'],
+            pdf: ['#b91c1c', 'M6 3 H14 L18 7 V10 M6 3 V21 H10 M13 15 H20 V21 H13 Z M14.5 15 V13.5 a2 2 0 0 1 4 0 V15'],
+            dia: ['#0e7490', 'M9 3 H15 V8 H9 Z M3 16 H9 V21 H3 Z M15 16 H21 V21 H15 Z M12 8 V12 M6 16 V12 H18 V16'],
+            net: ['#0f766e', 'M8 9.5 H16 V14.5 H8 Z M8 9.5 L5 6 M16 9.5 L19 6 M8 14.5 L5 18 M16 14.5 L19 18'],
+            mail: ['#0369a1', 'M3 6 H21 V18 H3 Z M3.5 6.5 L12 13 L20.5 6.5'],
             chrono: ['#5b3fa8', 'M12 21 a9 9 0 1 0 0-18 a9 9 0 0 0 0 18 M12 7 V12 L15.5 14']
         };
         function getArtIcon(artType, size = 56) {
@@ -1981,7 +2025,7 @@
             const grid = document.getElementById('apps-grid');
             const query = (document.getElementById('app-search').value || '').toLowerCase().trim();
             document.getElementById('suite-icon').innerHTML = getArtIcon('talio', 72);
-            const list = apps.filter(app => app.id !== 'talio-suite' && (!query || (app.prefix + app.suffix + ' ' + app.description + ' ' + (app.children || []).map(c => c.name).join(' ')).toLowerCase().includes(query)));
+            const list = apps.filter(app => app.id !== 'talio-suite' && (!query || (app.prefix + app.suffix + ' ' + app.description + ' ' + (app.children || []).map(c => `${c.name} ${c.desc} ${c.words}`).join(' ')).toLowerCase().includes(query)));
             if (!list.length) { grid.innerHTML = '<p class="ap-none">No app has that name.</p>'; return; }
             grid.innerHTML = list.map(app => {
                 const status = app.updateAvailable ? `${app.latestVersion} is out`
@@ -2014,7 +2058,7 @@
 
             const name = app.prefix + app.suffix;
             if (app.isFolder) {
-                openAegisFolder(app);
+                openAegisFolder();
             } else if (app.updateAvailable && app.mac && window.getMacApp) {
                 getMacApp(app.mac);
             } else if (app.updateAvailable) {
@@ -2045,44 +2089,78 @@
             window.open(url, '_blank', 'noopener');
         }
         function openOfficeApp(name) {
-            closeAegisFolder();
-            showToast(`Sign in, then open Secure Office and choose ${name}`);
+            if (!navigator.onLine) return showToast(`${name} needs internet`);
+            showToast(`Sign in, then open Aegis and choose ${name}`);
             window.open('https://talioenterprisesuite.cloud/', '_blank', 'noopener');
         }
 
-        function openAegisFolder(app) {
-            const grid = document.getElementById('aegis-folder-grid');
-            const modal = document.getElementById('aegis-folder-modal');
-            if (!grid || !modal || !app || !Array.isArray(app.children)) return;
+        // ================= AEGIS =================
+        // The Mac app fills this in (mac/src/browser.js): canSave, and for each app it can keep { saved, percent }.
+        const aegisState = { online: navigator.onLine, canSave: false, office: {} };
+        const AEGIS_ART = {
+            word: '<svg class="art" aria-hidden="true" width="300" height="104" viewBox="0 0 300 104"><path d="M2 10a8 8 0 0 1 8-8h136v102H2Z" fill="#fff"/><path d="M154 2h136a8 8 0 0 1 8 8v94H154Z" fill="#fff"/><path d="M22 24H84" stroke="#1d4ed8" stroke-width="8" stroke-linecap="round"/><path d="M21 44H126M21 56H126M21 68H108M21 80H126M174 24H279M174 36H279M174 48H232" stroke="#9db8ea" stroke-width="4" stroke-linecap="round"/><path d="M243 40V57M239 40H247M239 57H247" stroke="#1d4ed8" stroke-width="2.6" stroke-linecap="round"/><rect x="172" y="64" width="109" height="40" rx="5" fill="#dbe7fb"/><path d="M180 104L206 76L226 96L240 84L262 104Z" fill="#5b86e5"/></svg>',
+            grid: '<svg class="art" aria-hidden="true" width="170" height="104" viewBox="0 0 170 104"><path d="M4 10a8 8 0 0 1 8-8h146a8 8 0 0 1 8 8v94H4Z" fill="#fff"/><path d="M4 10a8 8 0 0 1 8-8h146a8 8 0 0 1 8 8v14H4Z" fill="#047857"/><path d="M4 44H166M4 64H166M4 84H166M44 24V104M85 24V104M126 24V104" stroke="#a7dcc3" stroke-width="2"/><rect x="85" y="44" width="41" height="20" fill="#d5efdf" stroke="#047857" stroke-width="3"/><path d="M14 34H32M14 54H28M14 74H34M54 34H74M54 54H70M96 34H114M97 54H113M136 34H154M136 74H150" stroke="#5fb38e" stroke-width="4" stroke-linecap="round"/></svg>',
+            deck: '<svg class="art" aria-hidden="true" width="170" height="104" viewBox="0 0 170 104"><rect x="22" y="2" width="126" height="90" rx="8" fill="#f3a56e"/><rect x="4" y="13" width="162" height="100" rx="8" fill="#fff"/><path d="M20 33H70" stroke="#c2410c" stroke-width="8" stroke-linecap="round"/><path d="M19 52H62M19 64H54" stroke="#f3bd97" stroke-width="4" stroke-linecap="round"/><circle cx="121" cy="59" r="28" fill="#fbd3b4"/><path d="M121 59V31A28 28 0 0 1 145.200 73Z" fill="#c2410c"/></svg>',
+            mail: '<svg class="art" aria-hidden="true" width="160" height="104" viewBox="0 0 160 104"><path d="M6 42 L80 0 L154 42 V104 H6Z" fill="#0369a1"/><rect x="24" y="12" width="112" height="90" rx="6" fill="#fff"/><path d="M38 28H84M38 40H122" stroke="#8cc5e6" stroke-width="4" stroke-linecap="round"/><path d="M6 44 L80 86 L154 44 V104 H6Z" fill="#38a3d8"/></svg>',
+            pdf: '<svg class="art" aria-hidden="true" width="150" height="104" viewBox="0 0 150 104"><path d="M44 10a8 8 0 0 1 8-8h82a8 8 0 0 1 8 8v94H44Z" fill="#eb9a92"/><path d="M10 20a8 8 0 0 1 8-8h64l24 24v68H10Z" fill="#fff"/><path d="M82 12L106 36H88a6 6 0 0 1-6-6Z" fill="#b91c1c"/><path d="M25 32H60M25 46H70" stroke="#efb3ad" stroke-width="4" stroke-linecap="round"/><rect x="40" y="70" width="36" height="28" rx="6" fill="#b91c1c"/><path d="M48 70V64a10 10 0 0 1 20 0V70" fill="none" stroke="#b91c1c" stroke-width="5"/></svg>',
+            dia: '<svg class="art" aria-hidden="true" width="170" height="104" viewBox="0 0 170 104"><path d="M85 30V50M29 68V50H141V68M85 50V68" fill="none" stroke="var(--ag-line)" stroke-width="4" stroke-linejoin="round"/><rect x="55" y="2" width="60" height="30" rx="8" fill="#0e7490"/><rect x="4" y="66" width="50" height="50" rx="8" fill="#fff"/><rect x="116" y="66" width="50" height="50" rx="8" fill="#fff"/><path d="M85 60L107 82L85 104L63 82Z" fill="#5fb9cb"/><path d="M70 17H100" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M15 80H43M127 80H155" stroke="#8fcbd6" stroke-width="4" stroke-linecap="round"/></svg>',
+            net: '<svg class="art" aria-hidden="true" width="170" height="104" viewBox="0 0 170 104"><path d="M85 44L28 20M85 44L142 20M85 44L36 88M85 44L134 88" stroke="var(--ag-line)" stroke-width="4"/><rect x="47" y="28" width="76" height="34" rx="9" fill="#0f766e"/><circle cx="62" cy="45" r="4" fill="#fff"/><circle cx="76" cy="45" r="4" fill="#fff"/><path d="M92 45H110" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="26" cy="19" r="16" fill="#fff"/><circle cx="144" cy="19" r="16" fill="#fff"/><circle cx="34" cy="90" r="16" fill="#fff"/><circle cx="136" cy="90" r="16" fill="#fff"/><g fill="#4fae9f"><circle cx="26" cy="19" r="6"/><circle cx="144" cy="19" r="6"/><circle cx="34" cy="90" r="6"/><circle cx="136" cy="90" r="6"/></g></svg>'
+        };
+        const aegisApps = () => apps.find(a => a.id === 'aegis').children;
+        const inWords = (text) => window.horizonWords ? window.horizonWords.tr(text) : text;
+        // Without internet only a saved app opens
+        const aegisReady = (item) => aegisState.online || !!aegisState.office[item.name]?.saved;
 
-            document.getElementById('aegis-icon').innerHTML = getArtIcon('shield', 44);
-            grid.innerHTML = app.children.map(item => {
-                const initials = item.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-                return `
-                    <div class="p-3.5 rounded-2xl bg-[#fdf3e7] flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-10 h-10 rounded-xl ${item.color} text-white text-xs font-extrabold flex items-center justify-center shadow-xs shrink-0">
-                                ${escapeAttr(initials)}
-                            </div>
-                            <div class="min-w-0">
-                                <div class="text-base font-semibold truncate">${escapeAttr(item.name)}</div>
-                                <div class="text-[13px] text-[#5c3a2d] truncate">${escapeAttr(item.desc)}</div>
-                            </div>
-                        </div>
-                        <button onclick="openOfficeApp('${escapeAttr(item.name)}')" class="ap-btn">
-                            Open
-                        </button>
-                    </div>
-                `;
+        function renderAegis() {
+            const { online, canSave, office } = aegisState, all = aegisApps(), id = (name) => document.getElementById(name);
+            const query = id('aegis-search').value.toLowerCase().trim();
+            const list = all.filter(a => !query || `${a.name} ${a.desc} ${a.words} ${inWords(a.desc)}`.toLowerCase().includes(query));
+            const many = (n) => n === 1 ? '1 app' : `${n} apps`, open = list.filter(aegisReady).length;
+            id('aegis-page').classList.toggle('night', !online);
+            id('aegis-net').textContent = online ? 'Online' : 'Offline';
+            id('aegis-intro').textContent = online ? 'Your secure office. Pick an app and it opens in Talio Enterprise.'
+                : open ? 'No internet right now. The apps saved on this Mac still open. Files you save go to Downloads.'
+                : canSave ? 'No internet right now. Save apps for offline use when you are back online.' : 'No internet right now. The apps open again when you are back online.';
+            id('aegis-count').textContent = online || !open ? many(list.length) : open === 1 ? '1 app works offline' : `${open} apps work offline`;
+            id('aegis-offline-btn').hidden = !canSave;
+            id('aegis-none').hidden = list.length > 0;
+            id('aegis-tiles').innerHTML = list.map(a => {
+                const ready = aegisReady(a), note = ready ? a.desc : canSave && office[a.name] ? 'Not saved on this Mac' : 'Needs internet';
+                return `<button type="button" class="ag-tile ag-${a.look === 'net' ? 'net-app' : a.look}${ready ? '' : ' off'}" onclick="openOfficeApp('${a.name}')"><span><b class="raw">${a.name}</b><span>${note}</span></span>${AEGIS_ART[a.look]}</button>`;
             }).join('');
-
-            modal.classList.remove('hidden');
+            if (!canSave) return;
+            const can = all.filter(a => office[a.name]), saved = can.filter(a => office[a.name].saved).length;
+            id('aegis-saved-count').textContent = `${saved} of ${can.length} saved on this Mac`;
+            id('aegis-save-all').hidden = !online || can.every(a => office[a.name].saved || office[a.name].percent !== null);
+            id('aegis-offline-list').innerHTML = [...can, ...all.filter(a => !office[a.name])].map(a => {
+                const o = office[a.name], busy = o && o.percent !== null;
+                return `<article class="app-card">${getArtIcon(a.look)}<div class="ap-what"><h3>${a.name}</h3><p>${a.desc}</p>${o?.note ? `<p class="ap-note" role="status">${escapeAttr(o.note)}</p>` : ''}</div>${
+                    !o ? '<span class="ap-status">Online only</span>'
+                    : busy ? `<div class="ap-busy"><div><span>Saving...</span><span>${o.percent}%</span></div><div role="progressbar" aria-label="Saving ${a.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${o.percent}"><i style="width:${o.percent}%"></i></div></div>`
+                    : o.saved ? `<button type="button" class="ap-btn ag-saved" onclick="removeOffice('${a.name}')" aria-label="Remove ${a.name} from this Mac">✓ <span>Saved</span></button>`
+                    : `<button type="button" class="ap-btn line" onclick="saveOffice('${a.name}')" aria-label="Save ${a.name} on this Mac"${online ? '' : ' disabled'}>Save</button>`}</article>`;
+            }).join('');
         }
-
+        function showAegisOffline(on) {
+            document.getElementById('aegis-apps').hidden = on;
+            document.getElementById('aegis-offline').hidden = !on;
+            renderAegis(); window.scrollTo(0, 0);
+        }
+        function openAegisFolder() {
+            document.getElementById('aegis-search').value = '';
+            document.getElementById('apps-home').hidden = true;
+            document.getElementById('aegis-page').hidden = false;
+            showAegisOffline(false);
+        }
         function closeAegisFolder() {
-            const modal = document.getElementById('aegis-folder-modal');
-            if (modal) modal.classList.add('hidden');
+            document.getElementById('aegis-page').hidden = true;
+            document.getElementById('apps-home').hidden = false;
         }
+        // The Mac app replaces these three
+        function saveOffice() {}
+        function removeOffice() {}
+        function saveAllOffice() {}
+        for (const event of ['online', 'offline']) window.addEventListener(event, () => { aegisState.online = navigator.onLine; renderAegis(); });
 
         // ================= INITIALIZE =================
         window.onload = function () {
