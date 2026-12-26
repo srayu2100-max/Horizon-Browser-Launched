@@ -6,6 +6,80 @@ Apps|ແອັບ|แอป|Applis|应用
 Browser|ບຣາວເຊີ|เบราว์เซอร์|Navigateur|浏览器
 Settings|ການຕັ້ງຄ່າ|การตั้งค่า|Réglages|设置
 Your apps|ແອັບຂອງທ່ານ|แอปของคุณ|Vos applis|您的应用
+Rooms and bookings|ຫ້ອງພັກ ແລະ ການຈອງ|ห้องพักและการจอง|Chambres et réservations|客房与预订
+Check in, check out, reservations|ເຊັກອິນ, ເຊັກເອົາ, ການຈອງ|เช็กอิน เช็กเอาต์ การจอง|Arrivées, départs, réservations|入住、退房、预订
+Tickets|ໃບແຈ້ງວຽກ|ใบแจ้งงาน|Demandes|工单
+Housekeeping and repairs|ແມ່ບ້ານ ແລະ ການສ້ອມແປງ|แม่บ้านและงานซ่อม|Ménage et réparations|客房清洁与维修
+Restaurant and bar|ຮ້ານອາຫານ ແລະ ບາ|ร้านอาหารและบาร์|Restaurant et bar|餐厅与酒吧
+Tables, orders and payment|ໂຕະ, ການສັ່ງ ແລະ ການຊຳລະ|โต๊ะ ออเดอร์ และการชำระเงิน|Tables, commandes et paiement|餐桌、点单和付款
+Events and sales|ງານຈັດລ້ຽງ ແລະ ການຂາຍ|งานจัดเลี้ยงและการขาย|Événements et ventes|活动与销售
+Banquets, groups and function rooms|ງານລ້ຽງ, ກຸ່ມ ແລະ ຫ້ອງປະຊຸມ|งานเลี้ยง กลุ่ม และห้องจัดงาน|Banquets, groupes et salles|宴会、团队和会议厅
+People|ພະນັກງານ|บุคลากร|Personnel|人员
+Staff|ພະນັກງານ|พนักงาน|Employés|员工
+Staff, shifts and leave|ພະນັກງານ, ກະ ແລະ ວັນພັກ|พนักงาน กะ และวันลา|Employés, horaires et congés|员工、班次和休假
+My work|ວຽກຂອງຂ້ອຍ|งานของฉัน|Mon travail|我的工作
+Shifts, leave and payslips|ກະ, ວັນພັກ ແລະ ໃບເງິນເດືອນ|กะ วันลา และสลิปเงินเดือน|Horaires, congés et bulletins de paie|班次、休假和工资单
+Training|ການຝຶກອົບຮົມ|การอบรม|Formation|培训
+Classes and certificates|ຫ້ອງຮຽນ ແລະ ໃບຢັ້ງຢືນ|คลาสเรียนและใบรับรอง|Cours et certificats|课程与证书
+Hiring|ການຮັບສະໝັກງານ|การรับสมัครงาน|Recrutement|招聘
+Open jobs and applicants|ຕຳແໜ່ງວ່າງ ແລະ ຜູ້ສະໝັກ|ตำแหน่งว่างและผู้สมัคร|Postes ouverts et candidats|职位与应聘者
+Accounts|ບັນຊີ|บัญชี|Comptabilité|会计
+Ledger, invoices and reports|ບັນຊີແຍກປະເພດ, ໃບເກັບເງິນ ແລະ ລາຍງານ|บัญชีแยกประเภท ใบแจ้งหนี้ และรายงาน|Grand livre, factures et rapports|总账、发票和报表
+Payroll|ເງິນເດືອນ|เงินเดือน|Paie|工资
+Pay runs and payslips|ການຈ່າຍເງິນເດືອນ ແລະ ໃບເງິນເດືອນ|รอบจ่ายเงินเดือนและสลิป|Cycles de paie et bulletins|发薪与工资单
+Tax|ພາສີ|ภาษี|Impôts|税务
+Tax, social security, provident fund|ພາສີ, ປະກັນສັງຄົມ, ກອງທຶນສຳຮອງ|ภาษี ประกันสังคม กองทุนสำรองเลี้ยงชีพ|Impôts, sécurité sociale, prévoyance|税务、社保、公积金
+Quotations|ໃບສະເໜີລາຄາ|ใบเสนอราคา|Devis|报价单
+Offers, customers and invoices|ຂໍ້ສະເໜີ, ລູກຄ້າ ແລະ ໃບເກັບເງິນ|ข้อเสนอ ลูกค้า และใบแจ้งหนี้|Offres, clients et factures|报价、客户和发票
+Buying and stock|ການຊື້ ແລະ ສິນຄ້າໃນສາງ|จัดซื้อและสต็อก|Achats et stock|采购与库存
+Orders, suppliers and stock counts|ການສັ່ງຊື້, ຜູ້ສະໜອງ ແລະ ການນັບສາງ|ใบสั่งซื้อ ผู้ขาย และการนับสต็อก|Commandes, fournisseurs et inventaires|订单、供应商和盘点
+Charts|ຕາຕະລາງກຣາບ|กราฟ|Graphiques|图表
+Sales and money at a glance|ຍອດຂາຍ ແລະ ເງິນ ເບິ່ງໄດ້ໄວ|ยอดขายและเงินในหน้าเดียว|Ventes et finances en un coup d'œil|销售与资金一目了然
+Projects|ໂຄງການ|โครงการ|Projets|项目
+Tasks and timeline|ວຽກ ແລະ ກຳນົດເວລາ|งานและไทม์ไลน์|Tâches et calendrier|任务与时间线
+Sign documents|ເຊັນເອກະສານ|เซ็นเอกสาร|Signer des documents|签署文件
+Forms and signatures|ແບບຟອມ ແລະ ລາຍເຊັນ|แบบฟอร์มและลายเซ็น|Formulaires et signatures|表格与签名
+Identity check|ກວດສອບຕົວຕົນ|ตรวจสอบตัวตน|Contrôle d'identité|身份核验
+Check who a person is|ກວດວ່າຄົນນັ້ນແມ່ນໃຜ|ตรวจว่าเป็นใคร|Vérifier l'identité d'une personne|核实身份
+Music|ເພງ|เพลง|Musique|音乐
+Zones and playlists|ໂຊນ ແລະ ລາຍການເພງ|โซนและเพลย์ลิสต์|Zones et listes de lecture|区域与播放列表
+Remote help|ຊ່ວຍເຫຼືອທາງໄກ|ช่วยเหลือทางไกล|Aide à distance|远程协助
+Help staff on their computers|ຊ່ວຍພະນັກງານທາງຄອມພິວເຕີ|ช่วยพนักงานบนคอมพิวเตอร์|Aider les employés sur leur ordinateur|远程帮助员工电脑
+Get help|ຂໍຄວາມຊ່ວຍເຫຼືອ|ขอความช่วยเหลือ|Obtenir de l'aide|获取帮助
+Report a problem|ແຈ້ງບັນຫາ|แจ้งปัญหา|Signaler un problème|报告问题
+Users and security|ຜູ້ໃຊ້ ແລະ ຄວາມປອດໄພ|ผู้ใช้และความปลอดภัย|Utilisateurs et sécurité|用户与安全
+People, roles, hotels, businesses|ຄົນ, ສິດ, ໂຮງແຮມ, ທຸລະກິດ|บุคคล สิทธิ์ โรงแรม ธุรกิจ|Personnes, rôles, hôtels, entreprises|人员、角色、酒店、企业
+Mail service|ບໍລິການອີເມວ|บริการอีเมล|Service de messagerie|邮件服务
+Email that Talio sends|ອີເມວທີ່ Talio ສົ່ງ|อีเมลที่ Talio ส่ง|Les e-mails envoyés par Talio|Talio 发送的邮件
+Licences|ໃບອະນຸຍາດ|ใบอนุญาต|Licences|许可证
+Customers and their plans|ລູກຄ້າ ແລະ ແພັກເກດ|ลูกค้าและแพ็กเกจ|Clients et leurs formules|客户与套餐
+Till|ເຄື່ອງຂາຍ|เครื่องขาย|Caisse|收银
+Sell, take payment, close the day|ຂາຍ, ຮັບເງິນ, ປິດຍອດປະຈຳວັນ|ขาย รับเงิน ปิดยอดประจำวัน|Vendre, encaisser, clôturer la journée|销售、收款、日结
+Service desk|ສູນບໍລິການ|ศูนย์บริการ|Service d'assistance|服务台
+Tickets between departments|ໃບແຈ້ງວຽກລະຫວ່າງພະແນກ|ใบแจ้งงานระหว่างแผนก|Demandes entre services|部门间工单
+Hotel work|ວຽກໂຮງແຮມ|งานโรงแรม|Travail de l'hôtel|酒店工作
+Daily work|ວຽກປະຈຳວັນ|งานประจำวัน|Travail quotidien|日常工作
+Money and supply|ການເງິນ ແລະ ການຈັດຊື້|การเงินและจัดซื้อ|Finances et achats|财务与采购
+You used this last|ທ່ານໃຊ້ອັນນີ້ຫຼ້າສຸດ|คุณใช้อันนี้ล่าสุด|Utilisé en dernier|上次使用
+Start here|ເລີ່ມທີ່ນີ້|เริ่มที่นี่|Commencez ici|从这里开始
+Other apps|ແອັບອື່ນ|แอปอื่น|Autres applis|其他应用
+Talio start page|ໜ້າເລີ່ມຕົ້ນ Talio|หน้าเริ่มต้น Talio|Page d'accueil Talio|Talio 起始页
+Nothing here has that name.|ບໍ່ມີຊື່ນັ້ນຢູ່ທີ່ນີ້.|ไม่มีชื่อนั้นที่นี่|Rien ne porte ce nom ici.|这里没有该名称。
+There is no company here yet. Add the first one in Users and security.|ຍັງບໍ່ມີບໍລິສັດ. ເພີ່ມອັນທຳອິດໃນ ຜູ້ໃຊ້ ແລະ ຄວາມປອດໄພ.|ยังไม่มีบริษัท เพิ่มบริษัทแรกในผู้ใช้และความปลอดภัย|Aucune entreprise pour l'instant. Ajoutez la première dans Utilisateurs et sécurité.|还没有公司。请在“用户与安全”中添加第一家。
+Your role does not open any module yet. Ask your administrator.|ສິດຂອງທ່ານຍັງເປີດໂມດູນບໍ່ໄດ້. ກະລຸນາຖາມຜູ້ດູແລ.|สิทธิ์ของคุณยังเปิดโมดูลไม่ได้ กรุณาถามผู้ดูแล|Votre rôle n'ouvre encore aucun module. Demandez à votre administrateur.|您的角色尚不能打开任何模块。请联系管理员。
+Getting your modules...|ກຳລັງໂຫຼດໂມດູນຂອງທ່ານ...|กำลังโหลดโมดูลของคุณ...|Chargement de vos modules...|正在获取您的模块...
+Find a module or app|ຊອກຫາໂມດູນ ຫຼື ແອັບ|ค้นหาโมดูลหรือแอป|Chercher un module ou une appli|查找模块或应用
+Hotels|ໂຮງແຮມ|โรงแรม|Hôtels|酒店
+Businesses|ທຸລະກິດ|ธุรกิจ|Entreprises|企业
+All hotels|ທຸກໂຮງແຮມ|ทุกโรงแรม|Tous les hôtels|所有酒店
+All businesses|ທຸກທຸລະກິດ|ทุกธุรกิจ|Toutes les entreprises|所有企业
+Property|ສະຖານທີ່|สถานที่|Établissement|物业
+All hotels and businesses · Central admin|ທຸກໂຮງແຮມ ແລະ ທຸລະກິດ · ຜູ້ດູແລສ່ວນກາງ|ทุกโรงแรมและธุรกิจ · ผู้ดูแลส่วนกลาง|Tous les hôtels et entreprises · Admin central|所有酒店和企业 · 总部管理员
+There is no internet. The modules open again when it is back.|ບໍ່ມີອິນເຕີເນັດ. ໂມດູນຈະເປີດໄດ້ອີກເມື່ອອິນເຕີເນັດກັບມາ.|ไม่มีอินเทอร์เน็ต โมดูลจะเปิดได้อีกเมื่ออินเทอร์เน็ตกลับมา|Pas d'internet. Les modules s'ouvriront à nouveau à son retour.|没有网络。网络恢复后可再次打开模块。
+You are already signed in, {0}.|ທ່ານເຂົ້າສູ່ລະບົບແລ້ວ, {0}.|คุณเข้าสู่ระบบแล้ว {0}|Vous êtes déjà connecté, {0}.|{0}，您已登录。
+My modules|ໂມດູນຂອງຂ້ອຍ|โมดูลของฉัน|Mes modules|我的模块
+The till is open. Press Exit in the till first.|ເຄື່ອງຂາຍເປີດຢູ່. ກົດອອກໃນເຄື່ອງຂາຍກ່ອນ.|เครื่องขายเปิดอยู่ กดออกในเครื่องขายก่อน|La caisse est ouverte. Quittez-la d'abord.|收银台已打开，请先在收银台中退出。
+{0} did not open. Your role may have changed: choose it on the Talio start page.|{0} ບໍ່ເປີດ. ສິດຂອງທ່ານອາດປ່ຽນແລ້ວ: ເລືອກໃນໜ້າເລີ່ມຕົ້ນ Talio.|{0} ไม่เปิด สิทธิ์ของคุณอาจเปลี่ยนไป เลือกจากหน้าเริ่มต้น Talio|{0} ne s'est pas ouvert. Votre rôle a peut-être changé : choisissez-le sur la page d'accueil Talio.|{0} 未打开。您的角色可能已更改：请在 Talio 起始页中选择。
 Find an app|ຊອກຫາແອັບ|ค้นหาแอป|Chercher une appli|查找应用
 No app has that name.|ບໍ່ມີແອັບຊື່ນີ້.|ไม่มีแอปชื่อนี้|Aucune appli ne porte ce nom.|没有这个名称的应用。
 People, payroll, attendance and your company tools.|ພະນັກງານ, ເງິນເດືອນ, ການເຂົ້າວຽກ ແລະ ເຄື່ອງມືຂອງບໍລິສັດ.|พนักงาน เงินเดือน การลงเวลา และเครื่องมือของบริษัท|Personnel, paie, présences et outils de votre entreprise.|员工、薪资、考勤和公司工具。

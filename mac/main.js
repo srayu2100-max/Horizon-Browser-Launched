@@ -553,6 +553,14 @@ ipcMain.on('guest-suite-login', (event, login) => {
     if (from && prefs.offline && !from.entry.isPrivate && typeof login?.password === 'string' && login.password && login.password.length <= 2000) offline.prepare(from.guest, login.username, login.password);
 });
 ipcMain.on('guest-suite-lost', (event, name) => { const from = suiteEvent(event); if (from) sendTo(from.entry, 'suite-lost', String(name).slice(0, 40)); });
+ipcMain.on('guest-suite-modules', (event, m) => { // what Talio's start page lists for this person; for show only, like the name
+    const from = suiteEvent(event); if (!from || from.entry.isPrivate) return;
+    const text = (v, n) => String(v || '').slice(0, n), list = (v, n) => Array.isArray(v) ? v.slice(0, n) : [], key = (k) => /^[a-z]{2,20}$/.test(k);
+    const set = (l) => l && typeof l === 'object' ? { tiles: list(l.tiles, 60).filter(t => key(t?.key)).map(t => ({ key: t.key, name: text(t.name, 60), what: text(t.what, 120) })), places: list(l.places, 400).map(p => text(p, 120)) } : null;
+    sendTo(from.entry, 'suite-modules', { guest: from.guest, user: text(m?.user, 200).toLowerCase(), central: m?.central === true, staff: typeof m?.staff === 'boolean' ? m.staff : null, title: text(m?.title, 120), at: key(m?.at) ? m.at : '',
+        lists: { hotel: set(m?.lists?.hotel), business: set(m?.lists?.business), admin: list(m?.lists?.admin, 10).filter(key) } });
+});
+ipcMain.on('guest-suite-opened', (event, r) => { const from = suiteEvent(event); if (from) sendTo(from.entry, 'suite-opened', { guest: from.guest, key: String(r?.key || '').slice(0, 20), ok: r?.ok === true, why: r?.why === 'till' ? 'till' : '' }); });
 ipcMain.on('guest-suite-forget', (event) => offline.forget(event.sender.id));
 // Nothing in the launcher can be used until somebody signs in with a Talio account, each time Horizon is opened.
 let person = null; // { name, user, online }; kept in memory only
@@ -623,6 +631,12 @@ handle('suite-open', (entry, { guest, name }) => {
     const contents = guestOf(entry, guest);
     if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE) return false;
     contents.mainFrame.send('suite-open', String(name).slice(0, 40));
+    return true;
+});
+handle('suite-open-module', (entry, { guest, key, kind, place }) => {
+    const contents = guestOf(entry, guest);
+    if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE || !/^[a-z]{2,20}$/.test(key)) return false;
+    contents.mainFrame.send('suite-open-module', { key, kind: kind === 'business' ? 'business' : 'hotel', place: typeof place === 'string' ? place.slice(0, 120) : undefined });
     return true;
 });
 ipcMain.on('guest-signin', (event, s) => {

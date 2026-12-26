@@ -84,6 +84,61 @@ if (location.origin === 'https://talioenterprisesuite.cloud' && window === windo
             else if (!told && Date.now() - start > 5000 && sessionStorage.getItem('talio_session_v1')) { told = true; ipcRenderer.send('guest-suite-lost', name); }
         }, 400);
     });
+    // The modules this person may open, read from Talio's own start page (its roles and licences decide what is there),
+    // and one opened by pressing that page's own buttons. Nothing here can open more than the person could by hand.
+    const lists = {}; let modulesTold = '', title = '', staff, surveyed = 0, working = false, wantedModule = null;
+    const BIZ = /business|\u0e97\u0eb8\u0ea5\u0eb0\u0e81\u0eb4\u0e94|\u0e18\u0e38\u0e23\u0e01\u0e34\u0e08|pour l.entreprise|\u4f01\u4e1a\u7248/i, short = (e, n = 120) => said(e).slice(0, n);
+    const places = () => { const s = q('#hubScope select'); return s && !s.disabled ? [...s.options].filter(o => o.value !== 'ALL').slice(0, 400).map(o => short(o)) : []; };
+    const kindNow = () => q('#suiteSwitch')?.value || (BIZ.test(said(q('#pageName'))) ? 'business' : 'hotel');
+    const readHub = () => {
+        if (!q('#talioHub') || q('#suitePick') || q('#hubFind')?.value) return null;
+        const tiles = [...document.querySelectorAll('#talioHub [data-hub-group] button[data-system]')].slice(0, 60).map(b => { const t = b.querySelector('[data-app-icon]')?.nextElementSibling; return { key: b.dataset.system, name: short(t?.children[0], 60), what: short(t?.children[1]) }; });
+        return tiles.length || q('#suiteNone') ? { tiles, places: places() } : null;
+    };
+    const until = async (test, ms = 3000) => { for (const end = Date.now() + ms; Date.now() < end; await pause(60)) if (test()) return true; return !!test(); };
+    const survey = async () => { // a Central admin has two sets, hotels and businesses: look at both, once, right after signing in
+        working = true;
+        try { for (const [kind, button] of [['hotel', '#suiteHotel'], ['business', '#suiteBiz']]) {
+            q(button)?.click(); await until(() => q('#suiteSwitch')?.value === kind && readHub());
+            if (q('#suiteSwitch')?.value === kind) { const r = readHub(); if (r) lists[kind] = r; }
+            q('#suiteHome')?.click(); if (!await until(() => q('#suitePick'))) return;
+        } } finally { working = false; surveyed = Date.now(); }
+    };
+    const tellModules = () => {
+        if (working || !inside()) return;
+        const pick = q('#suitePick'), hub = q('#talioHub'), central = !!(pick || q('#suiteSwitch') || lists.admin);
+        if (hub) title = short(q('#hubUser .text-2xs')) || title;
+        if (hub && !central && (q('#hubScope select') || q('#hubScope span'))) staff = !q('#hubScope select');
+        if (pick) lists.admin = [['security', '#suiteAdmin'], ['mail', '#suiteMail'], ['licence', '#suiteLicence'], ['devsupport', '#suiteHelp']].filter(x => q(x[1])).map(x => x[0]);
+        if (pick && !surveyed) { survey().then(tellModules); return; }
+        const now = readHub(); if (now) lists[kindNow()] = now;
+        if (!lists.hotel && !lists.business) return;
+        const s = JSON.parse(sessionStorage.getItem('talio_session_v1')) || {}, at = hub ? '' : q('.shell[data-system]')?.dataset.system || (q('#shellMain') ? 'hrm' : '');
+        const out = { user: String(s.username || s.who || ''), central, staff, title, at, lists }, key = JSON.stringify(out);
+        if (key !== modulesTold) { modulesTold = key; ipcRenderer.send('guest-suite-modules', out); }
+    };
+    window.addEventListener('DOMContentLoaded', () => setInterval(tellModules, 700));
+    ipcRenderer.on('suite-open-module', async (_event, x) => {
+        const mine = wantedModule = {}, alive = () => wantedModule === mine, end = Date.now() + 5 * 60000, done = (ok, why = '') => { if (alive()) { wantedModule = null; ipcRenderer.send('guest-suite-opened', { key: x.key, ok, why }); } };
+        if (!/^[a-z]{2,20}$/.test(x.key)) return;
+        while (alive() && Date.now() < end && (working || !inside() || !q('#talioHub, #toHub, #shellMain, #secureOffice'))) await pause(200); // somebody still has to sign in, or the page is loading
+        if (!alive()) return;
+        if (q('#posTill')) return done(false, 'till'); // the till is left with its own Exit button, which may ask for a manager
+        if (!q('#talioHub')) { q('#toHub')?.click(); if (!await until(() => q('#talioHub'), 4000)) return done(false); }
+        const find = q('#hubFind'); if (find?.value) put(find, '');
+        const card = { security: '#suiteAdmin', mail: '#suiteMail', licence: '#suiteLicence', devsupport: '#suiteHelp' }[x.key], admin = !!q('#suitePick, #suiteSwitch');
+        const press = async (get) => { if (!await until(get, 4000) || !alive()) return done(false); get().click(); done(true); };
+        if (admin && card) { q('#suiteHome')?.click(); return press(() => q(card)); }
+        if (admin && kindNow() !== x.kind && !q('#suitePick')) { q('#suiteHome')?.click(); await until(() => q('#suitePick')); }
+        if (q('#suitePick')) { q(x.kind === 'business' ? '#suiteBiz' : '#suiteHotel')?.click(); await until(() => q('#suiteSwitch')?.value === x.kind); }
+        const scope = q('#hubScope select');
+        if (typeof x.place === 'string' && scope && !scope.disabled) {
+            const o = x.place ? [...scope.options].find(o => o.value !== 'ALL' && short(o) === x.place) : scope.options[0];
+            if (!o) return done(false); // never open it on another property than the one asked for
+            if (scope.value !== o.value) { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(scope, o.value); scope.dispatchEvent(new Event('change', { bubbles: true })); await pause(120); }
+        }
+        return press(() => q(`#talioHub [data-hub-group] button[data-system="${x.key}"]`));
+    });
     window.addEventListener('submit', (e) => {
         const user = e.target.querySelector?.('#loginUser'), pass = e.target.querySelector?.('#loginPass');
         if (e.isTrusted && user && pass?.value) ipcRenderer.send('guest-suite-login', { username: user.value, password: pass.value });
