@@ -13,16 +13,22 @@ const PAGES = { newtab: 'New Tab', history: 'History', bookmarks: 'Favorites', d
 const HOME = 'https://talioenterprisesuite.cloud/';
 
 // ---------- small helpers ----------
+// Texts are written in English and shown in the person's language (words.js). Text from websites and people is marked raw.
+const W = window.horizonWords, tr = W.tr, locale = () => W.lang() === 'en' ? [] : W.locale();
+const word = (text) => { const n = document.createTextNode(tr(text)); if (/[a-z]/i.test(text)) n.en = text; return n; };
+const say = (el, text) => el.replaceChildren(word(String(text)));
+const nameIt = (el, name, text) => { (el.en ??= {})[name] = text; el.setAttribute(name, tr(text)); };
 function h(tag, attrs, ...kids) {
-    const el = document.createElement(tag);
+    const el = document.createElement(tag), raw = attrs?.raw;
     for (const [k, v] of Object.entries(attrs || {})) {
-        if (v == null || v === false) continue;
+        if (v == null || v === false || k === 'raw') continue;
+        if (!raw && typeof v === 'string' && (k === 'title' || k === 'placeholder' || k === 'aria-label')) { nameIt(el, k, v); continue; }
         if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
         else if (k === 'style') Object.assign(el.style, v);
         else if (k in el && k !== 'list' && typeof v !== 'string') el[k] = v;
         else el.setAttribute(k, v === true ? '' : v);
     }
-    el.append(...kids.flat(9).filter(k => k != null && k !== false));
+    el.append(...kids.flat(9).filter(k => k != null && k !== false).map(k => typeof k === 'string' && !raw ? word(k) : k));
     return el;
 }
 const ICONS = {
@@ -124,6 +130,7 @@ native.on('site-login', async (q) => {
     siteLogins.delete(q.id); native.call('site-login-answer', { id: q.id, ...(r || {}) });
 });
 native.on('site-login-gone', ({ id }) => siteLogins.get(id)?.(null));
+native.on('language', ({ lang }) => setLanguage(lang, true));
 let popup = null;
 function closePopup() { popup?.remove(); popup = null; }
 function openPopup(anchor, content, cls = '') {
@@ -136,7 +143,7 @@ function openPopup(anchor, content, cls = '') {
     popup.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - popup.offsetHeight - 8)) + 'px';
     return popup;
 }
-const item = (label, onclick, opt = {}) => h('button', { type: 'button', class: 'mi', role: 'menuitem', disabled: opt.disabled, onclick: () => { if (!opt.keep) closePopup(); onclick(); } }, opt.icon && icon(opt.icon), opt.dot && h('i', { class: 'dot', style: { background: COLORS[opt.dot] } }), h('span', {}, label), opt.keys && h('kbd', {}, opt.keys), opt.on && h('b', {}, '✓'));
+const item = (label, onclick, opt = {}) => h('button', { type: 'button', class: 'mi', role: 'menuitem', raw: opt.raw, disabled: opt.disabled, onclick: () => { if (!opt.keep) closePopup(); onclick(); } }, opt.icon && icon(opt.icon), opt.dot && h('i', { class: 'dot', style: { background: COLORS[opt.dot] } }), h('span', {}, label), opt.keys && h('kbd', {}, opt.keys), opt.on && h('b', {}, '✓'));
 const line = () => h('hr');
 root.addEventListener('pointerdown', (e) => { if (popup && !popup.contains(e.target)) closePopup(); if (!omni.contains(e.target)) hideSuggest(); }, true);
 window.addEventListener('blur', () => { hideSuggest(); });
@@ -202,7 +209,7 @@ function makeView(tab) {
     on('media-paused', () => { tab.audible = false; draw(); });
     on('render-process-gone', () => showError(tab, { error: 'The page stopped working', validatedURL: tab.url }));
     on('update-target-url', (e) => { if (shownNow()) status(e.url); });
-    on('found-in-page', (e) => { if (find && tab.id === find.tab) find.count.textContent = e.result.matches ? `${e.result.activeMatchOrdinal}/${e.result.matches}` : 'No results'; });
+    on('found-in-page', (e) => { if (find && tab.id === find.tab) say(find.count, e.result.matches ? `${e.result.activeMatchOrdinal}/${e.result.matches}` : 'No results'); });
     on('focus', () => { closePopup(); hideSuggest(); if (activeId !== tab.id && shownNow()) { activeId = tab.id; layout(); draw(); syncBar(); } });
     on('enter-html-full-screen', () => root.classList.add('html-full')); on('leave-html-full-screen', () => root.classList.remove('html-full'));
     stage.append(v);
@@ -278,7 +285,7 @@ function drawNow() {
     box.scrollTop = scroll;
     if (shownTab !== activeId) { shownTab = activeId; box.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else strip.scrollLeft = left;
     const space = spaces.find(s => s.id === spaceId);
-    spaceBtn.replaceChildren(h('i', { class: 'dot', style: { background: COLORS[space.color] } }), space.name, icon('down'));
+    spaceBtn.replaceChildren(h('i', { class: 'dot', style: { background: COLORS[space.color] } }), tr(space.name), icon('down'));
 }
 function groupChip(g) {
     return h('button', { type: 'button', class: 'chip', title: `${g.name || 'Group'}: click to ${g.collapsed ? 'open' : 'close'}, right-click for options`, style: { background: COLORS[g.color] }, onclick: () => {
@@ -300,7 +307,7 @@ function tabEl(t, g) {
         ondragstart: (e) => { drag = t.id; e.dataTransfer.setData('text/plain', t.url); e.dataTransfer.effectAllowed = 'move'; }, ondragend: () => { drag = null; draw(); },
         ondragover: (e) => { if (drag) e.preventDefault(); },
         ondrop: (e) => { e.preventDefault(); const m = byId(drag); drag = null; if (m && m !== t) { const before = tabs.indexOf(m) > tabs.indexOf(t); tabs.splice(tabs.indexOf(m), 1); tabs.splice(tabs.indexOf(t) + (before ? 0 : 1), 0, m); m.group = t.group; m.pinned = t.pinned; groups = groups.filter(x => tabs.some(y => y.group === x.id)); persist(); } draw(); }
-    }, tabIcon(t), h('span', { class: 'tt' }, t.title), (t.audible || t.muted) && h('button', { type: 'button', class: 'x', title: t.muted ? 'Unmute' : 'Mute', onclick: (e) => { e.stopPropagation(); mute(t); } }, icon(t.muted ? 'mute' : 'sound')),
+    }, tabIcon(t), h('span', { class: 'tt', raw: true }, isPage(t.url) ? tr(t.title) : t.title), (t.audible || t.muted) && h('button', { type: 'button', class: 'x', title: t.muted ? 'Unmute' : 'Mute', onclick: (e) => { e.stopPropagation(); mute(t); } }, icon(t.muted ? 'mute' : 'sound')),
     !t.pinned && h('button', { type: 'button', class: 'x cl', title: 'Close tab', onclick: (e) => { e.stopPropagation(); closeTab(t.id); } }, icon('close')));
 }
 function mute(t) { t.muted = !t.muted; t.view?.setAudioMuted(t.muted); draw(); }
@@ -365,7 +372,7 @@ function syncBar() {
     if (document.activeElement !== input) input.value = t.url === 'talio://newtab' ? '' : t.url;
     let b = false, f = false; try { b = t.view?.canGoBack(); f = t.view?.canGoForward(); } catch { /* not ready */ }
     backBtn.disabled = !b; fwdBtn.disabled = !f;
-    reloadBtn.replaceChildren(icon(t.loading ? 'close' : 'reload')); reloadBtn.title = t.loading ? 'Stop' : 'Reload'; progress.hidden = !t.loading;
+    reloadBtn.replaceChildren(icon(t.loading ? 'close' : 'reload')); nameIt(reloadBtn, 'title', t.loading ? 'Stop' : 'Reload'); progress.hidden = !t.loading;
     const secure = t.url.startsWith('https:') && !t.error, danger = t.error?.classList.contains('danger');
     siteBtn.replaceChildren(icon(isPage(t.url) ? 'search' : secure ? 'lock' : 'warn'), danger ? 'Dangerous' : !secure && t.url.startsWith('http:') ? 'Not secure' : '');
     siteBtn.classList.toggle('bad', danger || t.url.startsWith('http:'));
@@ -402,7 +409,7 @@ function siteMenu() {
     const t = active(); if (!t || isPage(t.url)) return input.focus();
     const origin = new URL(t.url).origin, secure = t.url.startsWith('https:') && !t.error;
     openPopup(siteBtn, [h('div', { class: 'info' }, h('b', {}, hostOf(t.url)), h('p', {}, icon(secure ? 'lock' : 'warn'), secure ? 'Connection is encrypted' : 'Connection is not secure. Do not enter passwords or card numbers.'), h('p', {}, icon('shield'), S().trackers || S().ads ? `${blocked.get(t.wcId) || 0} ad and tracker request${blocked.get(t.wcId) === 1 ? '' : 's'} blocked on this page` : 'Ad and tracker blocking is off')), line(),
-        item('Clear cookies and data for this site', async () => { await native.call('clear-browsing-data', { cookies: true, origin }); t.view?.reload(); showToast('Site data cleared'); }), item('Reset camera, microphone and other permissions', async () => { await native.call('forget-permission', { origin }); showToast('Permissions reset'); }), item('Privacy settings', () => openPage('settings'))], 'wide');
+        item('Clear cookies and data for this site', async () => { await native.call('clear-browsing-data', { cookies: true, origin }); t.view?.reload(); showToast('Site data cleared'); }), item('Reset camera, microphone and other permissions', async () => { await native.call('forget-permission', { origin }); showToast('Permissions reset'); }), item('Privacy settings', () => openSettings('Safety and privacy'))], 'wide');
 }
 
 // ---------- history, bookmarks, zoom ----------
@@ -446,7 +453,7 @@ const savedFavorites = (list) => { save('bookmarks', list); drawBar(); drawStar(
 function addFavorites(pages, folder) {
     const have = new Set(load('bookmarks').map(b => b.url)), add = [];
     for (const t of pages) if (!have.has(t.url)) { have.add(t.url); add.push({ id: uid(), title: t.title, url: t.url, folder, icon: t.icon?.length < 30000 ? t.icon : null }); }
-    savedFavorites([...load('bookmarks'), ...add]); showToast(`Added ${add.length} favorite${add.length === 1 ? '' : 's'}`);
+    savedFavorites([...load('bookmarks'), ...add]); showToast(`Favorites added: ${add.length}`);
 }
 async function toFolder(t) {
     const r = await ask({ title: 'Add this page to a folder', fields: [{ name: 'folder', label: 'Folder name (a new name makes a new folder)', value: '' }], ok: 'Add' }), folder = r?.folder.trim(); if (!folder) return;
@@ -455,12 +462,12 @@ async function toFolder(t) {
 }
 function removeDoubles() { // the first of each address stays
     const seen = new Set(), list = load('bookmarks'), kept = list.filter(b => { const k = b.url.replace(/\/$/, ''); if (seen.has(k)) return false; seen.add(k); return true; }), n = list.length - kept.length;
-    if (n) savedFavorites(kept); showToast(n ? `Removed ${n} duplicate${n === 1 ? '' : 's'}` : 'There are no duplicates');
+    if (n) savedFavorites(kept); showToast(n ? `Duplicates removed: ${n}` : 'There are no duplicates');
 }
 function drawBar() {
     showBar(); const list = load('bookmarks');
-    bar.replaceChildren(...list.filter(b => !b.folder).map(b => h('button', { type: 'button', class: 'bm', title: b.url, onclick: (e) => e.metaKey || e.ctrlKey ? newTab(b.url, { background: true }) : go(b.url), oncontextmenu: (e) => bookmarkMenu(b, e) }, small(b), h('span', {}, b.title))),
-        ...[...new Set(list.map(b => b.folder).filter(Boolean))].map(f => h('button', { type: 'button', class: 'bm', onclick: (e) => openPopup(e.currentTarget, load('bookmarks').filter(b => b.folder === f).map(b => item(b.title, () => go(b.url)))) }, icon('folder'), h('span', {}, f))));
+    bar.replaceChildren(...list.filter(b => !b.folder).map(b => h('button', { type: 'button', class: 'bm', title: b.url, onclick: (e) => e.metaKey || e.ctrlKey ? newTab(b.url, { background: true }) : go(b.url), oncontextmenu: (e) => bookmarkMenu(b, e) }, small(b), h('span', { raw: true }, b.title))),
+        ...[...new Set(list.map(b => b.folder).filter(Boolean))].map(f => h('button', { type: 'button', class: 'bm', onclick: (e) => openPopup(e.currentTarget, load('bookmarks').filter(b => b.folder === f).map(b => item(b.title, () => go(b.url), { raw: true }))) }, icon('folder'), h('span', { raw: true }, f))));
 }
 async function importBookmarks() {
     const text = await native.call('import-bookmarks'); if (!text) return;
@@ -470,7 +477,7 @@ async function importBookmarks() {
         const head = a.closest('dl')?.previousElementSibling?.closest('h3') || a.closest('dl')?.parentElement?.querySelector(':scope > h3'), top = head?.hasAttribute('personal_toolbar_folder');
         add.push({ id: uid(), title: a.textContent.trim().slice(0, 300) || hostOf(url), url, folder: top ? '' : (head?.textContent.trim() || 'Imported') });
     }
-    save('bookmarks', [...load('bookmarks'), ...add]); drawBar(); refreshPages('bookmarks'); showToast(`Imported ${add.length} favorite${add.length === 1 ? '' : 's'}`);
+    save('bookmarks', [...load('bookmarks'), ...add]); drawBar(); refreshPages('bookmarks'); showToast(`Favorites imported: ${add.length}`);
 }
 async function exportBookmarks() {
     const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), list = load('bookmarks'), a = (b) => `<DT><A HREF="${esc(b.url)}">${esc(b.title)}</A>\n`;
@@ -525,9 +532,9 @@ async function reader() {
         const out = []; for (const e of pick.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,pre')) { if (e.closest('nav,aside,footer,form,[aria-hidden=true]') || (e.tagName === 'P' && e.parentElement.closest('li,blockquote'))) continue; const text = e.innerText.trim(); if (text && e.offsetParent !== null) out.push([e.tagName, text.slice(0, 20000)]); if (out.length > 1500) break; } return { title: document.title, blocks: out }; })()`;
     const r = await t.view.executeJavaScript(code).catch(() => null), blocks = Array.isArray(r?.blocks) ? r.blocks.filter(b => Array.isArray(b)).map(([tag, text]) => [String(tag), String(text)]) : [];
     if (blocks.reduce((n, b) => n + b[1].length, 0) < 250) return showToast('This page has no article to read');
-    const text = h('article', {}, h('h1', {}, String(r.title)), blocks.map(([tag, s]) => h(/^(H2|H3|H4|P|LI|BLOCKQUOTE|PRE)$/.test(tag) ? (tag === 'LI' ? 'p' : tag.toLowerCase()) : 'h2', { class: tag === 'LI' ? 'li' : null }, s)));
+    const text = h('article', {}, h('h1', { raw: true }, String(r.title)), blocks.map(([tag, s]) => h(/^(H2|H3|H4|P|LI|BLOCKQUOTE|PRE)$/.test(tag) ? (tag === 'LI' ? 'p' : tag.toLowerCase()) : 'h2', { raw: true, class: tag === 'LI' ? 'li' : null }, s)));
     let size = 19; const grow = (n) => { size = Math.min(32, Math.max(14, size + n)); text.style.fontSize = size + 'px'; };
-    const talk = h('button', { type: 'button', class: 'b', onclick: () => { if (speechSynthesis.speaking) { speechSynthesis.cancel(); talk.textContent = 'Read aloud'; } else { talk.textContent = 'Stop'; speak(blocks.map(b => b[1]), () => { talk.textContent = 'Read aloud'; }); } } }, 'Read aloud');
+    const talk = h('button', { type: 'button', class: 'b', onclick: () => { if (speechSynthesis.speaking) { speechSynthesis.cancel(); say(talk, 'Read aloud'); } else { say(talk, 'Stop'); speak(blocks.map(b => b[1]), () => say(talk, 'Read aloud')); } } }, 'Read aloud');
     t.reader = h('div', { class: 'page reader' }, h('div', { class: 'rbar' }, talk, h('button', { type: 'button', class: 'b', title: 'Smaller text', onclick: () => grow(-2) }, 'A−'), h('button', { type: 'button', class: 'b', title: 'Larger text', onclick: () => grow(2) }, 'A+'), ['light', 'sepia', 'dark'].map(c => h('button', { type: 'button', class: `sw ${c}`, title: `${c} background`, onclick: () => { t.reader.dataset.tone = c; } })), h('button', { type: 'button', class: 'b', onclick: () => closeReader(t) }, 'Close')), text);
     stage.append(t.reader); layout(); syncBar();
 }
@@ -546,7 +553,7 @@ async function pip() { const ok = await active()?.view?.executeJavaScript(`(asyn
 native.on('downloads', (list) => { const fresh = list.find(d => d.state === 'progressing' && !downloads.some(o => o.id === d.id)); downloads = list; dlBtn.classList.toggle('lit', list.some(d => d.state === 'progressing')); if (fresh) downloadsMenu(); else if (popup?.classList.contains('dl')) popup.replaceChildren(downloadRows(5), dlFoot()); refreshPages('downloads'); });
 function downloadRows(max = 999) {
     const act = (d, action) => async () => { const err = await native.call('download-action', { id: d.id, action }); if (err) showToast(err); };
-    return h('div', {}, !downloads.length && h('p', { class: 'empty' }, 'Files you download appear here'), downloads.slice(0, max).map(d => h('div', { class: 'dlrow' }, h('div', { class: 'txt' }, h('b', {}, d.name),
+    return h('div', {}, !downloads.length && h('p', { class: 'empty' }, 'Files you download appear here'), downloads.slice(0, max).map(d => h('div', { class: 'dlrow' }, h('div', { class: 'txt' }, h('b', { raw: true }, d.name),
         h('small', {}, d.state === 'completed' ? `${bytes(d.received)} · ${hostOf(d.url)}` : d.state === 'progressing' ? `${bytes(d.received)}${d.total ? ` of ${bytes(d.total)}` : ''}${d.paused ? ' · Paused' : ''}` : d.state === 'cancelled' ? 'Cancelled' : 'Failed'), d.state === 'progressing' && h('progress', { max: d.total || 1, value: d.total ? d.received : null })),
         d.state === 'progressing' ? [h('button', { type: 'button', class: 'b', onclick: act(d, d.paused ? 'resume' : 'pause') }, d.paused ? 'Resume' : 'Pause'), h('button', { type: 'button', class: 'b', onclick: act(d, 'cancel') }, 'Cancel')]
             : [d.state === 'completed' && [h('button', { type: 'button', class: 'b', onclick: act(d, 'open') }, 'Open'), h('button', { type: 'button', class: 'b', onclick: act(d, 'show') }, 'Show')], d.state !== 'completed' && h('button', { type: 'button', class: 'b', onclick: () => newTab(d.url, { background: true }) }, 'Retry'), btn('close', 'Remove from list', act(d, 'remove'))])));
@@ -558,7 +565,7 @@ native.on('permission', async ({ id, guest, origin, kinds }) => {
     if (!t) return native.call('permission-answer', { id, allow: false });
     const names = { geolocation: 'know your location', camera: 'use your camera', microphone: 'use your microphone', notifications: 'show notifications', 'clipboard-read': 'read your clipboard', 'display-capture': 'share your screen' };
     const answer = (allow, remember) => { el.remove(); t.ask = t.ask?.filter(a => a !== el); native.call('permission-answer', { id, allow, remember }); };
-    const el = h('div', { class: 'perm', 'data-req': String(id) }, h('b', {}, origin.replace(/^https?:\/\//, '')), h('p', {}, `wants to ${kinds.map(k => names[k]).join(' and ')}`), h('div', { class: 'row' }, h('button', { type: 'button', class: 'b', onclick: () => answer(false, true) }, 'Block'), h('button', { type: 'button', class: 'b', onclick: () => answer(true, false) }, 'Allow once'), h('button', { type: 'button', class: 'b main', onclick: () => answer(true, true) }, PRIVATE ? 'Allow' : 'Always allow')));
+    const el = h('div', { class: 'perm', 'data-req': String(id) }, h('b', {}, origin.replace(/^https?:\/\//, '')), h('p', {}, `wants to ${kinds.map(k => tr(names[k])).join(tr(' and '))}`), h('div', { class: 'row' }, h('button', { type: 'button', class: 'b', onclick: () => answer(false, true) }, 'Block'), h('button', { type: 'button', class: 'b', onclick: () => answer(true, false) }, 'Allow once'), h('button', { type: 'button', class: 'b main', onclick: () => answer(true, true) }, PRIVATE ? 'Allow' : 'Always allow')));
     (t.ask ||= []).push(el); stage.append(el); layout();
 });
 native.on('permission-cancelled', ({ id }) => stage.querySelector(`.perm[data-req="${Number(id)}"]`)?.remove());
@@ -603,15 +610,15 @@ function pagePasswords(tab) {
     const bring = async () => {
         const r = await native.call('import-passwords'); if (!r) return;
         if (r.count === null) return showToast('That file does not look like exported passwords');
-        reload(); if (await ask({ title: `Imported ${r.count} password${r.count === 1 ? '' : 's'}`, text: `${r.name} still contains every password in plain text. Move it to the Trash? Empty the Trash afterwards.`, ok: 'Move to Trash', cancel: 'Keep file' })) { await native.call('trash-import'); showToast('File moved to the Trash'); }
+        reload(); if (await ask({ title: `Passwords imported: ${r.count}`, text: `${r.name} still contains every password in plain text. Move it to the Trash? Empty the Trash afterwards.`, ok: 'Move to Trash', cancel: 'Keep file' })) { await native.call('trash-import'); showToast('File moved to the Trash'); }
     };
     native.call('passwords').then(({ state, items }) => {
         if (state !== 'ready') return list.replaceChildren(h('p', { class: 'empty' }, state === 'unreadable' ? 'Your saved passwords could not be opened. Quit Horizon, open it again, and click Always Allow when macOS asks about the Keychain.' : 'Horizon cannot use the Keychain on this Mac, so passwords cannot be saved.'));
         const found = items.filter(i => (i.origin + i.username).toLowerCase().includes((tab.query || '').toLowerCase()));
         list.replaceChildren(...found.map(i => {
-            const shownAs = h('small', {}, i.username || '(no username)');
-            return h('div', { class: 'item' }, h('span', { class: 'open' }, icon('key'), h('span', {}, i.origin.replace(/^https?:\/\/(www\.)?/, '')), i.weak && h('em', {}, 'Weak'), i.reused && h('em', {}, 'Reused'), shownAs),
-                h('button', { type: 'button', class: 'b', onclick: async (e) => { const b = e.currentTarget; if (b.textContent === 'Hide') { shownAs.textContent = i.username || '(no username)'; b.textContent = 'Show'; return; } const p = await native.call('show-password', { id: i.id }); if (p !== null) { shownAs.textContent = p; b.textContent = 'Hide'; setTimeout(() => { if (b.textContent === 'Hide') b.click(); }, 30000); } } }, 'Show'),
+            const shownAs = h('small', { raw: true }, i.username || tr('(no username)'));
+            return h('div', { class: 'item' }, h('span', { class: 'open' }, icon('key'), h('span', { raw: true }, i.origin.replace(/^https?:\/\/(www\.)?/, '')), i.weak && h('em', {}, 'Weak'), i.reused && h('em', {}, 'Reused'), shownAs),
+                h('button', { type: 'button', class: 'b', onclick: async (e) => { const b = e.currentTarget; if (b.dataset.open) { delete b.dataset.open; shownAs.textContent = i.username || tr('(no username)'); say(b, 'Show'); return; } const p = await native.call('show-password', { id: i.id }); if (p !== null) { shownAs.textContent = p; say(b, 'Hide'); b.dataset.open = '1'; setTimeout(() => { if (b.dataset.open) b.click(); }, 30000); } } }, 'Show'),
                 h('button', { type: 'button', class: 'b', onclick: async () => { if (await native.call('copy-password', { id: i.id })) showToast('Copied. It is cleared from the clipboard in 1 minute'); } }, 'Copy'),
                 h('button', { type: 'button', class: 'b', onclick: async () => { const r = await ask({ title: 'Edit password', fields: [{ name: 'username', label: 'Username', value: i.username, required: false }, { name: 'password', label: 'New password (leave empty to keep)', type: 'password', required: false }] }); if (r && await native.call('save-password', { id: i.id, ...r })) reload(); } }, 'Edit'),
                 btn('close', 'Delete password', async () => { if (await ask({ title: 'Delete this password?', text: `${i.username || 'No username'} on ${i.origin}`, ok: 'Delete' }) && await native.call('delete-password', { id: i.id })) reload(); }));
@@ -619,7 +626,7 @@ function pagePasswords(tab) {
     });
     return wrap('Passwords', h('div', { class: 'row' }, searchBox(tab, 'Search passwords'), h('button', { type: 'button', class: 'b', onclick: add }, 'Add...'), h('button', { type: 'button', class: 'b', onclick: bring }, 'Import...')), h('p', { class: 'hint' }, 'Encrypted on this Mac with a key in your Keychain. To bring passwords from Chrome or Edge, export them there as a CSV file, then import it here.'), list);
 }
-native.on('safety', () => refreshPages('settings'));
+native.on('safety', () => settingsInfo());
 const blocked = new Map();
 native.on('blocked', ({ id, count }) => blocked.set(id, count));
 
@@ -682,8 +689,8 @@ function pageNew(tab) {
             mine.map(s => site(s, true)), often.map(s => site(s)), app('', 'M12 4V20M4 12H20', 'Add', add)));
     const tick = () => {
         const now = new Date(), hour = now.getHours(), name = (person?.name || '').trim().split(/\s+/)[0];
-        clock.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); day.textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^(\w+) /, '$1, ');
-        hello.textContent = `${hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}${name ? `, ${name}` : ''}`;
+        clock.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); day.textContent = now.toLocaleDateString(W.locale(), { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^(\w+) /, '$1, ');
+        say(hello, `${hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}${name ? `, ${name}` : ''}`);
         page.classList.toggle('night', hour < 5 || hour >= 18); // the evening river, or the morning one
     };
     tick(); const timer = setInterval(() => { if (tab.page?.contains(page)) tick(); else clearInterval(timer); }, 5000);
@@ -692,34 +699,121 @@ function pageNew(tab) {
 function drawing(d) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.append(p); return s; }
 function searchBox(tab, placeholder) { return h('input', { type: 'search', class: 'search', placeholder, value: tab.query || '', oninput: (e) => { tab.query = e.target.value; drawPage(tab); } }); }
 const filter = (list, q) => { const w = (q || '').toLowerCase(); return w ? list.filter(x => (x.title + x.url).toLowerCase().includes(w)) : list; };
-const row = (x, extra, ...buttons) => h('div', { class: 'item' }, h('button', { type: 'button', class: 'open', title: x.url, onclick: () => newTab(x.url, { link: true }) }, small(x), h('span', {}, x.title), h('small', {}, extra ?? hostOf(x.url))), buttons);
+const row = (x, extra, ...buttons) => h('div', { class: 'item' }, h('button', { type: 'button', class: 'open', title: x.url, onclick: () => newTab(x.url, { link: true }) }, small(x), h('span', { raw: true }, x.title), h('small', {}, extra ?? hostOf(x.url))), buttons);
 function pageHistory(tab) {
     const days = new Map();
-    for (const x of filter(load('history'), tab.query).slice(0, 400)) { const d = new Date(x.time).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); if (!days.has(d)) days.set(d, []); days.get(d).push(x); }
+    for (const x of filter(load('history'), tab.query).slice(0, 400)) { const d = new Date(x.time).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); if (!days.has(d)) days.set(d, []); days.get(d).push(x); }
     return wrap('History', h('div', { class: 'row' }, searchBox(tab, 'Search history'), h('button', { type: 'button', class: 'b', onclick: () => run('clear') }, 'Clear browsing data...')), !tab.query && closed.length > 0 && [h('h2', {}, 'Recently closed'), closed.slice(0, 8).map(x => row(x))], !days.size && h('p', { class: 'empty' }, 'No history found'),
-        [...days].map(([d, list]) => [h('h2', {}, d), list.map(x => row(x, `${new Date(x.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${hostOf(x.url)}`, btn('close', 'Remove from history', () => { save('history', load('history').filter(y => y !== x)); drawPage(tab); })))]));
+        [...days].map(([d, list]) => [h('h2', { raw: true }, d), list.map(x => row(x, `${new Date(x.time).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })} · ${hostOf(x.url)}`, btn('close', 'Remove from history', () => { save('history', load('history').filter(y => y !== x)); drawPage(tab); })))]));
 }
 function pageBookmarks(tab) {
     const list = filter(load('bookmarks'), tab.query), folders = ['', ...new Set(list.map(b => b.folder).filter(Boolean))];
     return wrap('Favorites', h('div', { class: 'row' }, searchBox(tab, 'Search favorites'), h('button', { type: 'button', class: 'b', onclick: importBookmarks }, 'Import...'), h('button', { type: 'button', class: 'b', onclick: exportBookmarks }, 'Export...')), h('p', { class: 'hint' }, 'To bring favorites from Chrome or Edge, export them there as an HTML file, then import that file here.'),
-        folders.map(f => [h('h2', {}, f || 'Favorites bar'), list.filter(b => b.folder === f).map(b => row(b, null, h('button', { type: 'button', class: 'b', onclick: () => editBookmark(b) }, 'Edit'), btn('close', 'Delete favorite', () => removeBookmark(b))))]));
+        folders.map(f => [h('h2', { raw: true }, f || tr('Favorites bar')), list.filter(b => b.folder === f).map(b => row(b, null, h('button', { type: 'button', class: 'b', onclick: () => editBookmark(b) }, 'Edit'), btn('close', 'Delete favorite', () => removeBookmark(b))))]));
 }
 const pageDownloads = () => wrap('Downloads', h('div', { class: 'row' }, h('button', { type: 'button', class: 'b', onclick: () => native.call('download-action', { action: 'clear' }) }, 'Clear list'), h('span', { class: 'hint' }, 'Clearing the list does not delete the files.')), downloadRows());
-function pageSettings(tab) {
-    const s = S(), set = (label, hint, control) => h(control.tagName === 'BUTTON' ? 'div' : 'label', { class: 'set' }, h('span', {}, h('b', {}, label), hint && h('small', {}, hint)), control);
-    const toggle = (key) => h('input', { type: 'checkbox', class: 'sw-t', checked: s[key], onchange: (e) => setSetting(key, e.target.checked) }), pick = (key, options, num) => h('select', { onchange: (e) => setSetting(key, num ? Number(e.target.value) : e.target.value) }, options.map(([v, l]) => h('option', { value: String(v), selected: v === s[key] }, l)));
-    const def = h('button', { type: 'button', class: 'b', onclick: async () => { await native.call('default-browser', { set: true }); setTimeout(check, 1500); } }, 'Make default'), about = h('small', {}), lists = h('span', {}), lockNote = h('span', {}, 'Also locks when your Mac sleeps or its screen locks'), perms = h('div', {});
-    const check = async () => { if (await native.call('default-browser')) { def.textContent = 'Horizon is your default'; def.disabled = true; } };
-    const drawPerms = (all) => perms.replaceChildren(...Object.entries(all).map(([origin, p]) => h('div', { class: 'item' }, h('span', { class: 'open' }, h('span', {}, origin), h('small', {}, Object.entries(p).map(([k, v]) => `${k}: ${v ? 'allowed' : 'blocked'}`).join(', '))), h('button', { type: 'button', class: 'b', onclick: async () => drawPerms(await native.call('forget-permission', { origin })) }, 'Reset'))), ...(Object.keys(all).length ? [] : [h('p', { class: 'hint' }, 'No sites have saved permissions.')]));
-    const drawLists = () => native.call('safety').then(s => { lists.textContent = s.updated ? `${s.dangerous.toLocaleString()} suspected dangerous sites, ${s.ads.toLocaleString()} ad services and ${s.trackers.toLocaleString()} trackers. Updated ${new Date(s.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Ads and trackers from EasyList and EasyPrivacy by the EasyList authors (easylist.to).` : s.busy ? 'Downloading for the first time...' : 'Not downloaded yet. You are not protected from dangerous sites until this is done.'; });
-    native.call('lock-state').then(s => { if (s && !s.available) lockNote.textContent = 'Needs a Mac with Touch ID'; });
-    drawLists(); check(); native.call('permissions').then(drawPerms); native.call('about').then(a => { about.textContent = `Horizon ${a.version}, based on Chromium ${a.chromium}`; });
-    return wrap('Browser settings', PRIVATE && h('p', { class: 'hint' }, 'Changes made in a private window are not kept.'),
-        h('h2', {}, 'Appearance'), h('div', { class: 'card' }, set('Theme', 'Also tells websites which theme you prefer', pick('theme', [['system', 'Same as Mac'], ['light', 'Light'], ['dark', 'Dark']])), set('Vertical tabs', 'Show tabs down the side', toggle('vertical')), set('Favorites bar', null, pick('bar', [['always', 'Always'], ['never', 'Never'], ['new', 'Only on new tabs']])), set('Favorites button', 'In the toolbar', toggle('favButton')), set('Home button', null, toggle('home'))),
-        h('h2', {}, 'Start and search'), h('div', { class: 'card' }, set('When Horizon starts', null, pick('startup', [['restore', 'Talio Enterprise and my earlier tabs'], ['home', 'Only Talio Enterprise'], ['newtab', 'A new tab']])), set('Search engine', null, pick('engine', Object.keys(ENGINES).map(e => [e, e]))), set('Default browser', 'Open web links from other apps in Talio', def), set('Translate pages into', 'Uses Google Translate, which receives the page address', pick('language', Object.entries(LANGUAGES)))),
-        h('h2', {}, 'Privacy'), h('div', { class: 'card' }, set('Warn about dangerous sites', 'Checked on this Mac. The addresses you visit are not sent anywhere.', toggle('safe')), set('Always use encrypted connections', 'Asks before opening a site that has none', toggle('secure')), set('Block ads', 'Stops known advertising services. Ads that sites host themselves can still appear.', toggle('ads')), set('Block trackers', 'Stops services that follow you between sites', toggle('trackers')), set('Sign in without internet', 'After you sign in to Talio Enterprise, this Mac can check your password without internet for 14 days. It keeps a scrambled check, not the password. Turning this off removes it.', toggle('offline')), set('Lock Horizon when not in use', lockNote, pick('lock', [[0, 'Never'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [30, 'After 30 minutes']], true)), set('Protection lists', lists, h('button', { type: 'button', class: 'b', onclick: async (e) => { e.currentTarget.disabled = true; showToast(await native.call('update-safety') ? 'Protection lists updated' : 'Some lists could not be updated'); drawLists(); } }, 'Update now')), set('Offer to save passwords', null, toggle('passwords')), set('Saved passwords', 'View, add, import and delete', h('button', { type: 'button', class: 'b', onclick: () => openPage('passwords') }, 'Manage...')), set('Ask sites not to sell or share my data', 'Sends the Global Privacy Control signal', toggle('gpc')), set('Clear browsing data', 'History, cookies, cache and downloads', h('button', { type: 'button', class: 'b', onclick: () => run('clear') }, 'Clear...'))),
-        h('h2', {}, 'Site permissions'), perms, h('h2', {}, 'Downloads and performance'), h('div', { class: 'card' }, set('Ask where to save each file', 'Otherwise files go to your Downloads folder', toggle('askDownload')), set('Put inactive tabs to sleep', 'Saves memory. Sleeping tabs reload when you return to them.', pick('sleep', [[0, 'Never'], [30, 'After 30 minutes'], [120, 'After 2 hours'], [360, 'After 6 hours']], true))),
-        h('h2', {}, 'About'), h('div', { class: 'card' }, h('div', { class: 'set' }, h('span', {}, h('b', {}, 'Horizon Browser'), about, h('small', {}, 'Not included: extensions and sync. Horizon updates itself from its GitHub releases, so install new versions to get security fixes.')))));
+// ---------- Settings: one page for the launcher and the browser ----------
+const settingsAt = { group: 'General', query: '' }, info = {};
+const GROUP_ICONS = {
+    General: 'M4 7H14M18 7H20M4 17H6M10 17H20M16 9.5a2.5 2.500 0 1 0 0-5a2.500 2.500 0 0 0 0 5M8 19.500a2.500 2.500 0 1 0 0-5a2.500 2.500 0 0 0 0 5', Look: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 3V21M12 8H20M12 13H21',
+    'Updates and apps': 'M20 11a8 8 0 1 0-2.300 6M20 5V11H14', 'Safety and privacy': 'M12 3L20 6V11.500C20 16.500 16.600 19.800 12 21.500C7.400 19.800 4 16.500 4 11.500V6Z', Passwords: 'M8 15a4 4 0 1 0 0-8a4 4 0 0 0 0 8M12 11H21V15M17 11V14',
+    Downloads: 'M12 4V15M7 10.500L12 15.500L17 10.500M5 20H19', About: 'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18M12 11V16M12 8V8.100'
+};
+function openSettings(group) {
+    if (shut()) return; Object.assign(settingsAt, { group: group || settingsAt.group, query: '' });
+    if (KIND === 'main') { window.closeFullBrowser(); switchTab('settings'); } else openPage('settings');
+}
+async function settingsInfo() { // what the app knows and the page shows
+    const [def, about, safety, perms, lock] = await Promise.all(['default-browser', 'about', 'safety', 'permissions', 'lock-state'].map(c => native.call(c).catch(() => null)));
+    Object.assign(info, { def, about, safety, perms, lock }); drawSettings();
+}
+function appSays(a) {
+    if (a.note) return a.note; if (a.busy) return `${tr(a.busy.text)}${a.busy.percent ? ` \u00b7 ${a.busy.percent}%` : ''}`; if (lookingForApps) return 'Checking...'; if (!a.looked) return '';
+    if (!a.installed) return `Not on this Mac${a.latestVersion ? ` \u00b7 Newest is ${a.latestVersion}` : ''}`; if (a.running) return 'Runs here without its Mac app';
+    const now = a.version ? `Version ${a.version}` : 'Installed';
+    return a.updateAvailable ? `${now} \u00b7 ${a.latestVersion} is out` : !a.latestVersion ? `${now} \u00b7 Could not check for a new version` : a.version ? `${now} \u00b7 You have the newest version.` : `${now} \u00b7 Newest is ${a.latestVersion}. It updates itself.`;
+}
+function horizonSays(u) {
+    return { checking: 'Checking...', downloading: `Downloading ${u.version}: ${u.percent}%`, preparing: `Checking ${u.version}...`, ready: `Version ${u.version} is ready. It is put in place when Horizon closes.`, manual: `Version ${u.version} is out. Horizon cannot replace itself here, so download it from the releases page.`, latest: 'You have the newest version.', error: u.message, idle: /^The last update/.test(u.message) ? u.message : '' }[u.state] || '';
+}
+function settingsGroups() {
+    const s = S(), set = (label, hint, control, more = {}) => ({ label, hint, control, ...more }), b = (label, onclick, kind = '', more = {}) => h('button', { type: 'button', class: `ap-btn ${kind}`, onclick, ...more }, label);
+    const toggle = (key, more) => h('input', { type: 'checkbox', role: 'switch', class: 'st-sw', checked: s[key], onchange: (e) => setSetting(key, e.target.checked), ...more });
+    const pick = (key, options, num, raw) => h('select', { onchange: (e) => setSetting(key, num ? Number(e.target.value) : e.target.value) }, options.map(([v, l]) => h('option', { raw, value: String(v), selected: v === s[key] }, l)));
+    const picture = (type) => { const pic = h('span', { class: 'st-pic' }); pic.innerHTML = getArtIcon(type, 48); return pic; }, u = update, busy = u && ['checking', 'downloading', 'preparing'].includes(u.state), p = info.safety, when = p?.updated && new Date(p.updated).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }), n = (x) => x.toLocaleString(locale());
+    const openIn = (() => { try { return localStorage.getItem('talio_launcher_open_in_browser_v1') !== 'false'; } catch { return true; } })();
+    const groups = [
+        { name: 'General', rows: [
+            { label: 'Language', wide: h('div', { class: 'st-langs', role: 'radiogroup', 'aria-label': 'Language' }, [['en', 'English'], ['la', 'ລາວ'], ['th', 'ไทย'], ['fr', 'Français'], ['zh', '中文']].map(([id, name]) => h('button', { type: 'button', role: 'radio', raw: true, lang: { la: 'lo', zh: 'zh-CN' }[id] || id, 'aria-checked': String(W.lang() === id), onclick: () => setLanguage(id) }, name))) },
+            set('When Horizon starts', null, pick('startup', [['restore', 'Talio Enterprise and my earlier tabs'], ['home', 'Only Talio Enterprise'], ['newtab', 'A new tab']])),
+            set('Default browser', 'Open links from other apps in Horizon', info.def ? h('span', { class: 'st-note' }, 'Horizon is your default') : b('Make default', async () => { await native.call('default-browser', { set: true }); setTimeout(settingsInfo, 1500); })),
+            set('Search engine', null, pick('engine', Object.keys(ENGINES).map(e => [e, e]), false, true)),
+            set('Translate pages into', 'Uses Google Translate, which receives the page address', pick('language', Object.entries(LANGUAGES))),
+            KIND === 'main' && set('Open web apps in Horizon', 'Otherwise they open in the default browser of this Mac.', h('input', { type: 'checkbox', role: 'switch', class: 'st-sw', checked: openIn, onchange: (e) => window.toggleOpenInBuiltInBrowser(e.target.checked) })),
+            set('Sign in without internet', 'After you sign in to Talio Enterprise, this Mac can check your password without internet for 14 days. It keeps a scrambled check, not the password. Turning this off removes it.', toggle('offline')),
+            set('Sign-out', 'After 15 minutes without use. This keeps your company data safe.', h('span', { class: 'st-note' }, 'Always on'))] },
+        { name: 'Look', rows: [
+            set('Theme', 'Also tells websites which theme you prefer', pick('theme', [['system', 'Same as Mac'], ['light', 'Light'], ['dark', 'Dark']])),
+            set('Favorites bar', null, pick('bar', [['always', 'Always'], ['never', 'Never'], ['new', 'Only on new tabs']])), set('Favorites button', 'In the toolbar', toggle('favButton')), set('Home button', 'In the toolbar', toggle('home')), set('Vertical tabs', 'Show tabs down the side', toggle('vertical'))] },
+        { name: 'Updates and apps', badge: apps.filter(a => a.mac && a.updateAvailable).length + (u && ['ready', 'manual'].includes(u.state) ? 1 : 0), top: b('Check for updates', () => window.checkForUpdatesManually(), 'new', { disabled: !!busy || lookingForApps, id: 'check-updates-btn' }), rows: [
+            set('Update by itself', 'Horizon gets new versions and puts them in place when it closes', toggle('autoUpdate', { id: 'auto-update-toggle' })),
+            set('Horizon', u ? `Version ${u.current}${horizonSays(u) ? ` \u00b7 ${horizonSays(u)}` : ''}` : '', u && ['ready', 'manual'].includes(u.state) && b(u.state === 'ready' ? 'Restart now' : 'Get', () => pill.click(), 'new'), { head: 'On this Mac', raw: true, picture: h('span', { class: 'logo st-pic' }), id: 'horizon-version' }),
+            ...apps.filter(a => a.mac).map(a => { const name = a.prefix + a.suffix, act = a.busy ? 'Cancel' : a.updateAvailable ? 'Update' : a.installed ? '' : 'Get';
+                return set(name === a.mac ? name : `${name} (${a.mac})`, appSays(a), [a.busy?.percent > 0 && h('progress', { max: '100', value: String(a.busy.percent), 'aria-label': a.busy.text }), a.installed && !a.running && !a.busy && b('Remove', () => window.removeMacApp(a.mac), 'line', { 'aria-label': `Remove ${name}` }), act && !lookingForApps && a.looked && b(act, () => act === 'Cancel' ? window.cancelMacApp(a.mac) : window.getMacApp(a.mac), act === 'Update' ? 'new' : 'line', { 'aria-label': `${act} ${name}` })], { raw: true, picture: picture(a.artType), fresh: a.updateAvailable, app: a.mac }); }),
+            set('Talio Enterprise, Nova and Aegis', 'Always the newest version', null, { head: 'From the web', picture: picture('talio') })] },
+        { name: 'Safety and privacy', rows: [
+            set('Warn about dangerous sites', 'Checked on this Mac. The addresses you visit are not sent anywhere.', toggle('safe')), set('Always use encrypted connections', 'Asks before opening a site that has none', toggle('secure')),
+            set('Block ads', 'Stops known advertising services. Ads that sites host themselves can still appear.', toggle('ads')), set('Block trackers', 'Stops services that follow you between sites', toggle('trackers')),
+            set('Protection lists', !p ? '' : p.updated ? `${n(p.dangerous)} suspected dangerous sites, ${n(p.ads)} ad services and ${n(p.trackers)} trackers. Updated ${when}. Ads and trackers from EasyList and EasyPrivacy by the EasyList authors (easylist.to).` : p.busy ? 'Downloading for the first time...' : 'Not downloaded yet. You are not protected from dangerous sites until this is done.', b('Update now', async (e) => { e.currentTarget.disabled = true; showToast(await native.call('update-safety') ? 'Protection lists updated' : 'Some lists could not be updated'); settingsInfo(); })),
+            set('Ask sites not to sell or share my data', 'Sends the Global Privacy Control signal', toggle('gpc')),
+            set('Lock Horizon when not in use', info.lock && !info.lock.available ? 'Needs a Mac with Touch ID' : 'Also locks when your Mac sleeps or its screen locks', pick('lock', [[0, 'Never'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [30, 'After 30 minutes']], true)),
+            set('Clear browsing data', 'History, cookies, cache and downloads', b('Clear...', () => clearData())),
+            ...Object.entries(info.perms || {}).map(([origin, all], i) => set(origin, Object.entries(all).map(([k, v]) => `${k}: ${tr(v ? 'allowed' : 'blocked')}`).join(', '), b('Reset', async () => { info.perms = await native.call('forget-permission', { origin }); drawSettings(); }, 'line'), { raw: true, head: i ? null : 'Site permissions' })),
+            !Object.keys(info.perms || {}).length && set('Site permissions', 'No sites have saved permissions.', null)] },
+        { name: 'Passwords', rows: [set('Offer to save passwords', null, toggle('passwords')), set('Saved passwords', 'View, add, import and delete', b('Manage...', () => openPage('passwords')))] },
+        { name: 'Downloads', rows: [set('Ask where to save each file', 'Otherwise files go to your Downloads folder', toggle('askDownload')), set('Downloads', null, b('See all downloads', () => openPage('downloads'))), set('Put inactive tabs to sleep', 'Saves memory. Sleeping tabs reload when you return to them.', pick('sleep', [[0, 'Never'], [30, 'After 30 minutes'], [120, 'After 2 hours'], [360, 'After 6 hours']], true))] },
+        { name: 'About', rows: [set('Horizon Browser', info.about ? `Horizon ${info.about.version}, based on Chromium ${info.about.chromium}` : '', null, { picture: h('span', { class: 'logo st-pic' }) }), set('Updates and apps', 'Not included: extensions and sync. Horizon updates itself from its GitHub releases, so install new versions to get security fixes.', null)] }
+    ];
+    for (const g of groups) g.rows = g.rows.filter(Boolean);
+    return groups;
+}
+function settingsRow(r) {
+    if (r.wide) return h('div', { class: 'st-wide' }, h('h3', {}, r.label), r.wide);
+    const single = r.control && !Array.isArray(r.control) && ['INPUT', 'SELECT'].includes(r.control.tagName);
+    return [r.head && h('h3', {}, r.head), h(single ? 'label' : 'div', { class: `st-row${r.fresh ? ' fresh' : ''}`, id: r.id, 'data-app': r.app }, r.picture, h('span', { class: 'st-what' }, h('b', { raw: r.raw }, r.label), r.hint && h('small', { raw: r.raw && !r.app && !r.id }, r.hint)), r.control)];
+}
+function settingsPage(redraw) {
+    const groups = settingsGroups(), q = settingsAt.query.trim().toLowerCase(), now = groups.find(g => g.name === settingsAt.group) || groups[0];
+    const found = q && groups.map(g => ({ ...g, rows: g.rows.filter(r => { const all = [r.label, r.hint, tr(r.label), tr(r.hint || ''), g.name, tr(g.name)].join(' ').toLowerCase(); return q.split(/\s+/).every(x => all.includes(x)); }) })).filter(g => g.rows.length);
+    const body = (g) => [h('div', { class: 'st-top' }, h('h2', {}, g.name), !q && g.top), g.rows.map(settingsRow)];
+    return h('div', { class: 'st' }, h('div', { class: 'st-side' }, h('h1', {}, 'Settings'), h('input', { type: 'search', class: 'st-find', placeholder: 'Find a setting', 'aria-label': 'Find a setting', value: settingsAt.query, oninput: (e) => { settingsAt.query = e.target.value; redraw(); } }),
+        h('nav', { 'aria-label': 'Settings' }, groups.map(g => h('button', { type: 'button', class: !q && g === now ? 'on' : null, 'aria-current': !q && g === now ? 'page' : null, onclick: () => { Object.assign(settingsAt, { group: g.name, query: '' }); redraw(); window.scrollTo(0, 0); } }, drawing(GROUP_ICONS[g.name]), h('span', {}, g.name), g.badge > 0 && h('em', { raw: true }, String(g.badge)))))),
+        h('section', {}, PRIVATE && h('p', { class: 'st-note' }, 'Changes made in a private window are not kept.'), q ? (found.length ? found.map(body) : h('p', { class: 'st-note' }, 'No setting has that name.')) : body(now)));
+}
+function redrawIn(box, page) { // keeps the place, and the cursor in the search field
+    const input = box.querySelector('input[type=search]'), typing = input && document.activeElement === input && [input.selectionStart, input.selectionEnd]; box.replaceChildren(page);
+    if (typing) { const i = box.querySelector('input[type=search]'); i.focus(); i.setSelectionRange(...typing); }
+}
+let settingsQueued = false;
+function drawSettings() {
+    if (settingsQueued) return; settingsQueued = true;
+    requestAnimationFrame(() => { settingsQueued = false; const view = document.getElementById('view-settings'); if (KIND === 'main' && !view.classList.contains('hidden')) redrawIn(view, settingsPage(drawSettings)); refreshPages('settings'); });
+}
+let infoAsked = false;
+function pageSettings() { if (!infoAsked) { infoAsked = true; settingsInfo(); } return settingsPage(drawSettings); }
+function setLanguage(lang, fromOther) {
+    if (!W.LANGS.includes(lang)) return;
+    W.use(lang); document.documentElement.lang = { la: 'lo', zh: 'zh-CN' }[lang] || lang;
+    if (!fromOther) { if (!PRIVATE) save('signin', { ...(load('signin') || {}), lang }); native.call('set-language', { lang }); }
+    inLanguage(document.body); window.renderApps(); drawAccount(); draw(); syncBar(); drawBar(); drawUpdate(); drawSettings(); tabs.forEach(t => t.page && drawPage(t)); login?.redraw();
+}
+// Shows what is already on the screen in the chosen language. all: also texts with names and numbers in them (the apps page)
+function inLanguage(root, all) {
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (n.nodeType === 3) { const t = n.data.trim(); if (n.en === undefined && t && !root.closest?.('.raw') && (all || W.knows(t)) && !/^(SCRIPT|STYLE|H3)$/.test(n.parentNode.tagName)) n.en = n.data; if (n.en !== undefined) { const x = n.en.trim(), y = tr(x); n.data = n.en.replace(x, () => y); } }
+        else for (const k of ['title', 'placeholder', 'aria-label']) { const v = n.getAttribute(k); if (v && n.en?.[k] === undefined && (all || W.knows(v))) (n.en ??= {})[k] = v; if (n.en?.[k] !== undefined) n.setAttribute(k, tr(n.en[k])); }
+    }
 }
 async function clearData() {
     const box = (name, label, hint) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', name, checked: true }), h('span', {}, label, hint && h('small', {}, hint)));
@@ -747,7 +841,7 @@ function mainMenu() {
 }
 function tabSearch() {
     const list = h('div', {}), q = h('input', { type: 'text', placeholder: 'Search open and closed tabs' });
-    const fill = () => { const open = filter(tabs, q.value), old = filter(closed, q.value); list.replaceChildren(...open.map(t => item(t.title, () => select(t.id), { icon: 'page' })), ...(old.length ? [h('small', { class: 'hd' }, 'Recently closed')] : []), ...old.slice(0, 8).map(x => item(x.title, () => { closed = closed.filter(y => y !== x); newTab(x.url, { title: x.title }); }, { icon: 'clock' }))); };
+    const fill = () => { const open = filter(tabs, q.value), old = filter(closed, q.value); list.replaceChildren(...open.map(t => item(t.title, () => select(t.id), { icon: 'page', raw: true })), ...(old.length ? [h('small', { class: 'hd' }, 'Recently closed')] : []), ...old.slice(0, 8).map(x => item(x.title, () => { closed = closed.filter(y => y !== x); newTab(x.url, { title: x.title }); }, { icon: 'clock' }))); };
     q.addEventListener('input', fill); q.addEventListener('keydown', (e) => { if (e.key === 'Enter') list.querySelector('.mi')?.click(); }); fill(); openPopup(searchTabsBtn, [q, list], 'ts'); q.focus();
 }
 function step(n) { const list = tabs.filter(t => !groups.find(g => g.id === t.group)?.collapsed); if (list.length) select(list[(list.findIndex(t => t.id === activeId) + n + list.length) % list.length].id); }
@@ -758,7 +852,7 @@ const COMMANDS = {
     'zoom-in': () => zoom(1), 'zoom-out': () => zoom(-1), 'zoom-reset': () => zoom(0), split: () => split(), vertical: () => setSetting('vertical', !S().vertical), 'toggle-bar': () => setSetting('bar', S().bar === 'never' ? 'always' : 'never'), reader, translate: (t) => { if (isWeb(t.url)) newTab(`https://translate.google.com/translate?sl=auto&tl=${encodeURIComponent(S().language)}&u=${encodeURIComponent(t.url)}`, { link: true }); },
     print: (t) => t.view?.print({}, () => {}), 'save-pdf': async (t) => { const r = t.view && await native.call('save-pdf', { id: t.wcId }); if (r) showToast(`Saved ${r}`); }, 'save-page': async (t) => { const r = t.view && await native.call('save-page', { id: t.wcId }); if (r) showToast(`Saved ${r}`); }, screenshot: screenshotMenu, pip,
     devtools: (t) => t.view && (t.view.isDevToolsOpened() ? t.view.closeDevTools() : t.view.openDevTools()), source: (t) => showSource(t), bookmark: () => bookmark(), 'reading-list': () => bookmark('Reading list'), 'copy-link': (t) => navigator.clipboard.writeText(t.url).then(() => showToast('Link copied')),
-    bookmarks: () => openPage('bookmarks'), history: () => openPage('history'), downloads: () => openPage('downloads'), passwords: () => openPage('passwords'), settings: () => openPage('settings'), clear: clearData, 'tab-search': tabSearch, 'next-tab': () => step(1), 'previous-tab': () => step(-1), 'tab-number': (_t, a) => { const t = a.n === 9 ? tabs.at(-1) : tabs[a.n - 1]; if (t) select(t.id); },
+    bookmarks: () => openPage('bookmarks'), history: () => openPage('history'), downloads: () => openPage('downloads'), passwords: () => openPage('passwords'), settings: () => openSettings(), clear: clearData, 'tab-search': tabSearch, 'next-tab': () => step(1), 'previous-tab': () => step(-1), 'tab-number': (_t, a) => { const t = a.n === 9 ? tabs.at(-1) : tabs[a.n - 1]; if (t) select(t.id); },
     launcher: () => { if (KIND === 'main') window.closeFullBrowser(); }, search: (_t, a) => newTab(searchUrl(a.text), { link: true }), speak: (_t, a) => speak([a.text])
 };
 async function showSource(t) {
@@ -782,7 +876,7 @@ native.on('open-tab', ({ url, background, split: inSplit }) => { if (shut()) ret
 function showBrowser() { if (shut()) return; if (!browserOpen()) switchTab('browser'); }
 function applySettings() {
     const s = S(); root.classList.toggle('vertical', s.vertical); root.classList.toggle('narrow', s.vertical && s.narrow); homeBtn.hidden = !s.home;
-    native.call('set-prefs', { theme: s.theme, trackers: s.trackers, ads: s.ads, secure: s.secure, lock: s.lock, safe: s.safe, passwords: s.passwords, gpc: s.gpc, askDownload: s.askDownload, offline: s.offline, autoUpdate: s.autoUpdate }); drawBar(); draw(); syncBar(); refreshPages('settings'); refreshPages('newtab');
+    native.call('set-prefs', { theme: s.theme, trackers: s.trackers, ads: s.ads, secure: s.secure, lock: s.lock, safe: s.safe, passwords: s.passwords, gpc: s.gpc, askDownload: s.askDownload, offline: s.offline, autoUpdate: s.autoUpdate }); drawBar(); draw(); syncBar(); drawSettings(); refreshPages('newtab');
 }
 // Sign-in belongs to Talio Enterprise and lives in its tab, so the launcher always goes back to that tab.
 function isSuite(url) { try { return new URL(url).origin === new URL(HOME).origin; } catch { return false; } }
@@ -793,8 +887,8 @@ function drawAccount() {
     const b = document.getElementById('account-btn'), name = person?.name || '';
     if (!b) return;
     b.lastElementChild.textContent = [...name.trim()][0]?.toUpperCase() || ''; b.dataset.user = name; b.dataset.offline = String(!!person && !person.online);
-    b.firstElementChild.textContent = !person ? 'Sign in' : person.online ? name.split(' ')[0] : `${name.split(' ')[0]} \u00b7 Offline`;
-    b.title = !person ? 'Sign in with your Talio account' : person.online ? `Signed in as ${name}` : `${name} is signed in without internet. Company data needs internet.`;
+    if (person?.online) b.firstElementChild.textContent = name.split(' ')[0]; else say(b.firstElementChild, !person ? 'Sign in' : `${name.split(' ')[0]} \u00b7 Offline`);
+    nameIt(b, 'title', !person ? 'Sign in with your Talio account' : person.online ? `Signed in as ${name}` : `${name} is signed in without internet. Company data needs internet.`);
 }
 native.on('suite-user', ({ guest, name, door }) => {
     if (gate && name) entered = door;
@@ -829,7 +923,7 @@ function openGate() {
     signingOut = false; native.call('last-person', { user: load('person') });
     root.classList.add('gate'); baseSwitch('browser'); before = activeId; made = null; const have = suiteTab(); if (have) select(have.id); else made = newTab(HOME);
     const guest = () => suiteTab()?.wcId;
-    login = window.horizonSignIn({ h, load, save, reveal, recheck: gateCheck, native: { call: async (name, arg) => {
+    login = window.horizonSignIn({ h, language: (lang) => setLanguage(lang), load, save, reveal, recheck: gateCheck, native: { call: async (name, arg) => {
         if (name !== 'suite-do') return native.call(name, arg);
         for (let i = 0; i < 100 && gate && (!guest() || suiteTab()?.loading); i++) await new Promise(r => setTimeout(r, 200)); // Talio is still loading behind the page
         return guest() ? native.call('suite-do', { guest: guest(), what: arg }) : false;
@@ -901,7 +995,7 @@ native.on('app-progress', (p) => {
     }
     const first = !a.busy; a.busy = p.state === 'downloading' ? { text: `${MB(p.received)} of ${MB(p.total)}`, percent: Math.floor(p.received / p.total * 100) } : p.state === 'installing' ? { text: 'Installing...', percent: 100 } : p.state === 'checking' ? { text: 'Checking the file...', percent: 100 } : { text: 'Finding the newest version...', percent: 0 };
     const box = document.getElementById(`busy-${a.id}`); if (first || !box) return window.renderApps();
-    box.querySelector('[data-text]').textContent = a.busy.text; box.querySelector('[data-percent]').textContent = `${a.busy.percent}%`;
+    say(box.querySelector('[data-text]'), a.busy.text); box.querySelector('[data-percent]').textContent = `${a.busy.percent}%`;
     const bar = box.querySelector('[role=progressbar]'); bar.setAttribute('aria-valuenow', a.busy.percent); bar.firstElementChild.style.width = `${a.busy.percent}%`; drawAppUpdates();
 });
 // ---------- updates of Horizon itself (updates.js) ----------
@@ -910,26 +1004,18 @@ const pill = h('button', { type: 'button', id: 'update-btn', hidden: true, oncli
 document.getElementById('account-btn')?.before(pill);
 async function restart() { if (await ask({ title: `Update to Horizon ${update.version}`, text: 'Horizon closes and opens again in a few seconds. Save your work in Talio Enterprise first. You then sign in again.', ok: 'Restart now', cancel: 'Later' })) native.call('restart-to-update'); }
 function drawUpdate() {
-    if (!update) return; const u = update, line = document.getElementById('update-status-text'), go = document.getElementById('update-launcher-btn'), look = document.getElementById('check-updates-btn'), auto = document.getElementById('auto-update-toggle'), again = document.getElementById('update-last-checked');
-    const say = { checking: 'Checking...', downloading: `Downloading ${u.version}: ${u.percent}%`, preparing: `Checking ${u.version}...`, ready: `Version ${u.version} is ready. It is put in place when Horizon closes.`, manual: `Version ${u.version} is out. Horizon cannot replace itself here, so download it from the releases page.`, latest: 'You have the newest version.', error: u.message, idle: /^The last update/.test(u.message) ? u.message : '' }[u.state] || '';
-    if (line) line.textContent = `Version ${u.current}${say ? ` \u00b7 ${say}` : ''}`; if (again) again.hidden = true; if (auto) auto.checked = S().autoUpdate;
-    if (go) { go.hidden = u.state !== 'ready'; go.style.display = u.state === 'ready' ? '' : 'none'; go.textContent = `Restart to update (${u.version})`; } if (look) { look.disabled = ['checking', 'downloading', 'preparing'].includes(u.state); look.textContent = 'Check for updates'; }
-    pill.hidden = !['ready', 'manual'].includes(u.state); pill.textContent = u.state === 'ready' ? `Update ready \u00b7 Restart` : `New version ${u.version}`;
+    if (!update) return; const u = update;
+    pill.hidden = !['ready', 'manual'].includes(u.state); say(pill, u.state === 'ready' ? 'Update ready \u00b7 Restart' : `New version ${u.version}`);
+    drawSettings();
 }
 native.on('update', (u) => { const was = update?.state; update = u; drawUpdate(); if (u.state === 'ready' && was !== 'ready' && !gate) showToast(`Horizon ${u.version} is ready. Restart to use it.`); });
 // Settings: the other apps, with their versions
 let lookingForApps = false;
-function drawAppUpdates() {
-    const box = document.getElementById('app-updates'); if (!box) return; box.hidden = false;
-    const say = (a) => a.note || (a.busy ? `${a.busy.text}${a.busy.percent ? ` \u00b7 ${a.busy.percent}%` : ''}` : lookingForApps ? 'Checking...' : !a.looked ? '' : !a.installed ? `Not on this Mac${a.latestVersion ? ` \u00b7 Newest is ${a.latestVersion}` : ''}`
-        : `${a.version ? `Version ${a.version}` : 'Installed'}${a.updateAvailable ? ` \u00b7 ${a.latestVersion} is out` : !a.latestVersion ? ' \u00b7 Could not check for a new version' : a.running ? ' \u00b7 Runs here without its Mac app' : a.version ? ' \u00b7 You have the newest version.' : ` \u00b7 Newest is ${a.latestVersion}. It updates itself.`}`);
-    const row = (a, text, button) => { const pic = h('span', { class: 'ap-icon' }); pic.innerHTML = getArtIcon(a.artType, 38); return h('div', { class: 'app-card' }, pic, h('div', { class: 'ap-what' }, h('h3', {}, a.title), h('p', { class: a.updateAvailable ? 'new' : '' }, text)), button); };
-    box.replaceChildren(...apps.filter(a => a.mac).map(a => { const name = a.prefix + a.suffix, act = a.busy ? 'Cancel' : a.updateAvailable ? 'Update' : a.installed ? '' : 'Get';
-        return row({ ...a, title: name === a.mac ? name : `${name} (${a.mac})` }, say(a), h('span', { class: 'ap-acts' }, a.installed && !a.running && !a.busy && h('button', { type: 'button', class: 'ap-btn line', 'aria-label': `Remove ${name}`, onclick: () => window.removeMacApp(a.mac) }, 'Remove'), act && !lookingForApps && a.looked && h('button', { type: 'button', class: `ap-btn ${act === 'Update' ? 'new' : 'line'}`, 'aria-label': `${act} ${name}`, onclick: () => act === 'Cancel' ? window.cancelMacApp(a.mac) : window.getMacApp(a.mac) }, act))); }),
-        row({ title: 'Talio Enterprise, Nova and Aegis', artType: 'talio' }, 'Always the newest version. They open from the web.'));
-}
+const drawAppUpdates = () => drawSettings();
 const baseRender = window.renderApps;
-window.renderApps = () => { baseRender(); drawAppUpdates(); };
+window.renderApps = () => { baseRender(); inLanguage(document.getElementById('apps-grid'), true); drawAppUpdates(); };
+const baseAegis = window.openAegisFolder; window.openAegisFolder = (app) => { baseAegis(app); inLanguage(document.getElementById('aegis-folder-modal'), true); };
+const baseToast = window.showToast; window.showToast = (text) => baseToast(tr(String(text)));
 window.checkForUpdatesManually = async () => { lookingForApps = true; drawAppUpdates(); findMacApps(true).finally(() => { lookingForApps = false; drawAppUpdates(); }); const u = await native.call('check-update'); if (u) { update = u; drawUpdate(); } };
 window.applyLauncherUpdate = () => { if (update?.state === 'ready') restart(); };
 window.toggleAutoUpdate = (on) => { save('settings', { ...S(), autoUpdate: !!on }); applySettings(); showToast(on ? 'Automatic updates are on' : 'Automatic updates are off'); };
@@ -953,14 +1039,15 @@ native.on('apps-changed', () => { if (!gate) findMacApps(); });
 window.addEventListener('focus', () => findMacApps());
 window.addEventListener('online', () => { if (gate) return gateCheck(); const t = suiteTab(); if (t?.error) go(HOME, t); if (person && !person.online) showToast('The internet is back. Click your name to sign in to Talio Enterprise.'); });
 window.openInBrowser = (url) => { if (shut()) return; showBrowser(); const have = (url === HOME && suiteTab()) || tabs.find(t => t.url === url); if (have) select(have.id); else if (active()?.url === 'talio://newtab') go(url); else newTab(url); };
-window.openBrowserSettingsModal = () => openPage('settings');
+window.openBrowserSettingsModal = () => openSettings();
 const baseSwitch = window.switchTab;
-window.switchTab = (name) => { if (gate) return; baseSwitch(name); if (name === 'browser') { const t = active(); if (t) { for (const id of shown()) mount(byId(id)); layout(); } } else closePopup(); };
+window.switchTab = (name) => { if (gate) return; baseSwitch(name); if (name === 'browser') { const t = active(); if (t) { for (const id of shown()) mount(byId(id)); layout(); } } else { closePopup(); if (name === 'settings') { drawSettings(); settingsInfo(); } } };
 
 (async () => {
     const saved = KIND === 'main' ? load('session') : null, start = params.get('url');
     if (saved?.spaces?.length) { spaces = saved.spaces; spaceId = spaces.some(s => s.id === saved.spaceId) ? saved.spaceId : spaces[0].id; }
     downloads = await native.call('downloads') || [];
+    setLanguage(KIND === 'main' ? load('signin')?.lang || 'en' : await native.call('language'), KIND !== 'main'); if (KIND === 'main') native.call('set-language', { lang: W.lang() });
     applySettings(); person = await native.call('person'); drawAccount();
     if (KIND !== 'main') { baseSwitch('browser'); newTab(start && isWeb(start) ? start : undefined); }
     else {

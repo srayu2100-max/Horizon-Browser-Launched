@@ -1,6 +1,6 @@
 // Horizon's own sign-in page. Talio Enterprise's sign-in runs behind it and does all the checking (password, codes,
 // locked accounts, first passwords, the activity log); this page shows it and never decides who may come in.
-window.horizonSignIn = ({ h, native, load, save, reveal, recheck }) => {
+window.horizonSignIn = ({ h, language, native, load, save, reveal, recheck }) => {
     const LANGS = [['en', 'English'], ['la', 'ລາວ'], ['th', 'ไทย'], ['fr', 'Français'], ['zh', '中文']];
     const WORDS = { // en, Lao, Thai, French, Chinese. Most are Talio Enterprise's own translations.
         signin: ['Sign in', 'ເຂົ້າລະບົບ', 'เข้าระบบ', 'Se connecter', '登录'],
@@ -64,7 +64,7 @@ window.horizonSignIn = ({ h, native, load, save, reveal, recheck }) => {
             : mode === 'first' ? h('div', { class: 'box' }, h('h2', {}, w('none')), h('p', {}, w('first')), h('button', { type: 'button', class: 'go', onclick: recheck }, w('retry')))
             : h('form', { class: 'box', onsubmit: submit }, h('h2', {}, w(mode === 'offline' ? 'none' : 'signin')), h('p', {}, w(mode === 'offline' ? 'still' : 'use')), alertBox(), field('user', 'hz-user', 'text'), field('pass', 'hz-pass', 'password', eye()),
                 mode === 'offline' ? [main('offline', 'busy'), link('retry', recheck)] : [h('div', { class: 'two' }, check1(), link('forgot', () => { send({ action: 'forgot' }); reveal(true); })), main('signin', 'busy'), link('other', () => reveal(true))]);
-        page.replaceChildren(h('header', {}, h('b', {}, h('div', { class: 'logo' }), 'Horizon Browser'), h('nav', { 'aria-label': w('language') }, LANGS.map(([id, name]) => h('button', { type: 'button', lang: id === 'la' ? 'lo' : id, 'aria-pressed': String(id === lang), onclick: () => { lang = id; keep({ lang }); error = ''; if (!busy && mode === 'signin') send({ action: 'lang', lang }); draw(); } }, name)))),
+        page.replaceChildren(h('header', {}, h('b', {}, h('div', { class: 'logo' }), 'Horizon Browser'), h('nav', { 'aria-label': w('language') }, LANGS.map(([id, name]) => h('button', { type: 'button', lang: id === 'la' ? 'lo' : id, 'aria-pressed': String(id === lang), onclick: () => { lang = id; keep({ lang }); language(lang); error = ''; if (!busy && mode === 'signin') send({ action: 'lang', lang }); draw(); } }, name)))),
             h('div', { class: 'mid' }, h('div', { class: 'say' }, h('h1', {}, mode === 'code' ? w('step') : hello), h('p', {}, w(mode === 'code' ? 'safe' : mode === 'offline' || mode === 'first' ? 'works' : 'sub'))), box));
         if (mode === 'code') cells();
         const at = focus || (mode === 'code' ? '#hz-code' : typed.user ? '#hz-pass' : '#hz-user'); if (!busy) page.querySelector(at)?.focus();

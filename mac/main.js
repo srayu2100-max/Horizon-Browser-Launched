@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ClipboardItem, Menu, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, protocol, session, shell, systemPreferences, webContents } = require('electron');
 const crypto = require('crypto');
+const words = require('./words.js'), { tr } = words;
 const fs = require('fs');
 const path = require('path');
 const safety = require('./safety.js');
@@ -76,7 +77,7 @@ const unsaved = (contents) => Promise.race([contents.executeJavaScript(UNSAVED).
 async function mayLeave(entry) {
     const pages = guestsOf(entry), answers = await Promise.all(pages.map(unsaved)), found = pages.filter((_p, i) => answers[i]);
     if (!found.length) return true;
-    const { response } = await dialog.showMessageBox(entry.win, { type: 'warning', message: 'Leave without saving?', detail: `Unfinished work will be lost in: ${found.map(c => c.getTitle().slice(0, 60)).join(', ')}`, buttons: ['Stay', 'Leave'], defaultId: 0, cancelId: 0 });
+    const { response } = await dialog.showMessageBox(entry.win, { type: 'warning', message: tr('Leave without saving?'), detail: tr(`Unfinished work will be lost in: ${found.map(c => c.getTitle().slice(0, 60)).join(', ')}`), buttons: [tr('Stay'), tr('Leave')], defaultId: 0, cancelId: 0 });
     return response === 1;
 }
 
@@ -179,7 +180,7 @@ function showPageMenu(contents, entry, p) {
     const items = [];
     const sep = () => { if (items.length && items.at(-1).type !== 'separator') items.push({ type: 'separator' }); };
     const open = (url, extra = {}) => sendTo(entry, 'open-tab', { url, ...extra });
-    for (const word of p.dictionarySuggestions.slice(0, 5)) items.push({ label: word, click: () => contents.replaceMisspelling(word) });
+    for (const word of p.dictionarySuggestions.slice(0, 5)) items.push({ label: word, raw: true, click: () => contents.replaceMisspelling(word) });
     if (p.misspelledWord) items.push({ label: 'Add to Dictionary', click: () => contents.session.addWordToSpellCheckerDictionary(p.misspelledWord) });
     sep();
     if (isWeb(p.linkURL)) {
@@ -201,7 +202,7 @@ function showPageMenu(contents, entry, p) {
     else if (p.selectionText.trim()) {
         const text = p.selectionText.trim();
         items.push({ role: 'copy' },
-            { label: `Search the Web for "${text.slice(0, 30)}${text.length > 30 ? '...' : ''}"`, click: () => sendTo(entry, 'command', { name: 'search', text: text.slice(0, 500) }) },
+            { label: `Search the web for "${text.slice(0, 30)}${text.length > 30 ? '...' : ''}"`, click: () => sendTo(entry, 'command', { name: 'search', text: text.slice(0, 500) }) },
             { label: 'Read Selection Aloud', click: () => sendTo(entry, 'command', { name: 'speak', text: text.slice(0, 5000) }) });
     }
     sep();
@@ -214,7 +215,7 @@ function showPageMenu(contents, entry, p) {
                 .map(([label, name]) => ({ label, click: () => sendTo(entry, 'command', { name }) })), { type: 'separator' });
     }
     if (person) items.push({ label: 'Inspect', click: () => contents.inspectElement(p.x, p.y) });
-    Menu.buildFromTemplate(items).popup({ window: entry.win });
+    Menu.buildFromTemplate(inWords(items)).popup({ window: entry.win });
 }
 
 const RISKY = /\.(app|dmg|pkg|mpkg|command|sh|zsh|bash|tool|scpt|scptd|applescript|workflow|action|terminal|jar|js|py|rb|pl|mobileconfig|exe|msi|bat|cmd|ps1|vbs|iso|docm|xlsm|pptm|xlam|webloc|inetloc|fileloc)$/i;
@@ -371,7 +372,7 @@ async function askPermission(contents, permission, done, details, isPrivate) {
 }
 
 // ---------- requests from the launcher page ----------
-const BEFORE_SIGN_IN = new Set(['lock-state', 'unlock-app', 'set-prefs', 'ready', 'close-window', 'favicon', 'permission-answer', 'last-person', 'account', 'person', 'offline-sign-in', 'show-main', 'suite-do']);
+const BEFORE_SIGN_IN = new Set(['lock-state', 'unlock-app', 'set-prefs', 'ready', 'close-window', 'favicon', 'permission-answer', 'last-person', 'set-language', 'language', 'account', 'person', 'offline-sign-in', 'show-main', 'suite-do']);
 function handle(name, fn) {
     ipcMain.handle(name, (event, arg) => {
         const entry = windows.get(event.sender.id);
@@ -422,7 +423,7 @@ handle('download-action', async (entry, { id, action }) => {
     if (action === 'show') shell.showItemInFolder(record.path);
     if (action === 'open' && record.state === 'completed') {
         if (RISKY.test(record.path)) {
-            const { response } = await dialog.showMessageBox(entry.win, { type: 'warning', message: `Open "${record.name}"?`, detail: `This type of file can install or change software on your Mac. Only open it if you trust ${hostName(record.url) || 'where it came from'}.`, buttons: ['Cancel', 'Open'], defaultId: 0, cancelId: 0 });
+            const { response } = await dialog.showMessageBox(entry.win, { type: 'warning', message: tr(`Open "${record.name}"?`), detail: tr(`This type of file can install or change software on your Mac. Only open it if you trust ${hostName(record.url) || tr('where it came from')}.`), buttons: [tr('Cancel'), tr('Open')], defaultId: 0, cancelId: 0 });
             if (response !== 1) return '';
         }
         return (await shell.openPath(record.path)) || '';
@@ -502,7 +503,7 @@ async function unlock(entry, reason) {
     if (isMac && systemPreferences.canPromptTouchID()) {
         try { await systemPreferences.promptTouchID(reason); } catch { return false; }
     } else {
-        const { response } = await dialog.showMessageBox(entry.win, { type: 'question', message: `Allow Horizon to ${reason}?`, detail: 'Touch ID is not available on this Mac.', buttons: ['Allow', 'Cancel'], defaultId: 1, cancelId: 1 });
+        const { response } = await dialog.showMessageBox(entry.win, { type: 'question', message: tr(`Allow Horizon to ${tr(reason)}?`), detail: tr('Touch ID is not available on this Mac.'), buttons: [tr('Allow'), tr('Cancel')], defaultId: 1, cancelId: 1 });
         if (response !== 0) return false;
     }
     unlockedUntil = Date.now() + 60000;
@@ -705,10 +706,23 @@ handle('trash-import', async () => { if (importedFile) await shell.trashItem(imp
 handle('about', () => ({ version: app.getVersion(), chromium: process.versions.chrome }));
 
 // ---------- menu bar and keyboard shortcuts ----------
+// Menus in the person's language. A spelling suggestion is marked raw: it is not Horizon's own word.
+const ROLES = { undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy', paste: 'Paste', pasteAndMatchStyle: 'Paste and match style', selectAll: 'Select all', about: 'About Horizon Browser', hide: 'Hide Horizon Browser', hideOthers: 'Hide others', unhide: 'Show all', quit: 'Quit Horizon Browser', window: 'Window', minimize: 'Minimize', zoom: 'Zoom', front: 'Bring all to front', togglefullscreen: 'Full screen' };
+function inWords(items) {
+    return items.map(({ raw, ...item }) => {
+        const label = raw ? item.label : tr(item.label || (words.lang() !== 'en' && ROLES[item.role]) || '');
+        return { ...item, ...(label ? { label } : {}), ...(Array.isArray(item.submenu) ? { submenu: inWords(item.submenu) } : {}) };
+    });
+}
+handle('set-language', (entry, { lang }) => {
+    if (!words.LANGS.includes(lang) || words.lang() === lang) return;
+    words.use(lang); buildMenu(); for (const other of windows.values()) if (other !== entry) sendTo(other, 'language', { lang });
+});
+handle('language', () => words.lang());
 function buildMenu() {
     const cmd = (label, name, accelerator, extra = {}) => ({ label, accelerator, click: () => sendTo(focusedEntry(), 'command', { name, ...extra }) });
     const hidden = (item) => ({ ...item, visible: false, acceleratorWorksWhenHidden: true });
-    Menu.setApplicationMenu(Menu.buildFromTemplate([
+    Menu.setApplicationMenu(Menu.buildFromTemplate(inWords([
         ...(isMac ? [{ label: 'Horizon Browser', submenu: [{ role: 'about' }, { type: 'separator' }, cmd('Browser Settings...', 'settings', 'Cmd+,'), { type: 'separator' }, { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] }] : []),
         { label: 'File', submenu: [
             cmd('New Tab', 'new-tab', 'CmdOrCtrl+T'),
@@ -728,8 +742,8 @@ function buildMenu() {
         { label: 'Favorites', submenu: [cmd('Add This Page to Favorites', 'bookmark', 'CmdOrCtrl+D'), cmd('Open Favorites Page', 'bookmarks', 'CmdOrCtrl+Alt+B'), cmd('Downloads', 'downloads', 'CmdOrCtrl+Shift+J'), cmd('Passwords', 'passwords')] },
         { label: 'Tab', submenu: [cmd('Next Tab', 'next-tab', 'Ctrl+Tab'), cmd('Previous Tab', 'previous-tab', 'Ctrl+Shift+Tab'), cmd('Search Tabs...', 'tab-search', 'CmdOrCtrl+Shift+A'), cmd('Open Location...', 'location', 'CmdOrCtrl+L'), { type: 'separator' }, cmd('Apps Launcher', 'launcher', 'CmdOrCtrl+Shift+L'),
             ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => hidden(cmd(`Tab ${n}`, 'tab-number', `CmdOrCtrl+${n}`, { n })))] },
-        { role: 'windowMenu' }
-    ]));
+        { role: 'window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }] }
+    ])));
 }
 
 // ---------- links and files opened from other apps ----------
