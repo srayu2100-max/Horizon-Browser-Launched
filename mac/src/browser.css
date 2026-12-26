@@ -15,7 +15,7 @@
 #view-browser .space { display:flex; align-items:center; gap:6px; height:28px; padding:0 8px; border-radius:8px; font-weight:600; font-size:12px; max-width:150px; white-space:nowrap; } #view-browser .space:hover { background:var(--hover); } #view-browser .space .ic { width:12px; }
 #view-browser .private { display:flex; gap:6px; align-items:center; font-weight:600; padding:0 8px; }
 #view-browser .tabs { display:flex; align-items:flex-end; gap:2px; min-width:0; overflow-x:auto; align-self:flex-end; scrollbar-width:none; } #view-browser.vertical .tabs, #view-browser.vertical .strip > [title="New tab"] { display:none; }
-#view-browser .tab { display:flex; align-items:center; gap:7px; height:34px; width:200px; min-width:84px; flex:0 1 200px; padding:0 8px 0 11px; border-radius:10px 10px 0 0; cursor:default; }
+#view-browser .tab { display:flex; align-items:center; gap:7px; height:34px; width:200px; min-width:128px; flex:0 1 200px; padding:0 8px 0 11px; border-radius:10px 10px 0 0; cursor:default; }
 #view-browser .tab:hover { background:var(--hover); } #view-browser .tab.on { background:var(--surface); font-weight:600; } #view-browser .tab.paired:not(.on) { background:var(--soft); }
 #view-browser .tab img, #view-browser .tab > .ic { width:16px; height:16px; flex:none; } #view-browser .tab .tt { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:12px; } #view-browser .tab.asleep { opacity:.6; }
 #view-browser .tab.pinned { flex:none; width:40px; min-width:40px; padding:0; justify-content:center; } #view-browser .tab.pinned .tt { display:none; }
@@ -112,3 +112,5 @@ body.signed-out > header, body.signed-out #view-apps, body.signed-out #view-sett
 #idle-note { position: fixed; z-index: 90; left: 50%; bottom: 28px; transform: translateX(-50%); display: grid; gap: 2px; padding: 14px 20px; border-radius: 16px; background: #0f172a; color: #e2e8f0; font-size: 13px; box-shadow: 0 16px 40px #0f172a55; } #idle-note b { color: #fff; font-size: 14px; }
 #account-btn[data-offline=true] i { background:#8a6a5c; }
 #update-btn { font-family:Outfit, Inter, sans-serif; font-size:14px; }
+#row-vpn, #row-notes { display:none; } /* only in the web prototype */
+#view-browser .near { margin-top:22px; padding-top:18px; border-top:1px solid var(--line); }

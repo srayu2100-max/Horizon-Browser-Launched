@@ -92,6 +92,27 @@
         #app-updates { border-top-width: 1px; border-color: #f1f5f9; }
         #app-updates .app-card { padding: 16px 20px; border-color: #f1f5f9; }
         #app-updates h3 { font-size: 14px; font-weight: 600; } #app-updates p { font-size: 12px; color: #64748b; } #app-updates p.new { color: #a12e0c; font-weight: 500; }
+        /* Settings, in the style of the apps page */
+        #view-settings { max-width: 860px; margin: 0 auto; width: 100%; font-family: Outfit, Inter, 'Noto Sans Lao', 'Lao Sangam MN', sans-serif; }
+        #view-settings h2 { font-size: 32px; line-height: 1.3; font-weight: 600; color: #3a1509; } #view-settings h2 + p { font-size: 16px; color: #5c3a2d; }
+        #view-settings > div:last-child { border: 0; border-radius: 28px; background: #fdf3e7; } #view-settings > div > * { border-color: #f0dccb; }
+        #view-settings .text-sm, #app-updates h3 { font-size: 17px; color: #3a1509; } #view-settings .text-xs:not(button), #app-updates p { font-size: 14.5px; color: #5c3a2d; }
+        #view-settings #app-updates .app-card, #view-settings #app-updates { border-color: #f0dccb; }
+        #view-settings .p-5 button { height: 40px; padding: 0 20px; border-radius: 24px; font-size: 15px; background: #c43d17; color: #fff; box-shadow: none; } #view-settings .p-5 button:hover { background: #a93211; }
+        /* Dark, when the Mac or the browser setting says so */
+        @media (prefers-color-scheme: dark) {
+            body { background-color: #1c1310; color: #fbeadb; color-scheme: dark; }
+            .hd { background: #2d1c15; color: #fbeadb; } .hd-nav { background: #3f281e; } .hd-nav button { color: #f0cfb6; } .hd-nav button:hover { background: #4d3225; color: #fff; } .hd-nav button.on { background: #6a4431; color: #fff; }
+            #account-btn, #view-apps, #aegis-folder-modal { color: #fbeadb; } .ap-suite { color: #3a1509; }
+            .ap-find { background: #2d1c15; } .ap-find svg { stroke: #f0b48c; } .ap-find input::placeholder { color: #c9a48f; }
+            .app-card + .app-card { border-color: #3f281e; } .ap-what p, .ap-status, .ap-busy, .ap-none { color: #d9b9a5; } .ap-status.new, .ap-what .ap-note, #app-updates p.new { color: #ffb48a; }
+            .ap-list .ap-btn, #app-updates .ap-btn, #aegis-folder-modal .ap-btn { background: #573526; color: #ffdcc4; } .ap-list .ap-btn:hover, #app-updates .ap-btn:hover, #aegis-folder-modal .ap-btn:hover { background: #6a4431; }
+            .ap-list .ap-btn.line, #app-updates .ap-btn.line { background: transparent; box-shadow: inset 0 0 0 1.5px #8a5e48; } .ap-list .ap-btn.new, #app-updates .ap-btn.new { background: #d9481c; color: #fff; }
+            .ap-busy [role=progressbar] { background: #3f281e; } .ap-more summary { color: #f0b48c; } .ap-more summary:hover, .ap-more[open] summary, .ap-more div button:hover { background: #3f281e; } .ap-more div { background: #2d1c15; }
+            #aegis-folder-modal > div { background: #241813; border-color: #3f281e; } #aegis-folder-modal .rounded-2xl { background: #33211a; } #aegis-folder-modal p, #aegis-folder-modal .truncate + .truncate { color: #d9b9a5; }
+            #view-settings h2, #view-settings .text-sm, #app-updates h3 { color: #fbeadb; } #view-settings h2 + p, #view-settings .text-xs:not(button), #app-updates p { color: #d9b9a5; }
+            #view-settings > div:last-child { background: #241813; } #view-settings > div > *, #view-settings #app-updates, #view-settings #app-updates .app-card { border-color: #3f281e; }
+        }
         /* Hide scrollbars cleanly */
         .no-scrollbar::-webkit-scrollbar {
             display: none;
@@ -649,8 +670,8 @@
         <!-- ================= LAUNCHER SETTINGS VIEW ================= -->
         <section id="view-settings" class="hidden max-w-3xl">
             <div class="mb-6">
-                <h2 class="text-lg font-bold text-slate-900">Launcher Settings</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Configure updates, Cloudflare + Supabase pre-setup notes, and browser integration.</p>
+                <h2 class="text-lg font-bold text-slate-900">Settings</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Updates, your apps and the browser.</p>
             </div>
             <div class="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-100 overflow-hidden">
                 <div class="p-5 flex items-center justify-between gap-4">
@@ -683,8 +704,8 @@
                 <div id="app-updates" hidden></div>
                 <div class="p-5 flex items-center justify-between gap-4">
                     <div>
-                        <div class="text-sm font-semibold text-slate-900">Open web apps inside built-in browser</div>
-                        <div class="text-xs text-slate-500 mt-0.5">Keep Talio Enterprise Suite and cloud portals inside the launcher.</div>
+                        <div class="text-sm font-semibold text-slate-900">Open web apps in Horizon</div>
+                        <div class="text-xs text-slate-500 mt-0.5">Otherwise they open in the default browser of this Mac.</div>
                     </div>
                     <label class="ac-toggle relative inline-flex items-center cursor-pointer">
                         <input id="open-in-browser-toggle" type="checkbox" checked class="sr-only" onchange="toggleOpenInBuiltInBrowser(this.checked)" />
@@ -693,7 +714,7 @@
                         </div>
                     </label>
                 </div>
-                <div class="p-5 flex items-center justify-between gap-4">
+                <div id="row-vpn" class="p-5 flex items-center justify-between gap-4">
                     <div>
                         <div class="text-sm font-semibold text-slate-900">Company VPN (Demo)</div>
                         <div class="text-xs text-slate-500 mt-0.5">Turns the VPN demo on or off. It does not create a tunnel or encrypt your traffic.</div>
@@ -707,7 +728,7 @@
                 </div>
 
                 <!-- Evening Fill-In Notes (Non-Secret Pre-Setup Metadata) -->
-                <div class="p-5 space-y-3 bg-slate-50/60">
+                <div id="row-notes" class="p-5 space-y-3 bg-slate-50/60">
                     <div class="flex items-center justify-between gap-2">
                         <div>
                             <div class="text-sm font-semibold text-slate-900">Cloudflare & Supabase Pre-Setup Notes</div>
@@ -743,7 +764,7 @@
 
                 <div class="p-5 flex items-center justify-between gap-4">
                     <div>
-                        <div class="text-sm font-semibold text-slate-900">Full Browser Settings</div>
+                        <div class="text-sm font-semibold text-slate-900">Browser settings</div>
                         <div class="text-xs text-slate-500 mt-0.5">Open the Edge-style settings modal for profiles, passwords, privacy, and themes.</div>
                     </div>
                     <button onclick="openBrowserSettingsModal()" class="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">Open</button>

@@ -116,6 +116,14 @@ const divider = h('div', { class: 'divider', hidden: true }), progress = h('div'
 stage.append(divider, progress);
 
 // ---------- pop-up menus and dialogs ----------
+native.on('download-only', ({ guest }) => { const t = tabs.find(t => t.wcId === guest || (t.view && !t.wcId && (() => { try { return t.view.getWebContentsId() === guest; } catch { return false; } })())); if (!t || gate) return; if (t.typed || tabs.length < 2) go('talio://newtab', t); else closeTab(t.id, true); });
+const siteLogins = new Map();
+native.on('site-login', async (q) => {
+    const t = tabs.find(t => t.view && (() => { try { return t.view.getWebContentsId() === q.guest; } catch { return false; } })()); if (t && t.id !== activeId) select(t.id); showBrowser();
+    const r = await ask({ title: `Sign in to ${q.host}`, text: q.proxy ? 'Your network asks for a name and password.' : q.plain ? 'This connection is not encrypted. Others on the network could read the password.' : 'This site or device asks for a name and password.', fields: [{ name: 'name', label: 'Name', required: false }, { name: 'password', label: 'Password', type: 'password', required: false }], ok: 'Sign in', shown: (close) => siteLogins.set(q.id, close) });
+    siteLogins.delete(q.id); native.call('site-login-answer', { id: q.id, ...(r || {}) });
+});
+native.on('site-login-gone', ({ id }) => siteLogins.get(id)?.(null));
 let popup = null;
 function closePopup() { popup?.remove(); popup = null; }
 function openPopup(anchor, content, cls = '') {
@@ -133,14 +141,14 @@ const line = () => h('hr');
 root.addEventListener('pointerdown', (e) => { if (popup && !popup.contains(e.target)) closePopup(); if (!omni.contains(e.target)) hideSuggest(); }, true);
 window.addEventListener('blur', () => { hideSuggest(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closePopup(); hideSuggest(); } });
-function ask({ title, text, fields = [], ok = 'Save', cancel = 'Cancel' }) {
+function ask({ title, text, fields = [], ok = 'Save', cancel = 'Cancel', shown }) {
     return new Promise((resolve) => {
         const form = h('form', { class: 'dlg', onsubmit: (e) => { e.preventDefault(); done(Object.fromEntries(new FormData(form))); } }, h('h3', {}, title), text && h('p', {}, text),
             fields.map(f => h('label', {}, h('span', {}, f.label), f.options ? h('select', { name: f.name }, f.options.map(([v, l]) => h('option', { value: v, selected: v === f.value }, l))) : h('input', { name: f.name, type: f.type || 'text', autocomplete: 'off', value: f.value || '', required: f.required !== false }))),
             h('div', { class: 'row' }, h('button', { type: 'button', class: 'b', onclick: () => done(null) }, cancel), h('button', { type: 'submit', class: 'b main' }, ok)));
         const shade = h('div', { class: 'shade', onkeydown: (e) => { if (e.key === 'Escape') done(null); } }, form);
         const done = (value) => { shade.remove(); resolve(value); };
-        document.body.append(shade);
+        document.body.append(shade); shown?.(done);
         (form.querySelector('input') || form.querySelector('.main')).focus();
     });
 }
@@ -203,13 +211,21 @@ function changed(tab) { draw(); if (tab.id === activeId) syncBar(); persist(); }
 function go(url, tab = active()) {
     if (!tab) return newTab(url);
     clearError(tab); closeReader(tab);
-    if (isPage(url) || !tab.view) { unmount(tab); Object.assign(tab, { url, title: PAGES[url.slice(8)] || hostOf(url) || url, icon: null, iconFrom: null }); mount(tab); }
+    if (isPage(url) || !tab.view) { tab.typed = tab.url === 'talio://newtab'; unmount(tab); Object.assign(tab, { url, title: PAGES[url.slice(8)] || hostOf(url) || url, icon: null, iconFrom: null }); mount(tab); }
     else { tab.url = url; tab.view.src = url; tab.view.focus(); }
     layout(); changed(tab);
 }
-function closeTab(id) {
+let leaving = Promise.resolve();
+function closeTab(id, sure) {
     const tab = byId(id), at = tabs.indexOf(tab);
     if (!tab) return;
+    if (!sure && tab.view && tab.wcId && !tab.error) { // one question at a time
+        leaving = leaving.then(async () => {
+            if (!byId(id)) return;
+            if (await native.call('unsaved', { guest: tab.wcId }).catch(() => false)) { if (!byId(id)) return; select(id); if (!await ask({ title: 'Leave without saving?', text: `Unfinished work in "${tab.title}" will be lost.`, ok: 'Leave', cancel: 'Stay' })) return; }
+            closeTab(id, true);
+        }); return;
+    }
     if (!isPage(tab.url)) closed = [{ url: tab.url, title: tab.title, icon: tab.icon, time: Date.now() }, ...closed].slice(0, 25);
     const partner = pairOf(id); pairs = pairs.filter(p => p !== partner);
     unmount(tab); tabs.splice(at, 1);
@@ -237,14 +253,15 @@ async function newGroup(tab) {
     if (!r) return;
     const g = { id: uid(), name: r.name.trim(), color: r.color, collapsed: false }; groups.push(g); setGroup(tab, g.id);
 }
-function sleepTab(tab) { if (tab.view && !shown().includes(tab.id)) { unmount(tab); tab.asleep = true; draw(); } }
+async function sleepTab(tab) { if (tab.view && tab.wcId && await native.call('unsaved', { guest: tab.wcId }).catch(() => true)) return; if (tab.view && !shown().includes(tab.id)) { unmount(tab); tab.asleep = true; draw(); } }
 setInterval(() => {
     const limit = S().sleep; if (!limit) return;
     for (const t of tabs) if (t.view && !t.audible && !t.pinned && !t.user && /* sleeping would sign them out */ !shown().includes(t.id) && Date.now() - t.used > limit * 60000) sleepTab(t);
 }, 60000);
 
 // ---------- drawing the tab strip ----------
-let drawQueued = false;
+let drawQueued = false, shownTab = null;
+strip.addEventListener('wheel', (e) => { if (!e.deltaX && e.deltaY) strip.scrollLeft += e.deltaY; }, { passive: true });
 function draw() { if (drawQueued) return; drawQueued = true; requestAnimationFrame(() => { drawQueued = false; drawNow(); }); }
 function drawNow() {
     if (drag) return;
@@ -255,11 +272,11 @@ function drawNow() {
         if (g && !seen.has(g.id)) { seen.add(g.id); parts.push(groupChip(g)); }
         if (!g?.collapsed) parts.push(tabEl(t, g));
     }
-    const scroll = box.scrollTop;
+    const scroll = box.scrollTop, left = strip.scrollLeft;
     strip.replaceChildren(...(vertical ? [] : parts));
     side.replaceChildren(...(vertical ? [h('div', { class: 'side-top' }, btn('side', S().narrow ? 'Widen tabs' : 'Narrow tabs', () => setSetting('narrow', !S().narrow)), btn('plus', 'New tab', () => run('new-tab'))), ...parts] : []));
     box.scrollTop = scroll;
-    box.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (shownTab !== activeId) { shownTab = activeId; box.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else strip.scrollLeft = left;
     const space = spaces.find(s => s.id === spaceId);
     spaceBtn.replaceChildren(h('i', { class: 'dot', style: { background: COLORS[space.color] } }), space.name, icon('down'));
 }
@@ -490,6 +507,7 @@ function showError(tab, e) {
     tab.error = h('div', { class: 'page err' }, h('div', {}, icon('warn'), h('h2', {}, cert ? 'This site is not safe to open' : offline ? 'You are offline' : 'This page could not be opened'),
         h('p', {}, cert ? `The security certificate for ${hostOf(url)} is not valid. Someone could be trying to intercept your connection, so Horizon blocked it.` : offline ? 'Check your internet connection and try again.' : `${hostOf(url)} did not load. Check the address or try again.`), h('code', {}, e.error || ''),
         h('div', { class: 'row' }, h('button', { type: 'button', class: 'b main', onclick: () => go(url, tab) }, 'Try again'), !cert && url.startsWith('https:') && /^ERR_(CONNECTION_|SSL_|TIMED_OUT|TOO_MANY_REDIRECTS)/.test(e.error) && h('button', { type: 'button', class: 'b', onclick: async () => { await native.call('allow-plain', { url }); go(url.replace(/^https/, 'http'), tab); } }, 'Try without encryption'))));
+    if (cert) native.call('can-allow-cert', { url }).then(near => { if (near && tab.error) tab.error.firstElementChild.append(h('div', { class: 'near' }, h('p', {}, 'This address is on your own network. Routers, switches and scanners often make their own certificate. Open it only if you know this device.'), h('button', { type: 'button', class: 'b', onclick: async () => { if (await native.call('allow-cert', { url })) go(url, tab); } }, 'Open anyway'))); });
     stage.append(tab.error); tab.title = hostOf(url) || 'Error'; layout(); changed(tab);
 }
 function showDanger(tab, url) {
@@ -538,7 +556,7 @@ function downloadsMenu() { openPopup(dlBtn, [downloadRows(5), dlFoot()], 'dl'); 
 native.on('permission', async ({ id, guest, origin, kinds }) => {
     let t; for (let i = 0; i < 50 && !(t = tabs.find(x => x.wcId === guest)); i++) await new Promise(r => setTimeout(r, 100)); // the page may still be starting
     if (!t) return native.call('permission-answer', { id, allow: false });
-    const names = { camera: 'use your camera', microphone: 'use your microphone', notifications: 'show notifications', 'clipboard-read': 'read your clipboard', 'display-capture': 'share your screen' };
+    const names = { geolocation: 'know your location', camera: 'use your camera', microphone: 'use your microphone', notifications: 'show notifications', 'clipboard-read': 'read your clipboard', 'display-capture': 'share your screen' };
     const answer = (allow, remember) => { el.remove(); t.ask = t.ask?.filter(a => a !== el); native.call('permission-answer', { id, allow, remember }); };
     const el = h('div', { class: 'perm', 'data-req': String(id) }, h('b', {}, origin.replace(/^https?:\/\//, '')), h('p', {}, `wants to ${kinds.map(k => names[k]).join(' and ')}`), h('div', { class: 'row' }, h('button', { type: 'button', class: 'b', onclick: () => answer(false, true) }, 'Block'), h('button', { type: 'button', class: 'b', onclick: () => answer(true, false) }, 'Allow once'), h('button', { type: 'button', class: 'b main', onclick: () => answer(true, true) }, PRIVATE ? 'Allow' : 'Always allow')));
     (t.ask ||= []).push(el); stage.append(el); layout();
@@ -808,7 +826,7 @@ function openGate() {
         gate = h('div', { class: 'cover' }, h('div', { class: 'logo' }), h('h2', {}, 'Sign in to Talio'), h('p', {}, 'Sign in in the main window.'), h('button', { type: 'button', class: 'b main', onclick: () => native.call('show-main') }, 'Go to sign-in'));
         document.body.append(gate); return;
     }
-    signingOut = false;
+    signingOut = false; native.call('last-person', { user: load('person') });
     root.classList.add('gate'); baseSwitch('browser'); before = activeId; made = null; const have = suiteTab(); if (have) select(have.id); else made = newTab(HOME);
     const guest = () => suiteTab()?.wcId;
     login = window.horizonSignIn({ h, load, save, reveal, recheck: gateCheck, native: { call: async (name, arg) => {
@@ -826,13 +844,21 @@ function reveal(on) { if (!gate || KIND !== 'main') return; const show = on !== 
 async function gateCheck() { if (!gate || KIND !== 'main') return; const online = await login.check(), t = suiteTab(); if (online && gate && (t?.error || (t?.view && !isSuite(t.url)))) go(HOME, t); if (online === false) reveal(null); }
 native.on('signin-state', (s) => {
     if (s.door && login) entered = s.door; if (gate && login && s.guest === suiteTab()?.wcId) login.state(s); });
+// Favorites, history, tabs and zoom belong to one person. Somebody else's are put away and come back when they sign in.
+function swapPerson(from, to) {
+    for (const name of ['bookmarks', 'history', 'zoom', 'session', 'shortcuts']) {
+        const now = localStorage.getItem(KEY + name); localStorage.removeItem(KEY + name); delete memory[name];
+        try { if (now !== null) localStorage.setItem(`talio_of_${from}_${name}`, now); const had = localStorage.getItem(`talio_of_${to}_${name}`); if (had !== null) { localStorage.setItem(KEY + name, had); localStorage.removeItem(`talio_of_${to}_${name}`); } } catch { /* no room: it is forgotten, never shown to somebody else */ }
+    }
+    spaces = [{ id: 'personal', name: 'Personal', color: 'orange', saved: null }]; spaceId = 'personal'; drawBar(); drawStar();
+}
 async function closeGate() {
     if (!gate) return;
     if (person.online && KIND === 'main') { const k = load('signin') || {}; save('signin', { ...k, doors: entered === 'central' && k.user ? { [k.user.toLowerCase()]: 'central' } : {} }); }
     quiet(false); gateBar?.remove(); gateBar = null; login = null; gate.remove(); gate = null; root.classList.remove('gate', 'revealed'); document.body.classList.remove('signed-out');
     if (KIND !== 'main') return;
     const last = load('person'); save('person', person.user);
-    if (last && last !== person.user) { const keep = suiteTab() || newTab('talio://newtab', { background: true }); for (const t of tabs.filter(t => t !== keep)) unmount(t); tabs = [keep]; pairs = []; groups = []; closed = []; select(keep.id); } // another person: do not show the tabs of the one before
+    if (last && last !== person.user) { swapPerson(last, person.user); const keep = suiteTab() || newTab('talio://newtab', { background: true }); for (const t of tabs.filter(t => t !== keep)) unmount(t); tabs = [keep]; pairs = []; groups = []; closed = []; select(keep.id); } // another person: do not show the tabs of the one before
     if (!person.online && made && tabs.includes(made)) { unmount(made); tabs = tabs.filter(t => t !== made); }
     native.call('update-state').then(u => { if (u) { update = u; drawUpdate(); } });
     window.switchTab('apps'); if (!tabs.length) firstTab(); else if (!person.online && byId(before)) select(before); showToast(`Welcome, ${person.name}`); findMacApps();
@@ -885,7 +911,7 @@ document.getElementById('account-btn')?.before(pill);
 async function restart() { if (await ask({ title: `Update to Horizon ${update.version}`, text: 'Horizon closes and opens again in a few seconds. Save your work in Talio Enterprise first. You then sign in again.', ok: 'Restart now', cancel: 'Later' })) native.call('restart-to-update'); }
 function drawUpdate() {
     if (!update) return; const u = update, line = document.getElementById('update-status-text'), go = document.getElementById('update-launcher-btn'), look = document.getElementById('check-updates-btn'), auto = document.getElementById('auto-update-toggle'), again = document.getElementById('update-last-checked');
-    const say = { checking: 'Checking...', downloading: `Downloading ${u.version}: ${u.percent}%`, preparing: `Checking ${u.version}...`, ready: `Version ${u.version} is ready. It is put in place when Horizon closes.`, manual: `Version ${u.version} is out. Horizon cannot replace itself here, so download it from the releases page.`, latest: 'You have the newest version.', error: u.message, idle: u.message || '' }[u.state] || '';
+    const say = { checking: 'Checking...', downloading: `Downloading ${u.version}: ${u.percent}%`, preparing: `Checking ${u.version}...`, ready: `Version ${u.version} is ready. It is put in place when Horizon closes.`, manual: `Version ${u.version} is out. Horizon cannot replace itself here, so download it from the releases page.`, latest: 'You have the newest version.', error: u.message, idle: /^The last update/.test(u.message) ? u.message : '' }[u.state] || '';
     if (line) line.textContent = `Version ${u.current}${say ? ` \u00b7 ${say}` : ''}`; if (again) again.hidden = true; if (auto) auto.checked = S().autoUpdate;
     if (go) { go.hidden = u.state !== 'ready'; go.style.display = u.state === 'ready' ? '' : 'none'; go.textContent = `Restart to update (${u.version})`; } if (look) { look.disabled = ['checking', 'downloading', 'preparing'].includes(u.state); look.textContent = 'Check for updates'; }
     pill.hidden = !['ready', 'manual'].includes(u.state); pill.textContent = u.state === 'ready' ? `Update ready \u00b7 Restart` : `New version ${u.version}`;

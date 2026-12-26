@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ClipboardItem, Menu, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, protocol, session, shell, systemPreferences, webContents } = require('electron');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const safety = require('./safety.js');
@@ -37,6 +38,24 @@ function writeJson(name, value) {
     try { fs.writeFileSync(dataFile(name), JSON.stringify(value), { mode: 0o600 }); } catch { /* disk full or read-only */ }
 }
 
+// ---------- each person has their own passwords, site permissions and download list ----------
+let people = { last: '', owner: '' }; // owner: the person whose files were there before Horizon kept them apart
+const fileOf = (name, user) => !user || user === people.owner ? name : name.replace(/(\.\w+)$/, `-${crypto.createHash('sha256').update(user).digest('hex').slice(0, 16)}$1`);
+function openFilesOf(user) {
+    vault.start(dataFile(fileOf('passwords.bin', user))); waitingLogins.clear(); unlockedUntil = 0;
+    permissions = readJson(fileOf('permissions.json', user), {});
+    downloads.clear(); for (const d of readJson(fileOf('downloads.json', user), [])) downloads.set(d.id, { ...d, state: d.state === 'progressing' ? 'interrupted' : d.state, paused: false });
+}
+async function switchPerson(user) { // somebody else signs in: nothing of the person before may be left open
+    for (const entry of [...windows.values()]) if (entry.kind !== 'main') entry.win.destroy();
+    for (const c of webContents.getAllWebContents()) if (c.getType() === 'webview' && normalOrigin(c.getURL()) !== SUITE) c.loadURL('about:blank').catch(() => {});
+    for (const item of liveItems.values()) item.cancel();
+    const ses = session.fromPartition(PARTITION);
+    await ses.clearData({ excludeOrigins: [SUITE] }); await ses.clearAuthCache(); // website sign-ins, cookies and cache
+    allowedDanger.clear(); allowedPlain.clear(); allowedCert.clear();
+    people.last = user; writeJson('people.json', people); openFilesOf(user);
+}
+
 // ---------- windows ----------
 function ownerOf(contents) {
     return windows.get(contents?.hostWebContents?.id) || null;
@@ -47,6 +66,18 @@ function sendTo(entry, channel, data) {
 function focusedEntry() {
     const win = BrowserWindow.getFocusedWindow();
     return (win && windows.get(win.webContents.id)) || null;
+}
+
+// A page says that it has unfinished work by answering its own "beforeunload" event, as in every browser
+const UNSAVED = `navigator.userActivation.hasBeenActive && (() => { const e = document.createEvent('BeforeUnloadEvent'); e.initEvent('beforeunload', false, true); window.dispatchEvent(e); return e.defaultPrevented || (typeof e.returnValue === 'string' && e.returnValue !== ''); })()`;
+let quitting = false; app.on('before-quit', () => { quitting = true; });
+const guestsOf = (entry) => webContents.getAllWebContents().filter(c => c.getType() === 'webview' && ownerOf(c) === entry && isWeb(c.getURL()));
+const unsaved = (contents) => Promise.race([contents.executeJavaScript(UNSAVED).then(v => v === true, () => false), new Promise(r => setTimeout(r, 1000, false))]);
+async function mayLeave(entry) {
+    const pages = guestsOf(entry), answers = await Promise.all(pages.map(unsaved)), found = pages.filter((_p, i) => answers[i]);
+    if (!found.length) return true;
+    const { response } = await dialog.showMessageBox(entry.win, { type: 'warning', message: 'Leave without saving?', detail: `Unfinished work will be lost in: ${found.map(c => c.getTitle().slice(0, 60)).join(', ')}`, buttons: ['Stay', 'Leave'], defaultId: 0, cancelId: 0 });
+    return response === 1;
 }
 
 function createWindow({ kind = 'main', url = '' } = {}) {
@@ -76,6 +107,13 @@ function createWindow({ kind = 'main', url = '' } = {}) {
         }
     });
     win.on('page-title-updated', (event) => event.preventDefault());
+    win.on('close', async (event) => { // unfinished work in a page: ask first
+        if (entry.sure || !person || !guestsOf(entry).length) return;
+        event.preventDefault(); if (entry.asking) return;
+        entry.asking = true; const go = await mayLeave(entry); entry.asking = false;
+        if (!go) { quitting = false; return; }
+        entry.sure = true; if (quitting) app.quit(); else win.close();
+    });
 
     win.webContents.on('will-navigate', (event) => event.preventDefault());
     win.webContents.setWindowOpenHandler(({ url: target }) => {
@@ -105,6 +143,7 @@ function setupGuest(contents, entry) {
         return { action: 'deny' };
     });
     contents.on('did-create-window', (child) => {
+        popups.add(child); child.once('closed', () => popups.delete(child));
         child.webContents.on('page-title-updated', () => {
             let host = ''; try { host = new URL(child.webContents.getURL()).host; } catch { /* blank */ }
             child.setTitle(host ? `${host} - ${child.webContents.getTitle()}` : 'Horizon Browser');
@@ -196,7 +235,7 @@ function downloadsChanged(now) {
     const push = () => {
         downloadTimer = null;
         for (const entry of windows.values()) sendTo(entry, 'downloads', visibleDownloads(entry));
-        writeJson('downloads.json', [...downloads.values()].filter(d => !d.isPrivate).slice(-200));
+        writeJson(fileOf('downloads.json', people.last), [...downloads.values()].filter(d => !d.isPrivate).slice(-200));
     };
     if (now) { clearTimeout(downloadTimer); push(); } else downloadTimer ??= setTimeout(push, 300);
 }
@@ -211,6 +250,30 @@ const topUrl = (details) => { try { return details.frame?.top?.url || ''; } catc
 const siteOf = (host) => host.split('.').slice(-2).join('.');
 const allowedPlain = new Map(); // partition -> sites opened without encryption on request
 const isLocal = (host) => /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/.test(host) || /\.(local|test|internal)$/.test(host) || !host.includes('.');
+// A router or switch makes its own certificate. On the own network the person may open it anyway, until Horizon is closed;
+// if the device then shows another certificate, it is blocked again. On the internet a bad certificate is always blocked.
+const allowedCert = new Map(), seenCert = new Map(); // host:port -> fingerprint
+const hostPort = (url) => { try { const u = new URL(url); return `${u.hostname}:${u.port || 443}`; } catch { return ''; } };
+const nearIp = (ip) => /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd][0-9a-f]{2}:|fe80:)/i.test(ip);
+async function isNear(url) {
+    const host = hostName(url).replace(/^\[|\]$/g, ''); if (nearIp(host) || host === 'localhost') return true;
+    if (/^[\d.]+$/.test(host) || host.includes(':')) return false;
+    try { const { endpoints } = await session.fromPartition(PARTITION).resolveHost(host); return endpoints.length > 0 && endpoints.every(e => nearIp(e.address)); } catch { return false; }
+}
+app.on('certificate-error', (event, _contents, url, _error, certificate, done) => {
+    const at = hostPort(url); seenCert.set(at, certificate.fingerprint);
+    if (allowedCert.get(at) === certificate.fingerprint) { event.preventDefault(); done(true); }
+});
+// Sites and devices that ask for a name and password in a window
+const siteLogins = new Map(); let nextLogin = 1;
+app.on('login', (event, contents, details, info, done) => {
+    event.preventDefault();
+    const entry = ownerOf(contents); if (!entry || !person) return done();
+    const id = nextLogin++; siteLogins.set(id, { done, entry });
+    const drop = () => { if (siteLogins.delete(id)) { done(); sendTo(entry, 'site-login-gone', { id }); } };
+    contents.once('destroyed', drop);
+    sendTo(entry, 'site-login', { id, guest: contents.id, host: `${info.host}${[80, 443].includes(info.port) ? '' : `:${info.port}`}`, proxy: info.isProxy, plain: !info.isProxy && !String(details.url).startsWith('https:') });
+});
 const allowedDanger = new Map(); // partition -> sites the person chose to open anyway
 
 function configureSession(ses, isPrivate) {
@@ -218,7 +281,8 @@ function configureSession(ses, isPrivate) {
     configured.add(ses);
     const partition = isPrivate ? `private-${privateCount}` : PARTITION;
 
-    ses.on('will-download', (_event, item) => {
+    ses.on('will-download', (_event, item, contents) => {
+        if (contents && !contents.isDestroyed() && ['', 'about:blank'].includes(contents.getURL())) sendTo(ownerOf(contents), 'download-only', { guest: contents.id }); // the tab was only opened for this file
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         const ask = askPathFor.delete(item.getURL()) || prefs.askDownload;
         if (!ask) item.setSavePath(freePath(item.getFilename()));
@@ -271,7 +335,7 @@ function configureSession(ses, isPrivate) {
 }
 
 const AUTO_ALLOW = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock']);
-const ASKABLE = new Set(['camera', 'microphone', 'notifications', 'clipboard-read', 'display-capture']);
+const ASKABLE = new Set(['camera', 'microphone', 'notifications', 'clipboard-read', 'display-capture', 'geolocation']);
 let permissions = {};
 const waiting = new Map();
 let nextRequest = 1;
@@ -299,7 +363,7 @@ async function askPermission(contents, permission, done, details, isPrivate) {
         allow = answer.allow === true;
         if (answer.remember && !isPrivate) {
             permissions[origin] = { ...permissions[origin], ...Object.fromEntries(kinds.map(k => [k, allow])) };
-            writeJson('permissions.json', permissions);
+            writeJson(fileOf('permissions.json', people.last), permissions);
         }
     }
     if (allow && isMac) for (const kind of kinds) if (kind === 'camera' || kind === 'microphone') allow = (await systemPreferences.askForMediaAccess(kind)) && allow;
@@ -307,7 +371,7 @@ async function askPermission(contents, permission, done, details, isPrivate) {
 }
 
 // ---------- requests from the launcher page ----------
-const BEFORE_SIGN_IN = new Set(['lock-state', 'unlock-app', 'set-prefs', 'ready', 'close-window', 'favicon', 'permission-answer', 'answer-password', 'fill-password', 'account', 'person', 'offline-sign-in', 'show-main', 'suite-do']);
+const BEFORE_SIGN_IN = new Set(['lock-state', 'unlock-app', 'set-prefs', 'ready', 'close-window', 'favicon', 'permission-answer', 'last-person', 'account', 'person', 'offline-sign-in', 'show-main', 'suite-do']);
 function handle(name, fn) {
     ipcMain.handle(name, (event, arg) => {
         const entry = windows.get(event.sender.id);
@@ -337,6 +401,9 @@ handle('set-prefs', (_e, next) => {
     if ([0, 5, 15, 30].includes(next.lock)) prefs.lock = next.lock;
     if (['system', 'light', 'dark'].includes(next.theme)) nativeTheme.themeSource = prefs.theme = next.theme;
 });
+handle('can-allow-cert', (_e, { url }) => isNear(String(url)));
+handle('allow-cert', async (_e, { url }) => { const at = hostPort(url), seen = seenCert.get(at); if (!seen || !await isNear(url)) return false; allowedCert.set(at, seen); return true; });
+handle('site-login-answer', (entry, { id, name, password }) => { const w = siteLogins.get(id); if (w?.entry !== entry) return; siteLogins.delete(id); if (typeof name === 'string') w.done(name.slice(0, 500), String(password || '').slice(0, 2000)); else w.done(); });
 handle('clear-browsing-data', async (entry, { cookies, cache, origin }) => {
     const ses = session.fromPartition(entry.partition);
     if (cookies) await ses.clearStorageData(origin ? { origin: normalOrigin(origin) } : undefined);
@@ -415,7 +482,7 @@ handle('permission-answer', (entry, { id, allow, remember }) => {
     if (request?.sender === entry.win.webContents.id) request.resolve({ allow: allow === true, remember: remember === true });
 });
 handle('permissions', () => permissions);
-handle('forget-permission', (_e, { origin }) => { delete permissions[origin]; writeJson('permissions.json', permissions); return permissions; });
+handle('forget-permission', (_e, { origin }) => { delete permissions[origin]; writeJson(fileOf('permissions.json', people.last), permissions); return permissions; });
 handle('default-browser', (_e, { set }) => {
     if (set) { app.setAsDefaultProtocolClient('http'); app.setAsDefaultProtocolClient('https'); }
     return app.isDefaultProtocolClient('https');
@@ -466,7 +533,7 @@ function guestEvent(event) {
 }
 ipcMain.on('guest-field', (event, field) => {
     const from = guestEvent(event);
-    if (!from) return;
+    if (!from || !person) return; // saved passwords are for the person who signed in
     const accounts = vault.forOrigin(from.origin).map(({ id, username }) => ({ id, username }));
     const fresh = field?.fresh === true && prefs.passwords && !from.entry.isPrivate;
     if (accounts.length || fresh) sendTo(from.entry, 'login-field', { guest: from.guest, accounts, fresh, x: Number(field.x) || 0, y: Number(field.y) || 0 });
@@ -488,8 +555,14 @@ ipcMain.on('guest-suite-lost', (event, name) => { const from = suiteEvent(event)
 ipcMain.on('guest-suite-forget', (event) => offline.forget(event.sender.id));
 // Nothing in the launcher can be used until somebody signs in with a Talio account, each time Horizon is opened.
 let person = null; // { name, user, online }; kept in memory only
-function setPerson(next) {
+let wanted = null; const popups = new Set();
+async function setPerson(next) {
+    if (next && wanted?.user === next.user && wanted.online === next.online && wanted.name === next.name) return; // already busy with it
+    wanted = next;
     if (person?.user === next?.user && person?.online === next?.online && person?.name === next?.name) return;
+    if (next && !people.last) { people = { last: next.user, owner: people.owner || next.user }; writeJson('people.json', people); }
+    if (next && people.last !== next.user) { person = null; await switchPerson(next.user); if (wanted !== next) return; }
+    if (!next) for (const win of popups) win.destroy(); // windows that websites opened
     person = next;
     for (const entry of windows.values()) sendTo(entry, 'person', person);
 }
@@ -503,6 +576,7 @@ setInterval(() => {
     if (idle >= IDLE) { warned = false; tellAll('idle', { out: true }); return setPerson(null); }
     if ((idle >= IDLE - 60) !== warned) { warned = !warned; tellAll('idle', { warn: warned }); }
 }, 10000);
+handle('last-person', (_e, { user }) => { if (!people.last && typeof user === 'string' && user) { people = { last: user.slice(0, 200), owner: user.slice(0, 200) }; writeJson('people.json', people); } });
 handle('account', async () => { // is Talio Enterprise reachable? If not, who can sign in here?
     let online = false; // any answer counts: the encrypted connection proves it came from Talio Enterprise, not from a Wi-Fi sign-in page
     try { await session.fromPartition(PARTITION).fetch(`${SUITE}/`, { method: 'HEAD', cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(4000) }); online = true; } catch (error) { online = /redirect/i.test(String(error)); }
@@ -534,7 +608,12 @@ handle('get-mac-app', async (_e, { name }) => {
 });
 handle('update-state', () => updates.status());
 handle('check-update', () => updates.check(true));
-handle('restart-to-update', () => { if (updates.install(true)) app.quit(); });
+handle('restart-to-update', async () => {
+    for (const entry of windows.values()) if (!await mayLeave(entry)) return;
+    for (const entry of windows.values()) entry.sure = true;
+    if (updates.install(true)) app.quit();
+});
+handle('unsaved', (entry, { guest }) => { const c = guestOf(entry, guest); return c ? unsaved(c) : false; });
 app.on('will-quit', () => { if (prefs.autoUpdate) updates.install(false); });
 handle('cancel-mac-app', (_e, { name }) => talioApps.cancel(name));
 const localApp = async () => { try { await session.fromPartition(PARTITION).fetch('http://127.0.0.1:8765/', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(2000) }); return true; } catch { return false; } };
@@ -562,7 +641,7 @@ handle('show-main', () => { const main = [...windows.values()].find(w => w.kind 
 handle('offline-sign-in', async (entry, { username, password }) => {
     if (!prefs.offline || entry.isPrivate) return { ok: false };
     const r = await offline.check(username, password);
-    if (r.ok) setPerson({ name: r.name, user: r.user, online: false });
+    if (r.ok) await setPerson({ name: r.name, user: r.user, online: false });
     return r;
 });
 ipcMain.on('guest-typing', (event) => sendTo(ownerOf(event.sender), 'login-done', {}));
@@ -679,13 +758,13 @@ app.on('web-contents-created', (_event, contents) => {
 
 app.whenReady().then(() => {
     session.defaultSession.protocol.handle('talio-app', serveLauncher);
-    permissions = readJson('permissions.json', {});
-    for (const d of readJson('downloads.json', [])) downloads.set(d.id, { ...d, state: d.state === 'progressing' ? 'interrupted' : d.state, paused: false });
+    people = { ...people, ...readJson('people.json', {}) }; openFilesOf(people.last);
     session.defaultSession.setPermissionRequestHandler((_c, permission, done) => done(AUTO_ALLOW.has(permission)));
     session.defaultSession.setPermissionCheckHandler((_c, permission) => AUTO_ALLOW.has(permission));
     locked = readJson('locked.json', false) === true && isMac && systemPreferences.canPromptTouchID();
+    powerMonitor.on('shutdown', () => { for (const entry of windows.values()) entry.sure = true; });
     powerMonitor.on('lock-screen', lockAll); powerMonitor.on('suspend', lockAll);
-    vault.start(dataFile('passwords.bin')); offline.start(dataFile('offline.bin'));
+    offline.start(dataFile('offline.bin'));
     safety.start({ dir: app.getPath('userData'), fetcher: (url, options) => session.defaultSession.fetch(url, options), onChange: () => { for (const entry of windows.values()) sendTo(entry, 'safety', safety.status()); } });
     talioApps.setup({ home: app.getPath('home'), book: path.join(app.getPath('userData'), 'apps.json') });
     const last = updates.start({ fetcher: (url, options) => session.defaultSession.fetch(url, options), auto: () => prefs.autoUpdate, tell: (s) => { for (const entry of windows.values()) sendTo(entry, 'update', s); } });

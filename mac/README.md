@@ -51,6 +51,9 @@ Not included: extensions and sync. Websites cannot get your location.
 - Sites without encryption open only after the person agrees, and risky downloads ask before they open.
 - Passwords are encrypted with a key in the Keychain and filled only on the site they were saved for, after Touch ID. On a Mac without Touch ID, a simple question is shown instead.
 - For sign-in without internet, the Mac keeps a one-way check of the password (scrypt), encrypted with a key in the Keychain, never the password itself. After 5 wrong tries it waits 15 minutes. An account that is closed in Talio Enterprise can still sign in offline until the 14 days end, but it opens no company data.
+- Each person who signs in has their own saved passwords, favorites, history, site permissions and download list. When somebody else signs in, website sign-ins and the cache of the person before are cleared, and their windows are closed.
+- Signing out also closes windows that websites opened. Closing a tab, a window or Horizon asks first when a page has unfinished work (not at the 15-minute sign-out).
+- A site with a bad certificate is blocked. Only for an address on the own network (a router, a switch) can the person open it anyway, for that one certificate and until Horizon is closed.
 - Horizon signs out after 15 minutes without anybody at the Mac (time asleep counts), with a warning one minute before. This also closes Talio Enterprise.
 - With the lock on, Horizon locks after 15 minutes without use, and when the Mac sleeps or locks (needs Touch ID).
 

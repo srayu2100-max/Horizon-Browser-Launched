@@ -17,6 +17,8 @@ const folders = await packager({
     extendInfo: {
         LSFileQuarantineEnabled: true, // macOS checks downloaded files before they are opened
         NSCameraUsageDescription: 'Websites you allow can use the camera.',
+        NSLocationUsageDescription: 'Websites you allow can see where you are.', NSLocationWhenInUseUsageDescription: 'Websites you allow can see where you are.',
+        NSLocalNetworkUsageDescription: 'Horizon opens routers, switches and scanners on your network.',
         NSMicrophoneUsageDescription: 'Websites you allow can use the microphone.',
         CFBundleDocumentTypes: [
             { CFBundleTypeName: 'Web page', CFBundleTypeRole: 'Viewer', LSHandlerRank: 'Alternate', LSItemContentTypes: ['public.html', 'public.xhtml'] },

@@ -15,7 +15,7 @@ function save() {
     fs.writeFileSync(`${file}.new`, safeStorage.encryptString(JSON.stringify(data)), { mode: 0o600 });
     fs.renameSync(`${file}.new`, file);
 }
-const start = (path) => { file = path; };
+const start = (path) => { file = path; data = null; state = 'closed'; };
 const status = () => { open(); return state; };
 const forOrigin = (origin) => open() ? data.items.filter(i => i.origin === origin).sort((a, b) => b.used - a.used) : [];
 const get = (id) => open() ? data.items.find(i => i.id === id) : null;
