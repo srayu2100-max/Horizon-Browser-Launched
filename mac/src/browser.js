@@ -171,7 +171,8 @@ function mount(tab) {
 }
 function unmount(tab) {
     tab.view?.remove(); tab.page?.remove(); tab.error?.remove(); tab.reader?.remove(); tab.ask?.forEach(a => a.remove());
-    Object.assign(tab, { view: null, page: null, error: null, reader: null, ask: null, wcId: null, loading: false, audible: false });
+    Object.assign(tab, { view: null, page: null, error: null, reader: null, ask: null, wcId: null, loading: false, audible: false, user: '' });
+    drawAccount();
 }
 function makeView(tab) {
     const v = tab.view = document.createElement('webview');
@@ -183,7 +184,7 @@ function makeView(tab) {
     on('did-start-loading', () => { tab.loading = true; draw(); syncBar(); });
     on('did-stop-loading', () => { tab.loading = false; draw(); syncBar(); });
     on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isInPlace) { clearError(tab); closeReader(tab); closeLogin(); } });
-    on('did-navigate', (e) => { if (e.url === 'about:blank' && tab.url !== 'about:blank') return; if (hostOf(e.url) !== hostOf(tab.iconFrom || '')) tab.icon = null; tab.url = e.url; tab.title = hostOf(e.url) || e.url; applyZoom(tab); remember(tab); changed(tab); });
+    on('did-navigate', (e) => { if (e.url === 'about:blank' && tab.url !== 'about:blank') return; if (hostOf(e.url) !== hostOf(tab.iconFrom || '')) tab.icon = null; tab.url = e.url; if (!isSuite(e.url)) { tab.user = ''; drawAccount(); } tab.title = hostOf(e.url) || e.url; applyZoom(tab); remember(tab); changed(tab); });
     on('did-navigate-in-page', (e) => { if (e.isMainFrame) { tab.url = e.url; remember(tab); changed(tab); } });
     on('page-title-updated', (e) => { tab.title = String(e.title).slice(0, 300) || hostOf(tab.url); titleHistory(tab); changed(tab); });
     on('page-favicon-updated', async (e) => { const url = tab.url, data = await native.call('favicon', { id: tab.wcId, url: String(e.favicons[0] || '') }).catch(() => null); if (data && tab.url === url) { tab.icon = data; tab.iconFrom = url; rememberIcon(tab); draw(); } });
@@ -235,7 +236,7 @@ async function newGroup(tab) {
 function sleepTab(tab) { if (tab.view && !shown().includes(tab.id)) { unmount(tab); tab.asleep = true; draw(); } }
 setInterval(() => {
     const limit = S().sleep; if (!limit) return;
-    for (const t of tabs) if (t.view && !t.audible && !t.pinned && !shown().includes(t.id) && Date.now() - t.used > limit * 60000) sleepTab(t);
+    for (const t of tabs) if (t.view && !t.audible && !t.pinned && !t.user && /* sleeping would sign them out */ !shown().includes(t.id) && Date.now() - t.used > limit * 60000) sleepTab(t);
 }, 60000);
 
 // ---------- drawing the tab strip ----------
@@ -717,7 +718,21 @@ function applySettings() {
     const s = S(); root.classList.toggle('vertical', s.vertical); root.classList.toggle('narrow', s.vertical && s.narrow); homeBtn.hidden = !s.home;
     native.call('set-prefs', { theme: s.theme, trackers: s.trackers, ads: s.ads, secure: s.secure, lock: s.lock, safe: s.safe, passwords: s.passwords, gpc: s.gpc, askDownload: s.askDownload }); drawBar(); draw(); syncBar(); refreshPages('settings'); refreshPages('newtab');
 }
-window.openInBrowser = (url) => { showBrowser(); const have = tabs.find(t => t.url === url); if (have) select(have.id); else if (active()?.url === 'talio://newtab') go(url); else newTab(url); };
+// Sign-in belongs to Talio Enterprise and lives in its tab, so the launcher always goes back to that tab.
+function isSuite(url) { try { return new URL(url).origin === new URL(HOME).origin; } catch { return false; } }
+const suiteTab = () => tabs.find(t => t.user) || tabs.find(t => isSuite(t.url));
+function drawAccount() {
+    const b = document.getElementById('account-btn'), name = tabs.find(t => t.user)?.user || '';
+    if (!b || b.dataset.user === name) return;
+    b.dataset.user = name; b.firstElementChild.textContent = name || 'Sign in';
+    b.title = name ? `Signed in to Talio Enterprise as ${name}. Click to open it or to log out.` : 'Sign in with Talio Enterprise';
+}
+native.on('suite-user', ({ guest, name }) => {
+    const tab = tabs.find(t => { try { return t.view?.getWebContentsId() === guest; } catch { return false; } });
+    if (tab) { tab.user = name; drawAccount(); }
+});
+window.openAccount = () => window.openInBrowser(HOME);
+window.openInBrowser = (url) => { showBrowser(); const have = (url === HOME && suiteTab()) || tabs.find(t => t.url === url); if (have) select(have.id); else if (active()?.url === 'talio://newtab') go(url); else newTab(url); };
 window.openBrowserSettingsModal = () => openPage('settings');
 const baseSwitch = window.switchTab;
 window.switchTab = (name) => { baseSwitch(name); if (name === 'browser') { const t = active(); if (t) { for (const id of shown()) mount(byId(id)); layout(); } } else closePopup(); };

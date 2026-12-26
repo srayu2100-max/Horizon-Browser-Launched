@@ -66,3 +66,5 @@
 @media (prefers-reduced-motion: reduce) { #view-browser .progress, #view-browser .spin { animation-duration:3s; } }
 .cover { position:fixed; inset:0; z-index:200; background:#0f172a; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; font-size:14px; } .cover .logo { width:64px; height:64px; border-radius:18px; background:#f97316; font-weight:900; font-size:36px; display:grid; place-items:center; margin-bottom:12px; } .cover h2 { font-size:22px; font-weight:800; } .cover p { color:#cbd5e1; margin-bottom:12px; } .cover .b { background:#c2410c; border-radius:10px; padding:9px 22px; font-weight:600; }
 body.locked > :not(.cover) { visibility:hidden !important; } body.locked #view-browser :is(webview,.page) { visibility:hidden !important; pointer-events:none !important; }
+#account-btn[data-user]:not([data-user=""]){background:#ecfdf5;color:#047857;box-shadow:inset 0 0 0 1px #a7f3d0}
+#account-btn[data-user]:not([data-user=""]):hover{background:#d1fae5}

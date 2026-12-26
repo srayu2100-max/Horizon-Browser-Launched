@@ -95,6 +95,8 @@
                     </button>
                 </div>
                 </div>
+                <!-- Sign in with Talio Enterprise (the Mac app also shows who is signed in) -->
+                <button id="account-btn" onclick="openAccount()" title="Sign in with Talio Enterprise" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition max-w-[11rem]"><span class="truncate">Sign in</span></button>
             </div>
         </div>
     </header>
@@ -1967,6 +1969,11 @@
                 document.exitFullscreen().catch(() => {});
             }
             switchTab('apps');
+        }
+
+        // Signing in happens on Talio Enterprise's own page. The launcher never sees or keeps the password.
+        function openAccount() {
+            window.open('https://talioenterprisesuite.cloud/', '_blank', 'noopener');
         }
 
         function openInBrowser(url, title) {

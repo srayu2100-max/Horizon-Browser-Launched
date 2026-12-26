@@ -19,6 +19,16 @@ document.addEventListener('focusin', (event) => {
 }, true);
 document.addEventListener('focusout', (e) => { asked = false; }, true);
 document.addEventListener('input', (e) => { if (e.isTrusted && asked) { asked = false; ipcRenderer.send('guest-typing'); } }, true);
+// Talio Enterprise only: tell the launcher the name of who is signed in, so its header can show it. Nothing else is read out.
+if (location.origin === 'https://talioenterprisesuite.cloud' && window === window.top) {
+    let told; const tell = () => {
+        let s = null; try { s = JSON.parse(sessionStorage.getItem('talio_session_v1')); } catch { /* no session */ }
+        const live = s && Date.now() - s.at < 8 * 36e5 && Date.now() - s.seen < 20 * 6e4; // the Suite's own limits
+        const name = live ? String(s.who || s.username || 'Signed in').slice(0, 80) : '';
+        if (name !== told) ipcRenderer.send('guest-suite-user', told = name);
+    };
+    window.addEventListener('DOMContentLoaded', () => { tell(); setInterval(tell, 1500); });
+}
 let last = '';
 function report(root) {
     const all = passwords(root || document).filter(p => p.value), pass = all.find(isNew) || all.at(-1);

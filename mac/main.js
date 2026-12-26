@@ -463,6 +463,10 @@ ipcMain.on('guest-field', (event, field) => {
     const fresh = field?.fresh === true && prefs.passwords && !from.entry.isPrivate;
     if (accounts.length || fresh) sendTo(from.entry, 'login-field', { guest: from.guest, accounts, fresh, x: Number(field.x) || 0, y: Number(field.y) || 0 });
 });
+ipcMain.on('guest-suite-user', (event, name) => { // for show only: Talio Enterprise's server decides what anyone may open
+    const from = guestEvent(event);
+    if (from?.origin === 'https://talioenterprisesuite.cloud') sendTo(from.entry, 'suite-user', { guest: from.guest, name: String(name || '').slice(0, 80) });
+});
 ipcMain.on('guest-typing', (event) => sendTo(ownerOf(event.sender), 'login-done', {}));
 ipcMain.on('guest-login', (event, login) => {
     const from = guestEvent(event);

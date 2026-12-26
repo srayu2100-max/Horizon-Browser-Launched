@@ -28,6 +28,7 @@ The Mac app has its own full browser in place of the web version's preview.
 - **Page tools:** find, zoom per site, reading mode, read aloud, translate, screenshots, save as PDF, print, picture-in-picture, page source and developer tools
 - **Privacy:** private windows, ad and tracker blocking, permission questions for each site, and clearing cookies and cache
 - **Passwords:** save, fill, generate, and import from Chrome or Edge
+- **Sign in with Talio Enterprise:** the header opens the real sign-in page and then shows who is signed in. The launcher does not keep the password. Closing the tab signs out, and logging out is done in Talio Enterprise
 - **Settings:** theme, search engine, startup, and default browser
 
 Not included: extensions and sync. Websites cannot get your location.
