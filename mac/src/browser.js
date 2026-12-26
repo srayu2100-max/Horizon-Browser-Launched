@@ -749,7 +749,8 @@ function drawAccount() {
     b.firstElementChild.textContent = !person ? 'Sign in' : person.online ? name : `${name} \u00b7 Offline`;
     b.title = !person ? 'Sign in with your Talio account' : person.online ? `Signed in as ${name}` : `${name} is signed in without internet. Company data needs internet.`;
 }
-native.on('suite-user', ({ guest, name }) => {
+native.on('suite-user', ({ guest, name, door }) => {
+    if (gate && name) entered = door;
     const tab = tabs.find(t => { try { return t.view?.getWebContentsId() === guest; } catch { return false; } });
     if (tab) { tab.user = name; drawAccount(); }
 });
@@ -768,35 +769,32 @@ function openGate() {
     closePopup(); speechSynthesis.cancel(); window.closeAegisFolder(); document.querySelectorAll('.shade').forEach(x => x.remove());
     document.body.classList.add('signed-out');
     if (KIND !== 'main') { // other windows wait for the main one
-        gate = h('div', { class: 'cover' }, h('div', { class: 'logo' }), h('h2', {}, 'Sign in to Talio'), h('p', {}, 'Sign in with your Talio account in the main window.'), h('button', { type: 'button', class: 'b main', onclick: () => native.call('show-main') }, 'Go to sign-in'));
+        gate = h('div', { class: 'cover' }, h('div', { class: 'logo' }), h('h2', {}, 'Sign in to Talio'), h('p', {}, 'Sign in in the main window.'), h('button', { type: 'button', class: 'b main', onclick: () => native.call('show-main') }, 'Go to sign-in'));
         document.body.append(gate); return;
     }
     if (signingOut) for (const t of tabs.filter(t => isSuite(t.url))) unmount(t); // ends its sign-in
     signingOut = false;
-    gate = h('div', { class: 'gate-form' }); stage.append(gate); root.classList.add('gate');
-    baseSwitch('browser'); before = activeId; made = null; const tab = suiteTab(); if (tab) select(tab.id); else made = newTab(HOME);
-    gateCheck();
+    root.classList.add('gate'); baseSwitch('browser'); before = activeId; made = null; const have = suiteTab(); if (have) select(have.id); else made = newTab(HOME);
+    const guest = () => suiteTab()?.wcId;
+    login = window.horizonSignIn({ h, load, save, reveal, recheck: gateCheck, native: { call: async (name, arg) => {
+        if (name !== 'suite-do') return native.call(name, arg);
+        for (let i = 0; i < 100 && gate && (!guest() || suiteTab()?.loading); i++) await new Promise(r => setTimeout(r, 200)); // Talio is still loading behind the page
+        return guest() ? native.call('suite-do', { guest: guest(), what: arg }) : false;
+    } } });
+    gate = login.page; gateBar = h('div', { class: 'gate-bar', hidden: true }, h('b', {}, h('div', { class: 'logo' }), 'Horizon Browser'), h('button', { type: 'button', class: 'b', onclick: () => { native.call('suite-do', { guest: guest(), what: { action: 'back' } }); reveal(null); } }, 'Back to Horizon sign-in'));
+    root.append(gate, gateBar); quiet(true); login.redraw();
 }
-async function gateCheck() {
-    const box = gate; if (!box || KIND !== 'main') return;
-    if (!box.childNodes.length) box.replaceChildren(h('div', { class: 'logo' }), h('p', {}, 'Connecting to Talio...'));
-    const a = await native.call('account');
-    if (!a || gate !== box) return;
-    if (a.online) { box.hidden = true; const t = suiteTab(); if (t?.error || (t?.view && !isSuite(t.url))) go(HOME, t); return; }
-    box.hidden = false;
-    const note = h('p', { role: 'alert' }), again = h('button', { type: 'button', class: 'b', onclick: () => { box.replaceChildren(); gateCheck(); } }, 'Try the internet again');
-    if (!a.ready) return box.replaceChildren(h('div', { class: 'logo' }), h('h2', {}, 'No internet'), h('p', {}, 'The first sign-in on this Mac needs internet. After that, you can sign in without it.'), again);
-    const user = h('input', { type: 'text', name: 'username', autocomplete: 'off', required: true }), pass = h('input', { type: 'password', name: 'password', autocomplete: 'off', required: true }), send = h('button', { type: 'submit', class: 'b main' }, 'Sign in');
-    const form = h('form', { onsubmit: async (e) => {
-        e.preventDefault(); send.disabled = true; const r = await native.call('offline-sign-in', { username: user.value, password: pass.value }); send.disabled = false;
-        if (r?.ok) return; pass.value = ''; pass.focus();
-        note.textContent = r?.minutes ? `Too many wrong tries. Try again in ${r.minutes} minutes.` : 'Wrong username or password, or this person has not signed in on this Mac with internet in the last 14 days.';
-    } }, h('label', {}, h('span', {}, 'Username'), user), h('label', {}, h('span', {}, 'Password'), pass), note, send);
-    box.replaceChildren(h('div', { class: 'logo' }), h('h2', {}, 'Sign in to Talio'), h('p', {}, 'There is no internet. Use the same username and password as Talio Enterprise.'), form, again); user.focus();
-}
+let login = null, gateBar = null, entered = '';
+const quiet = (on) => { const v = suiteTab()?.view; if (v) v.inert = on; }; // Talio's page waits behind ours: no typing or clicking reaches it
+// Shows Talio's own page for the steps only it has: a new password, an authenticator set-up, a passkey. null: back to ours.
+function reveal(on) { if (!gate || KIND !== 'main') return; const show = on !== null; gate.hidden = show; gateBar.hidden = !show; root.classList.toggle('revealed', show); quiet(!show); layout(); if (show) suiteTab()?.view?.focus(); else login.redraw(); }
+async function gateCheck() { if (!gate || KIND !== 'main') return; const online = await login.check(), t = suiteTab(); if (online && gate && (t?.error || (t?.view && !isSuite(t.url)))) go(HOME, t); if (online === false) reveal(null); }
+native.on('signin-state', (s) => {
+    if (s.door && login) entered = s.door; if (gate && login && s.guest === suiteTab()?.wcId) login.state(s); });
 async function closeGate() {
     if (!gate) return;
-    gate.remove(); gate = null; root.classList.remove('gate'); document.body.classList.remove('signed-out');
+    if (person.online && KIND === 'main') { const k = load('signin') || {}; save('signin', { ...k, doors: entered === 'central' && k.user ? { [k.user.toLowerCase()]: 'central' } : {} }); }
+    quiet(false); gateBar?.remove(); gateBar = null; login = null; gate.remove(); gate = null; root.classList.remove('gate', 'revealed'); document.body.classList.remove('signed-out');
     if (KIND !== 'main') return;
     const last = load('person'); save('person', person.user);
     if (last && last !== person.user) { const keep = suiteTab() || newTab('talio://newtab', { background: true }); for (const t of tabs.filter(t => t !== keep)) unmount(t); tabs = [keep]; pairs = []; groups = []; closed = []; select(keep.id); } // another person: do not show the tabs of the one before

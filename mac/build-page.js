@@ -16,10 +16,11 @@ swap(/\s*<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, '');
 swap(/        <section id="view-browser"[\s\S]*?(?=        <!-- =+ LAUNCHER SETTINGS VIEW)/, '        <section id="view-browser" class="hidden"></section>\n\n');
 swap('Open the Edge-style settings modal for profiles, passwords, privacy, and themes.', 'Search engine, privacy, appearance, downloads and the default browser.');
 swap('<link rel="stylesheet" href="inter.css" />', '<link rel="stylesheet" href="inter.css" /><link rel="stylesheet" href="browser.css" />');
-swap(/<\/body>/, `    <script src="browser.js"></script>\n</body>`);
+swap(/<\/body>/, `    <script src="signin.js"></script>
+    <script src="browser.js"></script>\n</body>`);
 fs.mkdirSync(path.join(__dirname, 'app'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'app/index.html'), s);
-for (const file of ['browser.js', 'browser.css', 'day.svg', 'night.svg', 'horizon.svg']) fs.copyFileSync(path.join(__dirname, 'src', file), path.join(__dirname, 'app', file));
+for (const file of ['signin.js', 'browser.js', 'browser.css', 'eye.svg', 'login-day.svg', 'login-night.svg', 'day.svg', 'night.svg', 'horizon.svg']) fs.copyFileSync(path.join(__dirname, 'src', file), path.join(__dirname, 'app', file));
 fs.copyFileSync(path.join(__dirname, 'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'), path.join(__dirname, 'app/inter.woff2'));
 fs.writeFileSync(path.join(__dirname, 'app/inter.css'), "@font-face{font-family:'Inter';font-weight:100 900;src:url(inter.woff2) format('woff2')}");
 fs.copyFileSync(path.join(__dirname, 'node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2'), path.join(__dirname, 'app/outfit.woff2'));

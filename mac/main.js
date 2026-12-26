@@ -307,7 +307,7 @@ async function askPermission(contents, permission, done, details, isPrivate) {
 }
 
 // ---------- requests from the launcher page ----------
-const BEFORE_SIGN_IN = new Set(['lock-state', 'unlock-app', 'set-prefs', 'ready', 'close-window', 'favicon', 'permission-answer', 'answer-password', 'fill-password', 'account', 'person', 'offline-sign-in', 'show-main']);
+const BEFORE_SIGN_IN = new Set(['lock-state', 'unlock-app', 'set-prefs', 'ready', 'close-window', 'favicon', 'permission-answer', 'answer-password', 'fill-password', 'account', 'person', 'offline-sign-in', 'show-main', 'suite-do']);
 function handle(name, fn) {
     ipcMain.handle(name, (event, arg) => {
         const entry = windows.get(event.sender.id);
@@ -475,7 +475,7 @@ const suiteEvent = (event) => { const from = guestEvent(event); return from?.ori
 ipcMain.on('guest-suite-user', (event, user) => { // for show only: Talio Enterprise's server decides what anyone may open
     const from = suiteEvent(event), name = String(user?.name || '').slice(0, 80);
     if (!from) return;
-    sendTo(from.entry, 'suite-user', { guest: from.guest, name });
+    sendTo(from.entry, 'suite-user', { guest: from.guest, name, door: user?.door === 'central' ? 'central' : '' });
     if (!name) { if (user?.out === true && person?.online) setPerson(null); return; }
     setPerson({ name, user: String(user.username || name).toLowerCase().slice(0, 200), online: true });
     if (prefs.offline && !from.entry.isPrivate) offline.signedIn(from.guest, name, user.username).catch(() => {});
@@ -520,6 +520,17 @@ handle('suite-open', (entry, { guest, name }) => {
     contents.mainFrame.send('suite-open', String(name).slice(0, 40));
     return true;
 });
+ipcMain.on('guest-signin', (event, s) => {
+    const from = suiteEvent(event), text = (v) => String(v || '').slice(0, 400);
+    if (from) sendTo(from.entry, 'signin-state', { guest: from.guest, state: text(s?.state), by: text(s?.by), text: text(s?.text), why: text(s?.why), error: text(s?.error), door: text(s?.door), busy: s?.busy === true });
+});
+handle('suite-do', (entry, { guest, what }) => { // Horizon's sign-in page, before anybody is signed in
+    const contents = guestOf(entry, guest);
+    if (person || !contents || normalOrigin(contents.mainFrame.url) !== SUITE || !['signin', 'code', 'mail', 'back', 'forgot', 'lang', 'stop'].includes(what?.action)) return false;
+    const cut = (v, n) => typeof v === 'string' ? v.slice(0, n) : undefined;
+    contents.mainFrame.send('suite-do', { action: what.action, username: cut(what.username, 120), password: cut(what.password, 200), door: cut(what.door, 10), code: cut(what.code, 6), lang: cut(what.lang, 2) });
+    return true;
+});
 handle('person', () => person);
 handle('sign-out', () => setPerson(null));
 handle('show-main', () => { const main = [...windows.values()].find(w => w.kind === 'main'); if (main) { main.win.show(); main.win.focus(); } else createWindow(); });
@@ -534,7 +545,7 @@ ipcMain.on('guest-login', (event, login) => {
     const from = guestEvent(event);
     if (!from || from.entry.isPrivate || !prefs.passwords || typeof login?.password !== 'string' || !login.password || login.password.length > 2000) return;
     const username = String(login.username || '').slice(0, 500), { origin, guest, entry } = from;
-    if (vault.never(origin)) return;
+    if (origin === SUITE || vault.never(origin)) return; // Horizon's own page asks for the Talio password, so it is not saved here
     const same = vault.forOrigin(origin).find(i => i.username === username);
     if (same?.password === login.password) return;
     const waitingLogin = { origin, username, password: login.password };

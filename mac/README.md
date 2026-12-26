@@ -34,7 +34,7 @@ The Mac app has its own full browser in place of the web version's preview.
 - **Passwords:** save, fill, generate, and import from Chrome or Edge
 - **Get an app:** Mesh (NetConfig) and Pulse (T-Play) download from the card with a progress bar. The file is checked against the checksum GitHub publishes, then its installer opens
 - **New tab page:** clock, greeting, search and app buttons, with a morning scene from 05:00 and an evening scene from 18:00
-- **Sign-in first:** every time Horizon is opened it asks for a Talio account, on Talio Enterprise's own page, before anything else can be used. It asks again after signing out, after 20 minutes without using the Mac, and when all windows are closed
+- **Sign-in first:** every time Horizon is opened it asks for a Talio account on its own sign-in page, in English, Lao, Thai, French or Chinese. Talio Enterprise's sign-in runs behind that page and does all the checking, so its rules, codes and activity log apply, and Talio Enterprise is then already open. Steps that only Talio Enterprise has (a first password, setting up an authenticator, passkeys) are shown from its own page. Horizon asks again after signing out, after 20 minutes without using the Mac, and when all windows are closed
 - **Without internet:** for 14 days after signing in with internet on this Mac, the same username and password open the launcher offline. Company data still needs internet
 - **Settings:** theme, search engine, startup, and default browser
 
@@ -68,6 +68,7 @@ The VPN, app installs and updates are still simulated. See the [main README](../
 | `preload.js` | The fixed list of requests the launcher page can make. Websites never get it |
 | `guest.js` | Finds and fills login fields. Websites cannot see or call it |
 | `vault.js` | Saved passwords |
+| `src/signin.js` | Horizon's sign-in page. `guest.js` works Talio Enterprise's sign-in form for it, so changes to that form's ids need a change there |
 | `offline.js` | Sign-in without internet |
 | `apps.js` | Downloads the other Talio apps and checks them |
 | `safety.js`, `safety-worker.js`, `safety-hash.js` | Dangerous-site, ad and tracker lists |
