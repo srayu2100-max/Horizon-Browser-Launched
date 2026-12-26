@@ -1,6 +1,6 @@
 # Horizon Browser
 
-The app launcher and browser for the Talio Enterprise Suite. This page is the web version; the Mac app is in `mac`. It is a single HTML page with an app grid, the Aegis app folder, a built-in browser view and a settings screen.
+The app launcher and browser for the Talio Enterprise Suite. This page is the web version; the Mac app is in `mac`. It is a single HTML page with an app list, the Aegis app folder, a built-in browser view and a settings screen.
 
 ## Run it
 
@@ -12,7 +12,7 @@ The source for the Mac version is in [`mac`](mac), with build steps in its [READ
 
 ## What works
 
-- Searching and filtering apps, and locking the launcher controls
+- Searching apps
 - Opening the Aegis folder and seeing the 8 apps in it
 - Opening the real apps (see below)
 - Signing in on Talio Enterprise's own page. The Mac app asks for this before it opens; the web version cannot check it, so it opens without signing in
