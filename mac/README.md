@@ -26,13 +26,13 @@ The Mac app has its own full browser in place of the web version's preview.
 
 - **Tabs:** groups, pinning, muting, drag to reorder, search, reopen closed, vertical tabs, sleeping tabs, and tabs restored when you restart. Talio Enterprise is the first page
 - **Split view and workspaces**
-- **Address bar:** search or type an address, with suggestions from your tabs, bookmarks and history (they stay on your Mac)
-- **Bookmarks:** bar, folders, reading list, and import or export with Chrome and Edge
+- **Address bar:** search or type an address, with suggestions from your tabs, favorites and history (they stay on your Mac)
+- **Favorites:** bar, folders, reading list, and import or export with Chrome and Edge
 - **History and downloads:** pause, resume and cancel downloads
 - **Page tools:** find, zoom per site, reading mode, read aloud, translate, screenshots, save as PDF, print, picture-in-picture, page source and developer tools
 - **Privacy:** private windows, ad and tracker blocking, permission questions for each site, and clearing cookies and cache
 - **Passwords:** save, fill, generate, and import from Chrome or Edge
-- **Get an app:** Mesh (NetConfig) and Pulse (T-Play) download from the card with a progress bar. The file is checked against the checksum GitHub publishes, then its installer opens
+- **Get an app:** Mesh (LinkCore, which was NetConfig) and Pulse (T-Play) are downloaded with a progress bar, checked against the checksum GitHub publishes, and put in Applications by Horizon (`apps.js`). An installed app is found by its bundle id, wherever it is, and its card shows **Update** when a newer version is out. Horizon looks every 6 hours, or at once with Settings > Check for updates. If it cannot install an app, it opens the disk image instead
 - **New tab page:** clock, greeting, search and app buttons, with a morning scene from 05:00 and an evening scene from 18:00
 - **Updates:** Horizon looks for a new release on GitHub when it starts and every 3 hours, downloads it in the background and checks it. The new version is put in place when Horizon closes, or at once with Restart. Settings has a switch and a button for it
 - **Sign-in first:** every time Horizon is opened it asks for a Talio account on its own sign-in page, in English, Lao, Thai, French or Chinese. Talio Enterprise's sign-in runs behind that page and does all the checking, so its rules, codes and activity log apply, and Talio Enterprise is then already open. Steps that only Talio Enterprise has (a first password, setting up an authenticator, passkeys) are shown from its own page. Horizon asks again after signing out, after 20 minutes without using the Mac, and when all windows are closed
@@ -51,11 +51,12 @@ Not included: extensions and sync. Websites cannot get your location.
 - Sites without encryption open only after the person agrees, and risky downloads ask before they open.
 - Passwords are encrypted with a key in the Keychain and filled only on the site they were saved for, after Touch ID. On a Mac without Touch ID, a simple question is shown instead.
 - For sign-in without internet, the Mac keeps a one-way check of the password (scrypt), encrypted with a key in the Keychain, never the password itself. After 5 wrong tries it waits 15 minutes. An account that is closed in Talio Enterprise can still sign in offline until the 14 days end, but it opens no company data.
-- Horizon locks after 15 minutes without use, and when the Mac sleeps or locks (needs Touch ID).
+- Horizon signs out after 15 minutes without anybody at the Mac (time asleep counts), with a warning one minute before. This also closes Talio Enterprise.
+- With the lock on, Horizon locks after 15 minutes without use, and when the Mac sleeps or locks (needs Touch ID).
 
 This lowers risk but does not make the app safe against everything. It is not antivirus software, and it has not had an independent security review. Do not connect payroll or HR data before sign-in, staff roles and that review are in place.
 
-- Version 2.0.0 has a new name, so it starts with a new, empty profile. Bookmarks, saved passwords and settings from the earlier Talio app are not carried over. Export bookmarks first if you need them.
+- Version 2.0.0 has a new name, so it starts with a new, empty profile. Favorites, saved passwords and settings from the earlier Talio app are not carried over. Export favorites first if you need them.
 
 **Keep it updated.** The browser is built on Chromium through Electron and does not update itself. To get security fixes, run `npm audit`, then `npm install electron@latest --save-dev --save-exact` regularly and build again.
 

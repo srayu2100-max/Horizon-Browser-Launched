@@ -9,7 +9,7 @@ const root = document.getElementById('view-browser');
 const COLORS = { grey: '#64748b', blue: '#2563eb', red: '#dc2626', yellow: '#ca8a04', green: '#16a34a', pink: '#db2777', purple: '#9333ea', cyan: '#0891b2', orange: '#ea580c' };
 const ENGINES = { Google: 'https://www.google.com/search?q=', Bing: 'https://www.bing.com/search?q=', DuckDuckGo: 'https://duckduckgo.com/?q=', Brave: 'https://search.brave.com/search?q=', Ecosia: 'https://www.ecosia.org/search?q=' };
 const LANGUAGES = { en: 'English', lo: 'Lao', th: 'Thai', vi: 'Vietnamese', 'zh-CN': 'Chinese (Simplified)', ja: 'Japanese', ko: 'Korean', fr: 'French', de: 'German', es: 'Spanish' };
-const PAGES = { newtab: 'New Tab', history: 'History', bookmarks: 'Bookmarks', downloads: 'Downloads', passwords: 'Passwords', settings: 'Settings' };
+const PAGES = { newtab: 'New Tab', history: 'History', bookmarks: 'Favorites', downloads: 'Downloads', passwords: 'Passwords', settings: 'Settings' };
 const HOME = 'https://talioenterprisesuite.cloud/';
 
 // ---------- small helpers ----------
@@ -49,17 +49,18 @@ const bytes = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n > 1e6 ? (n / 1e6
 // ---------- saved data (shared between windows; private windows only read it) ----------
 const KEY = 'talio_browser_';
 const DEFAULTS = {
-    settings: { theme: 'system', vertical: false, narrow: false, bar: true, home: true, engine: 'Google', startup: 'restore', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true, autoUpdate: true, sleep: 120, language: 'en' },
+    settings: { theme: 'system', vertical: false, narrow: false, bar: 'always', favButton: true, home: true, engine: 'Google', startup: 'restore', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true, autoUpdate: true, sleep: 120, language: 'en' },
     bookmarks: [{ id: 'talio', title: 'Talio Enterprise', url: HOME, folder: '' }, { id: 'github', title: 'GitHub', url: 'https://github.com/', folder: '' }],
     history: [], zoom: {}, session: null, shortcuts: []
 };
 const memory = {};
+const tidySettings = (s) => { if (typeof s.bar === 'boolean') s.bar = s.bar ? 'always' : 'never'; return s; }; // up to 2.1 the favorites bar was only on or off
 function load(name) {
     if (name in memory) return memory[name];
     let value = null;
     try { value = JSON.parse(localStorage.getItem(KEY + name)); } catch { /* unreadable */ }
     const base = structuredClone(DEFAULTS[name]);
-    return memory[name] = name === 'settings' ? { ...base, ...value } : value ?? base;
+    return memory[name] = name === 'settings' ? tidySettings({ ...base, ...value }) : value ?? base;
 }
 function save(name, value) {
     memory[name] = value;
@@ -96,19 +97,19 @@ const shown = () => { const p = pairOf(activeId); return p ? [p.left, p.right] :
 const strip = h('div', { class: 'tabs' }), side = h('aside', { class: 'side' }), bar = h('div', { class: 'bar' }), stage = h('div', { class: 'stage' });
 const input = h('input', { class: 'url', type: 'text', placeholder: 'Search or type a web address', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Address and search bar' });
 const siteBtn = h('button', { type: 'button', class: 'site', title: 'Site information', onclick: () => siteMenu() });
-const starBtn = btn('star', 'Bookmark this tab', () => run('bookmark'));
+const starBtn = btn('star', 'Add this page to favorites', () => run('bookmark'));
 const readBtn = btn('book', 'Reading mode', () => run('reader'));
 const zoomBtn = h('button', { type: 'button', class: 'zoom', title: 'Reset zoom', onclick: () => run('zoom-reset') });
 const suggest = h('div', { class: 'suggest', hidden: true });
 const omni = h('div', { class: 'omni' }, siteBtn, input, zoomBtn, readBtn, starBtn, suggest);
 const backBtn = btn('back', 'Back', () => run('back')), fwdBtn = btn('forward', 'Forward', () => run('forward')), reloadBtn = btn('reload', 'Reload', () => run(active()?.loading ? 'stop' : 'reload')), homeBtn = btn('home', 'Home', () => go(HOME));
-const splitBtn = btn('split', 'Split view', () => run('split')), dlBtn = btn('download', 'Downloads', () => downloadsMenu()), menuBtn = btn('dots', 'Settings and more', () => mainMenu());
+const splitBtn = btn('split', 'Split view', () => run('split')), favBtn = btn('star', 'Favorites', () => favoritesMenu(favBtn)), dlBtn = btn('download', 'Downloads', () => downloadsMenu()), menuBtn = btn('dots', 'Settings and more', () => mainMenu());
 const spaceBtn = h('button', { type: 'button', class: 'space', title: 'Workspaces', onclick: () => spacesMenu() });
 const sideBtn = btn('side', 'Vertical tabs', () => run('vertical')), searchTabsBtn = btn('down', 'Search tabs', () => run('tab-search')), appsBtn = btn('apps', 'Back to apps', () => run('launcher'));
 const newBtn = btn('plus', 'New tab', () => run('new-tab'));
 root.append(
     h('div', { class: 'strip' }, appsBtn, spaceBtn, sideBtn, strip, newBtn, h('span', { class: 'grow' }), PRIVATE && h('span', { class: 'private' }, icon('mask'), 'Private'), searchTabsBtn),
-    h('div', { class: 'tools' }, backBtn, fwdBtn, reloadBtn, homeBtn, omni, splitBtn, dlBtn, menuBtn), bar,
+    h('div', { class: 'tools' }, backBtn, fwdBtn, reloadBtn, homeBtn, omni, splitBtn, favBtn, dlBtn, menuBtn), bar,
     h('div', { class: 'body' }, side, stage));
 if (PRIVATE) { root.classList.add('is-private'); appsBtn.hidden = spaceBtn.hidden = true; }
 const divider = h('div', { class: 'divider', hidden: true }), progress = h('div', { class: 'progress', hidden: true });
@@ -343,6 +344,7 @@ function toUrl(text) {
 const searchUrl = (text) => (ENGINES[S().engine] || ENGINES.Google) + encodeURIComponent(text);
 function syncBar() {
     const t = active(); if (!t) return;
+    showBar();
     if (document.activeElement !== input) input.value = t.url === 'talio://newtab' ? '' : t.url;
     let b = false, f = false; try { b = t.view?.canGoBack(); f = t.view?.canGoForward(); } catch { /* not ready */ }
     backBtn.disabled = !b; fwdBtn.disabled = !f;
@@ -395,8 +397,8 @@ function remember(tab) {
 }
 function titleHistory(tab) { if (PRIVATE) return; const list = load('history'), x = list.slice(0, 30).find(i => i.url === tab.url); if (x && x.title !== tab.title) { x.title = tab.title; save('history', list); } }
 function rememberIcon(tab) { const list = load('bookmarks'), x = list.find(b => b.url === tab.url); if (x && x.icon !== tab.icon && tab.icon.length < 30000) { x.icon = tab.icon; save('bookmarks', list); drawBar(); } }
-async function editBookmark(b, title = 'Edit bookmark') {
-    const r = await ask({ title, fields: [{ name: 'title', label: 'Name', value: b.title }, { name: 'url', label: 'Address', value: b.url }, { name: 'folder', label: 'Folder (leave empty for the bookmarks bar)', value: b.folder, required: false }] });
+async function editBookmark(b, title = 'Edit favorite') {
+    const r = await ask({ title, fields: [{ name: 'title', label: 'Name', value: b.title }, { name: 'url', label: 'Address', value: b.url }, { name: 'folder', label: 'Folder (leave empty for the favorites bar)', value: b.folder, required: false }] });
     if (!r) return;
     const url = toUrl(r.url); if (!isWeb(url)) return showToast('That address is not valid');
     save('bookmarks', load('bookmarks').map(x => x.id === b.id ? { ...x, title: r.title.trim(), url, folder: r.folder.trim() } : x)); drawBar(); drawStar(); refreshPages('bookmarks');
@@ -404,15 +406,42 @@ async function editBookmark(b, title = 'Edit bookmark') {
 function removeBookmark(b) { save('bookmarks', load('bookmarks').filter(x => x.id !== b.id)); drawBar(); drawStar(); refreshPages('bookmarks'); }
 function bookmark(folder = '') {
     const t = active(); if (!t || !isWeb(t.url)) return;
-    if (PRIVATE) return showToast('Bookmarks cannot be added in a private window');
+    if (PRIVATE) return showToast('Favorites cannot be added in a private window');
     const have = load('bookmarks').find(b => b.url === t.url);
-    if (!have) { save('bookmarks', [...load('bookmarks'), { id: uid(), title: t.title, url: t.url, folder, icon: t.icon?.length < 30000 ? t.icon : null }]); drawBar(); drawStar(); refreshPages('bookmarks'); return showToast(folder ? `Added to ${folder}` : 'Bookmark added'); }
-    openPopup(starBtn, [item('Edit bookmark...', () => editBookmark(have)), item('Remove bookmark', () => removeBookmark(have))]);
+    if (!have) { save('bookmarks', [...load('bookmarks'), { id: uid(), title: t.title, url: t.url, folder, icon: t.icon?.length < 30000 ? t.icon : null }]); drawBar(); drawStar(); refreshPages('bookmarks'); return showToast(folder ? `Added to ${folder}` : 'Added to favorites'); }
+    openPopup(starBtn, [item('Edit favorite...', () => editBookmark(have)), item('Remove favorite', () => removeBookmark(have))]);
 }
 const bookmarkMenu = (b, e) => { e.preventDefault(); openPopup(e, [item('Open in new tab', () => newTab(b.url, { background: true })), item('Open in private window', () => native.call('new-window', { kind: 'private', url: b.url })), line(), item('Edit...', () => editBookmark(b)), item('Delete', () => removeBookmark(b))]); };
 const small = (x) => x.icon ? h('img', { src: x.icon, alt: '' }) : icon('page');
+// The favorites bar: always, never, or only on new tabs
+function showBar() { const s = S(); bar.hidden = !(s.bar === 'always' || (s.bar === 'new' && active()?.url === 'talio://newtab')); favBtn.hidden = !s.favButton; }
+bar.addEventListener('contextmenu', (e) => { if (e.defaultPrevented) return; e.preventDefault(); favoritesMenu(e); });
+function favoritesMenu(anchor) {
+    const s = S(), t = active(), web = !!t && isWeb(t.url), open = tabs.filter(x => isWeb(x.url)), have = new Set(load('bookmarks').map(b => b.url));
+    const show = (label, value) => item(label, () => setSetting('bar', value), { on: s.bar === value });
+    openPopup(anchor, [item('Open favorites page', () => openPage('bookmarks'), { icon: 'star', keys: '\u2325\u2318B' }), line(),
+        item('Add this page to favorites', () => bookmark(), { disabled: !web || PRIVATE || have.has(t.url), keys: '\u2318D' }), item('Add open pages to favorites', () => addFavorites(open, ''), { disabled: PRIVATE || !open.some(x => !have.has(x.url)) }), item('Add this page to a folder...', () => toFolder(t), { icon: 'folder', disabled: !web || PRIVATE }), line(),
+        item('Import favorites...', importBookmarks, { disabled: PRIVATE }), item('Export favorites...', exportBookmarks), item('Remove duplicate favorites', removeDoubles, { disabled: PRIVATE }), line(),
+        h('small', { class: 'hd' }, 'Show favorites bar'), show('Always', 'always'), show('Never', 'never'), show('Only on new tabs', 'new'), line(),
+        item('Show favorites button in toolbar', () => { setSetting('favButton', !s.favButton); if (s.favButton) showToast('Favorites are still in the \u22ef menu'); }, { on: s.favButton })], 'menu');
+}
+const savedFavorites = (list) => { save('bookmarks', list); drawBar(); drawStar(); refreshPages('bookmarks'); };
+function addFavorites(pages, folder) {
+    const have = new Set(load('bookmarks').map(b => b.url)), add = [];
+    for (const t of pages) if (!have.has(t.url)) { have.add(t.url); add.push({ id: uid(), title: t.title, url: t.url, folder, icon: t.icon?.length < 30000 ? t.icon : null }); }
+    savedFavorites([...load('bookmarks'), ...add]); showToast(`Added ${add.length} favorite${add.length === 1 ? '' : 's'}`);
+}
+async function toFolder(t) {
+    const r = await ask({ title: 'Add this page to a folder', fields: [{ name: 'folder', label: 'Folder name (a new name makes a new folder)', value: '' }], ok: 'Add' }), folder = r?.folder.trim(); if (!folder) return;
+    if (load('bookmarks').some(b => b.url === t.url)) savedFavorites(load('bookmarks').map(b => b.url === t.url ? { ...b, folder } : b)); else addFavorites([t], folder);
+    showToast(`Added to ${folder}`);
+}
+function removeDoubles() { // the first of each address stays
+    const seen = new Set(), list = load('bookmarks'), kept = list.filter(b => { const k = b.url.replace(/\/$/, ''); if (seen.has(k)) return false; seen.add(k); return true; }), n = list.length - kept.length;
+    if (n) savedFavorites(kept); showToast(n ? `Removed ${n} duplicate${n === 1 ? '' : 's'}` : 'There are no duplicates');
+}
 function drawBar() {
-    bar.hidden = !S().bar; const list = load('bookmarks');
+    showBar(); const list = load('bookmarks');
     bar.replaceChildren(...list.filter(b => !b.folder).map(b => h('button', { type: 'button', class: 'bm', title: b.url, onclick: (e) => e.metaKey || e.ctrlKey ? newTab(b.url, { background: true }) : go(b.url), oncontextmenu: (e) => bookmarkMenu(b, e) }, small(b), h('span', {}, b.title))),
         ...[...new Set(list.map(b => b.folder).filter(Boolean))].map(f => h('button', { type: 'button', class: 'bm', onclick: (e) => openPopup(e.currentTarget, load('bookmarks').filter(b => b.folder === f).map(b => item(b.title, () => go(b.url)))) }, icon('folder'), h('span', {}, f))));
 }
@@ -424,7 +453,7 @@ async function importBookmarks() {
         const head = a.closest('dl')?.previousElementSibling?.closest('h3') || a.closest('dl')?.parentElement?.querySelector(':scope > h3'), top = head?.hasAttribute('personal_toolbar_folder');
         add.push({ id: uid(), title: a.textContent.trim().slice(0, 300) || hostOf(url), url, folder: top ? '' : (head?.textContent.trim() || 'Imported') });
     }
-    save('bookmarks', [...load('bookmarks'), ...add]); drawBar(); refreshPages('bookmarks'); showToast(`Imported ${add.length} bookmark${add.length === 1 ? '' : 's'}`);
+    save('bookmarks', [...load('bookmarks'), ...add]); drawBar(); refreshPages('bookmarks'); showToast(`Imported ${add.length} favorite${add.length === 1 ? '' : 's'}`);
 }
 async function exportBookmarks() {
     const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), list = load('bookmarks'), a = (b) => `<DT><A HREF="${esc(b.url)}">${esc(b.title)}</A>\n`;
@@ -654,8 +683,8 @@ function pageHistory(tab) {
 }
 function pageBookmarks(tab) {
     const list = filter(load('bookmarks'), tab.query), folders = ['', ...new Set(list.map(b => b.folder).filter(Boolean))];
-    return wrap('Bookmarks', h('div', { class: 'row' }, searchBox(tab, 'Search bookmarks'), h('button', { type: 'button', class: 'b', onclick: importBookmarks }, 'Import...'), h('button', { type: 'button', class: 'b', onclick: exportBookmarks }, 'Export...')), h('p', { class: 'hint' }, 'To bring bookmarks from Chrome or Edge, export them there as an HTML file, then import that file here.'),
-        folders.map(f => [h('h2', {}, f || 'Bookmarks bar'), list.filter(b => b.folder === f).map(b => row(b, null, h('button', { type: 'button', class: 'b', onclick: () => editBookmark(b) }, 'Edit'), btn('close', 'Delete bookmark', () => removeBookmark(b))))]));
+    return wrap('Favorites', h('div', { class: 'row' }, searchBox(tab, 'Search favorites'), h('button', { type: 'button', class: 'b', onclick: importBookmarks }, 'Import...'), h('button', { type: 'button', class: 'b', onclick: exportBookmarks }, 'Export...')), h('p', { class: 'hint' }, 'To bring favorites from Chrome or Edge, export them there as an HTML file, then import that file here.'),
+        folders.map(f => [h('h2', {}, f || 'Favorites bar'), list.filter(b => b.folder === f).map(b => row(b, null, h('button', { type: 'button', class: 'b', onclick: () => editBookmark(b) }, 'Edit'), btn('close', 'Delete favorite', () => removeBookmark(b))))]));
 }
 const pageDownloads = () => wrap('Downloads', h('div', { class: 'row' }, h('button', { type: 'button', class: 'b', onclick: () => native.call('download-action', { action: 'clear' }) }, 'Clear list'), h('span', { class: 'hint' }, 'Clearing the list does not delete the files.')), downloadRows());
 function pageSettings(tab) {
@@ -668,7 +697,7 @@ function pageSettings(tab) {
     native.call('lock-state').then(s => { if (s && !s.available) lockNote.textContent = 'Needs a Mac with Touch ID'; });
     drawLists(); check(); native.call('permissions').then(drawPerms); native.call('about').then(a => { about.textContent = `Horizon ${a.version}, based on Chromium ${a.chromium}`; });
     return wrap('Browser settings', PRIVATE && h('p', { class: 'hint' }, 'Changes made in a private window are not kept.'),
-        h('h2', {}, 'Appearance'), h('div', { class: 'card' }, set('Theme', 'Also tells websites which theme you prefer', pick('theme', [['system', 'Same as Mac'], ['light', 'Light'], ['dark', 'Dark']])), set('Vertical tabs', 'Show tabs down the side', toggle('vertical')), set('Bookmarks bar', null, toggle('bar')), set('Home button', null, toggle('home'))),
+        h('h2', {}, 'Appearance'), h('div', { class: 'card' }, set('Theme', 'Also tells websites which theme you prefer', pick('theme', [['system', 'Same as Mac'], ['light', 'Light'], ['dark', 'Dark']])), set('Vertical tabs', 'Show tabs down the side', toggle('vertical')), set('Favorites bar', null, pick('bar', [['always', 'Always'], ['never', 'Never'], ['new', 'Only on new tabs']])), set('Favorites button', 'In the toolbar', toggle('favButton')), set('Home button', null, toggle('home'))),
         h('h2', {}, 'Start and search'), h('div', { class: 'card' }, set('When Horizon starts', null, pick('startup', [['restore', 'Talio Enterprise and my earlier tabs'], ['home', 'Only Talio Enterprise'], ['newtab', 'A new tab']])), set('Search engine', null, pick('engine', Object.keys(ENGINES).map(e => [e, e]))), set('Default browser', 'Open web links from other apps in Talio', def), set('Translate pages into', 'Uses Google Translate, which receives the page address', pick('language', Object.entries(LANGUAGES)))),
         h('h2', {}, 'Privacy'), h('div', { class: 'card' }, set('Warn about dangerous sites', 'Checked on this Mac. The addresses you visit are not sent anywhere.', toggle('safe')), set('Always use encrypted connections', 'Asks before opening a site that has none', toggle('secure')), set('Block ads', 'Stops known advertising services. Ads that sites host themselves can still appear.', toggle('ads')), set('Block trackers', 'Stops services that follow you between sites', toggle('trackers')), set('Sign in without internet', 'After you sign in to Talio Enterprise, this Mac can check your password without internet for 14 days. It keeps a scrambled check, not the password. Turning this off removes it.', toggle('offline')), set('Lock Horizon when not in use', lockNote, pick('lock', [[0, 'Never'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [30, 'After 30 minutes']], true)), set('Protection lists', lists, h('button', { type: 'button', class: 'b', onclick: async (e) => { e.currentTarget.disabled = true; showToast(await native.call('update-safety') ? 'Protection lists updated' : 'Some lists could not be updated'); drawLists(); } }, 'Update now')), set('Offer to save passwords', null, toggle('passwords')), set('Saved passwords', 'View, add, import and delete', h('button', { type: 'button', class: 'b', onclick: () => openPage('passwords') }, 'Manage...')), set('Ask sites not to sell or share my data', 'Sends the Global Privacy Control signal', toggle('gpc')), set('Clear browsing data', 'History, cookies, cache and downloads', h('button', { type: 'button', class: 'b', onclick: () => run('clear') }, 'Clear...'))),
         h('h2', {}, 'Site permissions'), perms, h('h2', {}, 'Downloads and performance'), h('div', { class: 'card' }, set('Ask where to save each file', 'Otherwise files go to your Downloads folder', toggle('askDownload')), set('Put inactive tabs to sleep', 'Saves memory. Sleeping tabs reload when you return to them.', pick('sleep', [[0, 'Never'], [30, 'After 30 minutes'], [120, 'After 2 hours'], [360, 'After 6 hours']], true))),
@@ -693,7 +722,7 @@ function mainMenu() {
     const m = (label, name, opt = {}) => item(label, () => run(name), { ...opt, disabled: opt.web && !web });
     openPopup(menuBtn, [m('New tab', 'new-tab', { icon: 'plus', keys: '⌘T' }), m('New window', 'new-window', { icon: 'page', keys: '⌘N' }), m('New private window', 'private', { icon: 'mask', keys: '⇧⌘N' }), line(),
         h('div', { class: 'zm' }, 'Zoom', h('button', { type: 'button', class: 'b', disabled: !web, onclick: zz(-1) }, '−'), z, h('button', { type: 'button', class: 'b', disabled: !web, onclick: zz(1) }, '+'), h('button', { type: 'button', class: 'b', onclick: () => { closePopup(); toggleBrowserFullscreen(); } }, 'Full screen')), line(),
-        m('Bookmarks', 'bookmarks', { icon: 'star', keys: '⌥⌘B' }), m('Add to reading list', 'reading-list', { icon: 'book', web: true }), m('History', 'history', { icon: 'clock', keys: '⌘Y' }), m('Downloads', 'downloads', { icon: 'download', keys: '⇧⌘J' }), m('Passwords', 'passwords', { icon: 'key' }), line(),
+        item('Favorites', () => favoritesMenu(menuBtn), { icon: 'star' }), m('Add to reading list', 'reading-list', { icon: 'book', web: true }), m('History', 'history', { icon: 'clock', keys: '⌘Y' }), m('Downloads', 'downloads', { icon: 'download', keys: '⇧⌘J' }), m('Passwords', 'passwords', { icon: 'key' }), line(),
         m('Find in page', 'find', { icon: 'search', keys: '⌘F', web: true }), m('Reading mode', 'reader', { icon: 'book', keys: '⌥⌘R', web: true }), m('Translate page', 'translate', { web: true }), m('Split view', 'split', { icon: 'split', keys: '⇧⌘S' }), m('Pop out video', 'pip', { web: true }), m('Take screenshot', 'screenshot', { web: true }), line(),
         m('Print...', 'print', { keys: '⌘P', web: true }), m('Save as PDF...', 'save-pdf', { web: true }), m('Save page as...', 'save-page', { keys: '⌘S', web: true }), m('Copy page link', 'copy-link', { web: true }), m('Developer tools', 'devtools', { keys: '⌥⌘I', web: true }), line(),
         m('Clear browsing data...', 'clear', { keys: '⇧⌘⌫' }), m('Settings', 'settings', { icon: 'gear', keys: '⌘,' })], 'menu');
@@ -708,7 +737,7 @@ const COMMANDS = {
     'new-tab': () => newTab(), 'new-window': () => native.call('new-window', {}), private: () => native.call('new-window', { kind: 'private' }), 'reopen-tab': reopen, 'close-tab': () => closeTab(activeId),
     back: (t) => t.view?.goBack(), forward: (t) => t.view?.goForward(), stop: (t) => t.view?.stop(), reload: (t) => { if (t.error) go(t.url, t); else if (t.page) drawPage(t); else t.view?.reload(); }, 'hard-reload': (t) => t.view?.reloadIgnoringCache(),
     location: () => { input.focus(); input.select(); }, find: openFind, 'find-next': () => find ? find.next(true, false) : openFind(), 'find-previous': () => find ? find.next(false, false) : openFind(),
-    'zoom-in': () => zoom(1), 'zoom-out': () => zoom(-1), 'zoom-reset': () => zoom(0), split: () => split(), vertical: () => setSetting('vertical', !S().vertical), 'toggle-bar': () => setSetting('bar', !S().bar), reader, translate: (t) => { if (isWeb(t.url)) newTab(`https://translate.google.com/translate?sl=auto&tl=${encodeURIComponent(S().language)}&u=${encodeURIComponent(t.url)}`, { link: true }); },
+    'zoom-in': () => zoom(1), 'zoom-out': () => zoom(-1), 'zoom-reset': () => zoom(0), split: () => split(), vertical: () => setSetting('vertical', !S().vertical), 'toggle-bar': () => setSetting('bar', S().bar === 'never' ? 'always' : 'never'), reader, translate: (t) => { if (isWeb(t.url)) newTab(`https://translate.google.com/translate?sl=auto&tl=${encodeURIComponent(S().language)}&u=${encodeURIComponent(t.url)}`, { link: true }); },
     print: (t) => t.view?.print({}, () => {}), 'save-pdf': async (t) => { const r = t.view && await native.call('save-pdf', { id: t.wcId }); if (r) showToast(`Saved ${r}`); }, 'save-page': async (t) => { const r = t.view && await native.call('save-page', { id: t.wcId }); if (r) showToast(`Saved ${r}`); }, screenshot: screenshotMenu, pip,
     devtools: (t) => t.view && (t.view.isDevToolsOpened() ? t.view.closeDevTools() : t.view.openDevTools()), source: (t) => showSource(t), bookmark: () => bookmark(), 'reading-list': () => bookmark('Reading list'), 'copy-link': (t) => navigator.clipboard.writeText(t.url).then(() => showToast('Link copied')),
     bookmarks: () => openPage('bookmarks'), history: () => openPage('history'), downloads: () => openPage('downloads'), passwords: () => openPage('passwords'), settings: () => openPage('settings'), clear: clearData, 'tab-search': tabSearch, 'next-tab': () => step(1), 'previous-tab': () => step(-1), 'tab-number': (_t, a) => { const t = a.n === 9 ? tabs.at(-1) : tabs[a.n - 1]; if (t) select(t.id); },
@@ -762,17 +791,23 @@ window.openAccount = async () => {
 };
 
 // ---------- the sign-in screen: shown until somebody signs in with a Talio account ----------
+let idleNote = null;
+native.on('idle', (e) => { // 15 minutes without anybody at the Mac
+    if (e.out) signingOut = true;
+    idleNote?.remove(); idleNote = null;
+    if (e.warn && !gate) document.body.append(idleNote = h('div', { id: 'idle-note', role: 'alert' }, h('b', {}, 'Are you still there?'), 'Horizon signs you out in 1 minute. Move the mouse to stay signed in.'));
+});
 let gate = null, signingOut = false, before = null, made = null; // made: the tab opened only for signing in
 const shut = () => !!cover || !!gate;
 function openGate() {
     if (gate) return;
     closePopup(); speechSynthesis.cancel(); window.closeAegisFolder(); document.querySelectorAll('.shade').forEach(x => x.remove());
     document.body.classList.add('signed-out');
-    if (KIND !== 'main') { // other windows wait for the main one
+    if (signingOut) for (const t of tabs.filter(t => isSuite(t.url))) unmount(t); // ends its sign-in
+    if (KIND !== 'main') { signingOut = false; // other windows wait for the main one
         gate = h('div', { class: 'cover' }, h('div', { class: 'logo' }), h('h2', {}, 'Sign in to Talio'), h('p', {}, 'Sign in in the main window.'), h('button', { type: 'button', class: 'b main', onclick: () => native.call('show-main') }, 'Go to sign-in'));
         document.body.append(gate); return;
     }
-    if (signingOut) for (const t of tabs.filter(t => isSuite(t.url))) unmount(t); // ends its sign-in
     signingOut = false;
     root.classList.add('gate'); baseSwitch('browser'); before = activeId; made = null; const have = suiteTab(); if (have) select(have.id); else made = newTab(HOME);
     const guest = () => suiteTab()?.wcId;
@@ -827,11 +862,11 @@ window.cancelMacApp = (name) => native.call('cancel-mac-app', { name });
 native.on('app-progress', (p) => {
     const a = apps.find(x => x.mac === p.name); if (!a) return;
     if (p.state === 'done') {
-        a.busy = null; a.note = p.ok ? `Drag ${p.name} into Applications` : p.message || '';
-        window.renderApps();
-        showToast(p.cancelled ? 'Download cancelled' : p.ok ? (p.opened ? `${p.name} downloaded. Drag it into Applications to finish.` : `${p.name} is in your Downloads folder`) : p.message); return;
+        a.busy = null; a.note = p.installed ? '' : p.ok ? `Drag ${p.name} into Applications` : p.message || '';
+        window.renderApps(); if (p.installed) findMacApps();
+        showToast(p.cancelled ? 'Download cancelled' : p.installed ? `${p.name} is installed and ready to open` : p.ok ? (p.opened ? `${p.name} downloaded. Drag it into Applications to finish.` : `${p.name} is in your Downloads folder`) : p.message); return;
     }
-    const first = !a.busy; a.busy = p.state === 'downloading' ? { text: `${MB(p.received)} of ${MB(p.total)}`, percent: Math.floor(p.received / p.total * 100) } : p.state === 'checking' ? { text: 'Checking the file...', percent: 100 } : { text: 'Finding the newest version...', percent: 0 };
+    const first = !a.busy; a.busy = p.state === 'downloading' ? { text: `${MB(p.received)} of ${MB(p.total)}`, percent: Math.floor(p.received / p.total * 100) } : p.state === 'installing' ? { text: 'Installing...', percent: 100 } : p.state === 'checking' ? { text: 'Checking the file...', percent: 100 } : { text: 'Finding the newest version...', percent: 0 };
     const box = document.getElementById(`busy-${a.id}`); if (first || !box) return window.renderApps();
     box.querySelector('[data-text]').textContent = a.busy.text; box.querySelector('[data-percent]').textContent = `${a.busy.percent}%`;
     const bar = box.querySelector('[role=progressbar]'); bar.setAttribute('aria-valuenow', a.busy.percent); bar.firstElementChild.style.width = `${a.busy.percent}%`;
@@ -849,7 +884,7 @@ function drawUpdate() {
     pill.hidden = !['ready', 'manual'].includes(u.state); pill.textContent = u.state === 'ready' ? `Update ready \u00b7 Restart` : `New version ${u.version}`;
 }
 native.on('update', (u) => { const was = update?.state; update = u; drawUpdate(); if (u.state === 'ready' && was !== 'ready' && !gate) showToast(`Horizon ${u.version} is ready. Restart to use it.`); });
-window.checkForUpdatesManually = async () => { const u = await native.call('check-update'); if (u) { update = u; drawUpdate(); } };
+window.checkForUpdatesManually = async () => { findMacApps(true); const u = await native.call('check-update'); if (u) { update = u; drawUpdate(); } };
 window.applyLauncherUpdate = () => { if (update?.state === 'ready') restart(); };
 window.toggleAutoUpdate = (on) => { save('settings', { ...S(), autoUpdate: !!on }); applySettings(); showToast(on ? 'Automatic updates are on' : 'Automatic updates are off'); };
 window.syncLauncherUpdateUi = drawUpdate;
@@ -857,14 +892,19 @@ window.openLocalApp = async (url) => {
     if (await native.call('local-app')) return window.openInBrowser(url);
     await ask({ title: 'Talio Time Interface is not running here', text: 'It runs on the computer that is connected to your fingerprint or face scanners. Start it there, then open it from the launcher on that computer.', ok: 'OK', cancel: 'Close' });
 };
-async function findMacApps() {
-    const found = await native.call('mac-apps');
+async function findMacApps(check) {
+    const found = await native.call('mac-apps', { check: check === true });
     if (!found) return;
     let differs = false;
-    for (const a of apps) if (a.mac) { if (!a.looked) differs = a.looked = true; const f = found[a.mac], v = f?.version || ''; if (a.installed !== !!f || a.version !== v) { a.installed = !!f; a.version = v; if (f) a.note = ''; differs = true; } }
+    for (const a of apps) if (a.mac) {
+        const f = found[a.mac] || {}, next = { looked: true, installed: !!f.installed, version: f.version || '', latestVersion: f.latest || '', updateAvailable: !!f.update };
+        if (f.installed && !a.installed) a.note = '';
+        for (const k in next) if (a[k] !== next[k]) { a[k] = next[k]; differs = true; }
+    }
     if (differs) window.renderApps();
 }
-window.addEventListener('focus', findMacApps);
+native.on('apps-changed', () => { if (!gate) findMacApps(); });
+window.addEventListener('focus', () => findMacApps());
 window.addEventListener('online', () => { if (gate) return gateCheck(); const t = suiteTab(); if (t?.error) go(HOME, t); if (person && !person.online) showToast('The internet is back. Click your name to sign in to Talio Enterprise.'); });
 window.openInBrowser = (url) => { if (shut()) return; showBrowser(); const have = (url === HOME && suiteTab()) || tabs.find(t => t.url === url); if (have) select(have.id); else if (active()?.url === 'talio://newtab') go(url); else newTab(url); };
 window.openBrowserSettingsModal = () => openPage('settings');

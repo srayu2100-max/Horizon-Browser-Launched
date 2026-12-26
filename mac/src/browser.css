@@ -112,3 +112,5 @@ body.signed-out > header, body.signed-out #view-apps, body.signed-out #view-sett
 @media (max-width:860px) { .hz-login .mid { justify-content:center; } .hz-login .say { flex-basis:100%; padding-top:0; text-align:center; max-width:none; } .hz-login .say p { font-size:17px; margin-top:6px; } }
 @media (max-width:860px) { .hz-login { background:linear-gradient(#ffd9a0,#ffb27a 46%,#ff8f5e); } .hz-login.night { background:linear-gradient(#1d1a4b,#3f2f78 55%,#94508a); } }
 #update-btn { padding:7px 14px; border-radius:20px; background:#c43d17; color:#fff; font-size:12px; font-weight:600; white-space:nowrap; } #update-btn:hover { background:#a93211; } #update-btn[hidden] { display:none; }
+
+#idle-note { position: fixed; z-index: 90; left: 50%; bottom: 28px; transform: translateX(-50%); display: grid; gap: 2px; padding: 14px 20px; border-radius: 16px; background: #0f172a; color: #e2e8f0; font-size: 13px; box-shadow: 0 16px 40px #0f172a55; } #idle-note b { color: #fff; font-size: 14px; }

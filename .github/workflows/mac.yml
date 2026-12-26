@@ -102,6 +102,27 @@ jobs:
           name: update-test
           path: mac/dist/*.png
 
+  apps:
+    # The real LinkCore and T-Play: get, find, open, update. Run by hand.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mac
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: mkdir -p dist && node tests/apps-on-mac.js
+        env:
+          TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: apps-test
+          path: mac/dist/*.png
+
   attach:
     if: github.event_name == 'release'
     needs: build

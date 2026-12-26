@@ -1,6 +1,5 @@
 const { app, BrowserWindow, ClipboardItem, Menu, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, protocol, session, shell, systemPreferences, webContents } = require('electron');
 const fs = require('fs');
-const { execFile } = require('child_process');
 const path = require('path');
 const safety = require('./safety.js');
 const vault = require('./vault.js');
@@ -404,7 +403,7 @@ handle('save-page', async (entry, { id }) => {
     await contents.savePage(filePath, 'HTMLComplete');
     return path.basename(filePath);
 });
-handle('export-bookmarks', (entry, { html }) => saveFile(entry, 'Horizon Bookmarks.html', String(html), [{ name: 'Bookmarks', extensions: ['html'] }]));
+handle('export-bookmarks', (entry, { html }) => saveFile(entry, 'Horizon Favorites.html', String(html), [{ name: 'Bookmarks', extensions: ['html'] }]));
 handle('import-bookmarks', async (entry) => {
     const { canceled, filePaths } = await dialog.showOpenDialog(entry.win, { properties: ['openFile'], filters: [{ name: 'Bookmarks', extensions: ['html', 'htm'] }] });
     if (canceled || !filePaths[0]) return null;
@@ -494,23 +493,38 @@ function setPerson(next) {
     person = next;
     for (const entry of windows.values()) sendTo(entry, 'person', person);
 }
-setInterval(() => { if (person && powerMonitor.getSystemIdleTime() >= 20 * 60) setPerson(null); }, 15000); // the same limit as Talio Enterprise
+// Nobody at the Mac for 15 minutes: sign out, with a warning one minute before. Time asleep counts too.
+const tellAll = (event, data) => { for (const entry of windows.values()) sendTo(entry, event, data); };
+const IDLE = 15 * 60; let idle = 0, lastTick = Date.now(), warned = false;
+setInterval(() => {
+    const now = Date.now(), slept = (now - lastTick) / 1000 - 10, was = idle; lastTick = now;
+    idle = powerMonitor.getSystemIdleTime(); if (slept > 60) idle = Math.max(idle, was + slept);
+    if (!person) { warned = false; return; }
+    if (idle >= IDLE) { warned = false; tellAll('idle', { out: true }); return setPerson(null); }
+    if ((idle >= IDLE - 60) !== warned) { warned = !warned; tellAll('idle', { warn: warned }); }
+}, 10000);
 handle('account', async () => { // is Talio Enterprise reachable? If not, who can sign in here?
     let online = false; // any answer counts: the encrypted connection proves it came from Talio Enterprise, not from a Wi-Fi sign-in page
     try { await session.fromPartition(PARTITION).fetch(`${SUITE}/`, { method: 'HEAD', cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(4000) }); online = true; } catch (error) { online = /redirect/i.test(String(error)); }
     return { online, ready: prefs.offline ? offline.count() : 0 };
 });
-// Other Talio apps. Only these can be started, and only from an Applications folder.
-const MAC_APPS = ['NetConfig', 'T-Play'];
-const macApp = (name) => MAC_APPS.includes(name) && isMac ? ['/Applications', path.join(app.getPath('home'), 'Applications')].map(d => path.join(d, `${name}.app`)).find(p => fs.existsSync(p)) || null : null;
-const plistVersion = (file) => new Promise(done => execFile('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', file], { timeout: 3000 }, (error, out) => done(error ? '' : String(out).trim().slice(0, 20))));
-handle('mac-apps', async () => Object.fromEntries(await Promise.all(MAC_APPS.map(async name => { const p = macApp(name); return [name, p ? { version: await plistVersion(path.join(p, 'Contents/Info.plist')) } : null]; }))));
-handle('open-mac-app', async (_e, { name }) => { const p = macApp(name); return p ? !(await shell.openPath(p)) : false; });
+// Other Talio apps (apps.js). Only these can be started, found by their bundle id.
+const appleSilicon = () => process.arch === 'arm64' || app.runningUnderARM64Translation === true;
+const plainFetch = (url, options) => session.defaultSession.fetch(url, options);
+const everywhere = (event, data) => { for (const entry of windows.values()) if (!entry.isPrivate) sendTo(entry, event, data); };
+let lookedAt = 0;
+async function lookForApps(byHand) { // new versions: once every 6 hours is enough, and GitHub allows only 60 questions an hour from one office
+    if (!byHand && Date.now() - lookedAt < 6 * 3600000) return;
+    lookedAt = Date.now(); if (!await talioApps.look(plainFetch)) lookedAt = Date.now() - 5.5 * 3600000; // no internet: again in half an hour
+    everywhere('apps-changed');
+}
+setInterval(() => { if (person) lookForApps(false); }, 10 * 60000);
+handle('mac-apps', async (_e, { check }) => { const looking = lookForApps(check === true); if (check === true) await looking; return isMac ? talioApps.list(appleSilicon()) : {}; });
+handle('open-mac-app', async (_e, { name }) => { const f = await talioApps.find(String(name)); return f ? !(await shell.openPath(f.path)) : false; });
 handle('get-mac-app', async (_e, { name }) => {
-    const r = await talioApps.get(name, { fetcher: (url, options) => session.defaultSession.fetch(url, options), dir: app.getPath('downloads'), appleSilicon: process.arch === 'arm64' || app.runningUnderARM64Translation === true,
-        report: (p) => { for (const entry of windows.values()) if (!entry.isPrivate) sendTo(entry, 'app-progress', { name, ...p }); } });
-    const opened = r.ok && !(await shell.openPath(r.file)); // the disk image; macOS checks the app in it the first time it is opened
-    for (const entry of windows.values()) if (!entry.isPrivate) sendTo(entry, 'app-progress', { name, state: 'done', ok: r.ok, opened, cancelled: !!r.cancelled, message: r.message });
+    const r = await talioApps.get(String(name), { fetcher: plainFetch, dir: app.getPath('downloads'), tmp: path.join(app.getPath('userData'), 'get'), appleSilicon: appleSilicon(), report: (p) => everywhere('app-progress', { name, ...p }) });
+    const opened = r.ok && !r.installed && !(await shell.openPath(r.file)); // not installed by Horizon: show the disk image
+    everywhere('app-progress', { name, state: 'done', ok: r.ok, installed: !!r.installed, opened, cancelled: !!r.cancelled, message: r.message });
     return r.ok;
 });
 handle('update-state', () => updates.status());
@@ -623,10 +637,10 @@ function buildMenu() {
         { label: 'View', submenu: [
             cmd('Reload Page', 'reload', 'CmdOrCtrl+R'), cmd('Reload Without Cache', 'hard-reload', 'CmdOrCtrl+Shift+R'), { type: 'separator' },
             cmd('Zoom In', 'zoom-in', 'CmdOrCtrl+Plus'), hidden(cmd('Zoom In', 'zoom-in', 'CmdOrCtrl+=')), cmd('Zoom Out', 'zoom-out', 'CmdOrCtrl+-'), cmd('Actual Size', 'zoom-reset', 'CmdOrCtrl+0'), { type: 'separator' },
-            cmd('Vertical Tabs', 'vertical', 'CmdOrCtrl+Shift+E'), cmd('Split View', 'split', 'CmdOrCtrl+Shift+S'), cmd('Reading Mode', 'reader', 'CmdOrCtrl+Alt+R'), cmd('Show Bookmarks Bar', 'toggle-bar', 'CmdOrCtrl+Shift+B'), { type: 'separator' },
+            cmd('Vertical Tabs', 'vertical', 'CmdOrCtrl+Shift+E'), cmd('Split View', 'split', 'CmdOrCtrl+Shift+S'), cmd('Reading Mode', 'reader', 'CmdOrCtrl+Alt+R'), cmd('Show or Hide Favorites Bar', 'toggle-bar', 'CmdOrCtrl+Shift+B'), { type: 'separator' },
             cmd('View Page Source', 'source', 'CmdOrCtrl+Alt+U'), cmd('Developer Tools', 'devtools', isMac ? 'Cmd+Alt+I' : 'Ctrl+Shift+I'), { type: 'separator' }, { role: 'togglefullscreen' }] },
         { label: 'History', submenu: [cmd('Back', 'back', 'CmdOrCtrl+['), cmd('Forward', 'forward', 'CmdOrCtrl+]'), { type: 'separator' }, cmd('Show History', 'history', isMac ? 'Cmd+Y' : 'Ctrl+H'), cmd('Clear Browsing Data...', 'clear', 'CmdOrCtrl+Shift+Backspace')] },
-        { label: 'Bookmarks', submenu: [cmd('Bookmark This Tab', 'bookmark', 'CmdOrCtrl+D'), cmd('Bookmark Manager', 'bookmarks', 'CmdOrCtrl+Alt+B'), cmd('Downloads', 'downloads', 'CmdOrCtrl+Shift+J'), cmd('Passwords', 'passwords')] },
+        { label: 'Favorites', submenu: [cmd('Add This Page to Favorites', 'bookmark', 'CmdOrCtrl+D'), cmd('Open Favorites Page', 'bookmarks', 'CmdOrCtrl+Alt+B'), cmd('Downloads', 'downloads', 'CmdOrCtrl+Shift+J'), cmd('Passwords', 'passwords')] },
         { label: 'Tab', submenu: [cmd('Next Tab', 'next-tab', 'Ctrl+Tab'), cmd('Previous Tab', 'previous-tab', 'Ctrl+Shift+Tab'), cmd('Search Tabs...', 'tab-search', 'CmdOrCtrl+Shift+A'), cmd('Open Location...', 'location', 'CmdOrCtrl+L'), { type: 'separator' }, cmd('Apps Launcher', 'launcher', 'CmdOrCtrl+Shift+L'),
             ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => hidden(cmd(`Tab ${n}`, 'tab-number', `CmdOrCtrl+${n}`, { n })))] },
         { role: 'windowMenu' }
@@ -667,6 +681,7 @@ app.whenReady().then(() => {
     powerMonitor.on('lock-screen', lockAll); powerMonitor.on('suspend', lockAll);
     vault.start(dataFile('passwords.bin')); offline.start(dataFile('offline.bin'));
     safety.start({ dir: app.getPath('userData'), fetcher: (url, options) => session.defaultSession.fetch(url, options), onChange: () => { for (const entry of windows.values()) sendTo(entry, 'safety', safety.status()); } });
+    talioApps.setup({ home: app.getPath('home'), book: path.join(app.getPath('userData'), 'apps.json') });
     const last = updates.start({ fetcher: (url, options) => session.defaultSession.fetch(url, options), auto: () => prefs.autoUpdate, tell: (s) => { for (const entry of windows.values()) sendTo(entry, 'update', s); } });
     if (last === 'ok') console.log(`Updated to ${app.getVersion()}`);
     buildMenu();

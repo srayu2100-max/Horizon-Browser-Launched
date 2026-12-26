@@ -25,7 +25,7 @@ The source for the Mac version is in [`mac`](mac), with build steps in its [READ
 | Card | Opens |
 | --- | --- |
 | Enterprise Suite | Talio Enterprise |
-| Mesh | NetConfig: the Mac app if it is installed, or its download page |
+| Mesh | LinkCore (was NetConfig): the Mac app if it is installed, or its download page |
 | Nova | The T-Assistance console |
 | Aegis | Talio Secure Office. The Mac app goes straight to the chosen app after sign-in; the web version opens Talio Enterprise |
 | Pulse | T-Play: the Mac app if it is installed, or its download page |

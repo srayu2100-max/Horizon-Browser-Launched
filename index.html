@@ -780,15 +780,15 @@
                 id: 'mesh',
                 prefix: 'Me',
                 suffix: 'sh',
-                description: 'NetConfig: set up and look after switches, routers, firewalls and Wi-Fi access points.',
+                description: 'LinkCore (was NetConfig): set up and look after switches, routers, firewalls and Wi-Fi access points.',
                 author: 'Talio APP',
                 source: 'Talio APP',
                 version: '',
                 latestVersion: '',
-                size: 'NetConfig for Mac',
+                size: 'LinkCore for Mac',
                 installed: false,
                 updateAvailable: false,
-                mac: 'NetConfig', url: 'https://github.com/srayu2100-max/NetConfig/releases/latest',
+                mac: 'LinkCore', url: 'https://github.com/srayu2100-max/NetConfig/releases/latest',
                 artType: 'network'
             },
             {
@@ -2083,7 +2083,7 @@
                 const fullName = (app.prefix + app.suffix).toLowerCase();
                 const matchesSearch = !query || fullName.includes(query) || app.description.toLowerCase().includes(query);
                 let matchesStatus = true;
-                if (statusFilter === 'installed') matchesStatus = app.installed && !app.updateAvailable;
+                if (statusFilter === 'installed') matchesStatus = app.installed;
                 if (statusFilter === 'update') matchesStatus = app.updateAvailable;
                 if (statusFilter === 'available') matchesStatus = !app.installed;
                 return matchesSource && matchesSearch && matchesStatus;
@@ -2104,7 +2104,7 @@
                 const versionLabel = app.updateAvailable
                     ? `Update available · ${app.latestVersion}`
                     : app.installed
-                        ? (app.mac ? `Installed · ${app.version}` : app.version)
+                        ? (app.mac ? (app.version ? `Installed · ${app.version}` : 'Installed') : app.version)
                         : app.looked ? 'Not installed on this Mac' : 'Mac app';
 
                 let actionBtn = '';
@@ -2165,6 +2165,8 @@
             const name = app.prefix + app.suffix;
             if (app.isFolder) {
                 openAegisFolder(app);
+            } else if (app.updateAvailable && app.mac && window.getMacApp) {
+                getMacApp(app.mac);
             } else if (app.updateAvailable) {
                 app.version = app.latestVersion;
                 app.updateAvailable = false;

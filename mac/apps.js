@@ -1,10 +1,12 @@
-// Downloads the newest version of another Talio app from its GitHub release, checks it, and opens its installer.
+// Finds the other Talio apps on this Mac, sees when a newer version is out, and downloads, checks and installs it.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { execFile } = require('child_process');
+// An app is known by its bundle id, which stays the same when the app gets another name (LinkCore was NetConfig until 1.0.34).
 const APPS = {
-    NetConfig: { repo: 'srayu2100-max/NetConfig', file: /^NetConfig-[\d.]+-mac\.dmg$/ },
-    'T-Play': { repo: 'srayu2100-max/T-Play', file: /^T-Play-macOS\.dmg$/, appleSiliconOnly: true }
+    LinkCore: { id: 'app.netconfig.desktop', names: ['LinkCore', 'NetConfig'], repo: 'srayu2100-max/NetConfig', file: /-mac\.dmg$/ },
+    'T-Play': { id: 'com.tplay.player', names: ['T-Play'], repo: 'srayu2100-max/T-Play', file: /^T-Play-macOS\.dmg$/, appleSiliconOnly: true }
 };
 const running = new Map(); // name -> AbortController
 const MAX = 1024 ** 3;
@@ -22,6 +24,7 @@ async function guarded(name, work) { // one at a time for each app, and nothing 
     if (running.has(name)) return { ok: false };
     const stop = new AbortController(); running.set(name, stop); let quiet = null;
     const alive = () => { clearTimeout(quiet); quiet = setTimeout(() => stop.abort(fail('The download stopped. Check the internet and try again.')), 30000); };
+    alive.done = () => clearTimeout(quiet);
     try { alive(); return { ok: true, file: await work(stop, alive) }; }
     catch (error) {
         const why = error?.shown ? error : stop.signal.aborted ? stop.signal.reason : error;
@@ -51,17 +54,98 @@ async function fetchFile(asset, { fetcher, dir, report, stop, alive }) {
         return done;
     } finally { await out?.close().catch(() => {}); if (part) fs.rmSync(part, { force: true }); }
 }
-// The newest version of another Talio app
-async function get(name, { fetcher, dir, appleSilicon, report }) {
+const mac = process.platform === 'darwin';
+const run = (cmd, args, timeout = 5000) => new Promise((ok, no) => execFile(cmd, args, { timeout, maxBuffer: 4e6 }, (error, out) => error ? no(error) : ok(String(out))));
+const plist = (bundle, key) => run('/usr/bin/plutil', ['-extract', key, 'raw', path.join(bundle, 'Contents/Info.plist')]).then(t => t.trim().slice(0, 100), () => '');
+const parts = (v) => (/^v?(\d+(?:\.\d+){1,3})$/.exec(String(v || '').trim())?.[1] || '').split('.').filter(Boolean).map(Number);
+const newer = (a, b) => { const x = parts(a), y = parts(b); if (!x.length || !y.length) return false; for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+let home = '', book = ''; // book: which version Horizon put where, for an app that does not carry its own number (T-Play)
+function setup(options) { ({ home, book } = options); }
+const folders = () => ['/Applications', path.join(home, 'Applications')];
+const inApplications = (p) => folders().some(d => p.startsWith(d + path.sep));
+const notes = () => { try { return JSON.parse(fs.readFileSync(book, 'utf8')) || {}; } catch { return {}; } };
+const stamp = (bundle) => { try { const s = fs.statSync(path.join(bundle, 'Contents/Info.plist')); return `${s.ino}-${Math.floor(s.mtimeMs)}`; } catch { return ''; } };
+// Where an app is, by its id: the Applications folders and the folders in them, then anywhere Spotlight knows.
+async function find(name) {
+    const app = APPS[name]; if (!app || !mac) return null;
+    const places = new Set();
+    for (const top of folders()) {
+        let inside = []; try { inside = fs.readdirSync(top, { withFileTypes: true }).filter(e => e.isDirectory() && !/\.app$/i.test(e.name) && !e.name.startsWith('.')).map(e => path.join(top, e.name)); } catch { /* no such folder */ }
+        for (const dir of [top, ...inside]) for (const n of app.names) { const p = path.join(dir, `${n}.app`); if (fs.existsSync(p)) places.add(p); }
+    }
+    for (const p of (await run('/usr/bin/mdfind', [`kMDItemCFBundleIdentifier == '${app.id}'`]).catch(() => '')).split('\n')) if (p.endsWith('.app') && !/^\/Volumes\/|\/\.Trash\/|\/AppTranslocation\/|\/\.[^/]*\.app$/.test(p) && fs.existsSync(p)) places.add(p);
+    let best = null;
+    for (const p of places) {
+        if (await plist(p, 'CFBundleIdentifier') !== app.id) continue;
+        let version = await plist(p, 'CFBundleShortVersionString'); if (!parts(version).some(Boolean)) { const n = notes()[name]; version = n?.at === p && n.stamp === stamp(p) ? n.version : ''; }
+        const f = { path: p, version, inApplications: inApplications(p) };
+        if (!best || (f.inApplications !== best.inApplications ? f.inApplications : newer(version, best.version))) best = f;
+    }
+    return best;
+}
+const newest = new Map(); // name -> version
+async function release(app, fetcher, signal) {
+    const res = await fetcher(`https://api.github.com/repos/${app.repo}/releases/latest`, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store', signal });
+    if (!res.ok) throw fail(res.status === 403 || res.status === 429 ? 'GitHub is busy. Try again in an hour.' : 'The newest version could not be found.');
+    const r = await res.json(); return { version: String(r.tag_name || '').replace(/^v/, '').slice(0, 20), asset: (r.assets || []).find(a => app.file.test(a.name)) };
+}
+async function look(fetcher) { // which versions are out; true if every app could be looked up
+    const done = await Promise.all(Object.entries(APPS).map(async ([name, app]) => { try { const r = await release(app, fetcher, AbortSignal.timeout(20000)); if (r.asset && parts(r.version).length) newest.set(name, r.version); return true; } catch { return false; } }));
+    return done.every(Boolean);
+}
+async function list(appleSilicon) {
+    return Object.fromEntries(await Promise.all(Object.entries(APPS).map(async ([name, app]) => {
+        const f = await find(name), latest = newest.get(name) || '';
+        return [name, { installed: !!f, version: f?.version || '', latest, update: !!f && newer(latest, f.version) && !(app.appleSiliconOnly && !appleSilicon), elsewhere: !!f && !f.inApplications }];
+    })));
+}
+const isOpen = async (bundle) => (await run('/bin/ps', ['-axo', 'comm=']).catch(() => '')).split('\n').some(l => l.startsWith(`${bundle}/Contents/`));
+// Copies the app out of the checked disk image into Applications. An older copy is replaced only when the new one is complete.
+async function place(name, dmg, version, tmp) {
+    const app = APPS[name], at = fs.mkdtempSync(path.join(tmp, 'disk-')); let fresh = '';
+    await run('/usr/bin/hdiutil', ['attach', dmg, '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', at], 180000);
+    try {
+        let from = ''; for (const e of fs.readdirSync(at, { withFileTypes: true })) if (e.isDirectory() && e.name.endsWith('.app') && await plist(path.join(at, e.name), 'CFBundleIdentifier') === app.id) from = path.join(at, e.name);
+        if (!from) throw new Error('The app is not in the file');
+        await run('/usr/bin/codesign', ['--verify', '--deep', from], 180000);
+        const have = await find(name); if (have && await isOpen(have.path)) throw fail(`Close ${name} first, then try again.`);
+        const can = (d) => { try { fs.accessSync(d, fs.constants.W_OK); return true; } catch { return false; } };
+        const old = have?.inApplications ? have.path : '', dir = old ? path.dirname(old) : folders().find(can) || folders()[1];
+        fs.mkdirSync(dir, { recursive: true });
+        const to = path.join(dir, path.basename(from)), aside = old && path.join(dir, `.${path.basename(old)}.old`); fresh = path.join(dir, `.${path.basename(from)}.new`);
+        if (to !== old && fs.existsSync(to)) throw new Error('Something else has that name');
+        fs.rmSync(fresh, { recursive: true, force: true }); await run('/usr/bin/ditto', [from, fresh], 300000);
+        await run('/usr/bin/xattr', ['-dr', 'com.apple.quarantine', fresh], 60000).catch(() => {}); // checked above. With this mark macOS runs the app from a hidden copy, where it cannot update itself
+        if (old) { fs.rmSync(aside, { recursive: true, force: true }); fs.renameSync(old, aside); }
+        try { fs.renameSync(fresh, to); fresh = ''; } catch (error) { if (old) fs.renameSync(aside, old); throw error; }
+        if (old) fs.rmSync(aside, { recursive: true, force: true });
+        try { fs.writeFileSync(book, JSON.stringify({ ...notes(), [name]: { version, at: to, stamp: stamp(to) } })); } catch { /* only for show */ }
+        return to;
+    } finally {
+        if (fresh) fs.rmSync(fresh, { recursive: true, force: true });
+        await run('/usr/bin/hdiutil', ['detach', at, '-force'], 60000).catch(() => {});
+    }
+}
+// Gets the newest version. On a Mac it is installed; if that cannot be done, the disk image goes to Downloads, to be done by hand.
+async function get(name, { fetcher, dir, tmp, appleSilicon, report }) {
     const app = APPS[name];
     if (!app) return { ok: false };
     if (app.appleSiliconOnly && !appleSilicon) return { ok: false, message: `${name} needs a Mac with Apple silicon (M1 or newer).` };
-    return guarded(name, async (stop, alive) => {
+    let installed = false;
+    const r = await guarded(name, async (stop, alive) => {
         report({ state: 'starting' });
-        const res = await fetcher(`https://api.github.com/repos/${app.repo}/releases/latest`, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store', signal: stop.signal });
-        if (!res.ok) throw fail(res.status === 403 || res.status === 429 ? 'GitHub is busy. Try again in an hour.' : 'The newest version could not be found.');
-        return fetchFile(((await res.json()).assets || []).find(a => app.file.test(a.name)), { fetcher, dir, report, stop, alive });
+        const have = await find(name); if (have && await isOpen(have.path)) throw fail(`Close ${name} first, then try again.`);
+        const next = await release(app, fetcher, stop.signal);
+        if (!mac) return fetchFile(next.asset, { fetcher, dir, report, stop, alive });
+        const own = path.join(tmp, name); fs.rmSync(own, { recursive: true, force: true }); fs.mkdirSync(own, { recursive: true });
+        try {
+            const file = await fetchFile(next.asset, { fetcher, dir: own, report, stop, alive });
+            alive.done(); report({ state: 'installing' });
+            try { const to = await place(name, file, next.version, own); installed = true; newest.set(name, next.version); return to; }
+            catch (error) { if (error?.shown) throw error; console.error(`${name}: ${error?.message || error}`); const out = freeName(dir, path.basename(file)); fs.copyFileSync(file, out); return out; }
+        } finally { fs.rmSync(own, { recursive: true, force: true }); }
     });
+    return { ...r, installed };
 }
 const cancel = (name) => { running.get(name)?.abort(Object.assign(new Error('cancelled'), { cancelled: true })); };
-module.exports = { get, download, cancel };
+module.exports = { APPS, setup, find, look, list, get, download, cancel, newer };
