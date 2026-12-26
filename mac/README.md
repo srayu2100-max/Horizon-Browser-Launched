@@ -29,6 +29,7 @@ The Mac app has its own full browser in place of the web version's preview.
 - **Privacy:** private windows, ad and tracker blocking, permission questions for each site, and clearing cookies and cache
 - **Passwords:** save, fill, generate, and import from Chrome or Edge
 - **Sign in with Talio Enterprise:** the header opens the real sign-in page and then shows who is signed in. The password is kept only if the person chooses to save it. Closing the tab signs out, and logging out is done in Talio Enterprise
+- **Sign in without internet:** for 14 days after signing in with internet, the same username and password work offline. Company data still needs internet
 - **Settings:** theme, search engine, startup, and default browser
 
 Not included: extensions and sync. Websites cannot get your location.
@@ -42,6 +43,7 @@ Not included: extensions and sync. Websites cannot get your location.
 - Suspected dangerous sites are stopped before they load. Lists are downloaded daily and checked on the Mac, so visited addresses are not sent anywhere.
 - Sites without encryption open only after the person agrees, and risky downloads ask before they open.
 - Passwords are encrypted with a key in the Keychain and filled only on the site they were saved for, after Touch ID. On a Mac without Touch ID, a simple question is shown instead.
+- For sign-in without internet, the Mac keeps a one-way check of the password (scrypt), encrypted with a key in the Keychain, never the password itself. After 5 wrong tries it waits 15 minutes. An account that is closed in Talio Enterprise can still sign in offline until the 14 days end, but it opens no company data.
 - Talio locks after 15 minutes without use, and when the Mac sleeps or locks (needs Touch ID).
 
 This lowers risk but does not make the app safe against everything. It is not antivirus software, and it has not had an independent security review. Do not connect payroll or HR data before sign-in, staff roles and that review are in place.
@@ -60,6 +62,7 @@ The VPN, app installs and updates are still simulated. See the [main README](../
 | `preload.js` | The fixed list of requests the launcher page can make. Websites never get it |
 | `guest.js` | Finds and fills login fields. Websites cannot see or call it |
 | `vault.js` | Saved passwords |
+| `offline.js` | Sign-in without internet |
 | `safety.js`, `safety-worker.js`, `safety-hash.js` | Dangerous-site, ad and tracker lists |
 | `trackers.json` | Trackers blocked before the first list download |
 | `build-page.js` | Turns `../index.html` into the app's page |

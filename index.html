@@ -1973,6 +1973,7 @@
 
         // Signing in happens on Talio Enterprise's own page. The launcher never sees or keeps the password.
         function openAccount() {
+            if (!navigator.onLine) return showToast('No internet. You can still use the other apps.');
             window.open('https://talioenterprisesuite.cloud/', '_blank', 'noopener');
         }
 

@@ -19,15 +19,22 @@ document.addEventListener('focusin', (event) => {
 }, true);
 document.addEventListener('focusout', (e) => { asked = false; }, true);
 document.addEventListener('input', (e) => { if (e.isTrusted && asked) { asked = false; ipcRenderer.send('guest-typing'); } }, true);
-// Talio Enterprise only: tell the launcher the name of who is signed in, so its header can show it. Nothing else is read out.
+// Talio Enterprise only: tell the app who is signed in, so the header can show the name, and pass on the password being
+// used to sign in so that a one-way check of it can be kept for signing in without internet (see offline.js).
 if (location.origin === 'https://talioenterprisesuite.cloud' && window === window.top) {
     let told; const tell = () => {
         let s = null; try { s = JSON.parse(sessionStorage.getItem('talio_session_v1')); } catch { /* no session */ }
         const live = s && Date.now() - s.at < 8 * 36e5 && Date.now() - s.seen < 20 * 6e4; // the Suite's own limits
         const name = live ? String(s.who || s.username || 'Signed in').slice(0, 80) : '';
-        if (name !== told) ipcRenderer.send('guest-suite-user', told = name);
+        if (name !== told) ipcRenderer.send('guest-suite-user', { name: told = name, username: live ? String(s.username || '') : '' });
     };
     window.addEventListener('DOMContentLoaded', () => { tell(); setInterval(tell, 1500); });
+    window.addEventListener('submit', (e) => {
+        const user = e.target.querySelector?.('#loginUser'), pass = e.target.querySelector?.('#loginPass');
+        if (e.isTrusted && user && pass?.value) ipcRenderer.send('guest-suite-login', { username: user.value, password: pass.value });
+    }, true);
+    // Any other button on the sign-in page (passkey, company sign-in, forgotten password) means that password was not the way in
+    window.addEventListener('click', (e) => { const b = e.isTrusted && e.target.closest?.('button'); if (b && b.type !== 'submit' && document.querySelector('#loginPass')) ipcRenderer.send('guest-suite-forget'); }, true);
 }
 let last = '';
 function report(root) {

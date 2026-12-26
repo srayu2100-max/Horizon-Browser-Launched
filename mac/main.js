@@ -3,13 +3,15 @@ const fs = require('fs');
 const path = require('path');
 const safety = require('./safety.js');
 const vault = require('./vault.js');
+const offline = require('./offline.js');
 
 const PARTITION = 'persist:orbit';
 const LAUNCHER = 'talio-app://launcher/';
 const isMac = process.platform === 'darwin';
 const isWeb = (url) => /^https?:\/\//i.test(url);
 const windows = new Map(); // webContents id -> { win, partition, isPrivate }
-const prefs = { theme: 'system', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false };
+const prefs = { theme: 'system', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true };
+const SUITE = 'https://talioenterprisesuite.cloud';
 let privateCount = 0;
 let pendingUrls = [];
 
@@ -325,7 +327,8 @@ const cleanName = (s) => (String(s || 'page').replace(/[\\/:*?"<>|\n\r]+/g, ' ')
 handle('new-window', (_e, { kind, url }) => { createWindow({ kind: kind === 'private' ? 'private' : 'window', url: isWeb(url || '') ? url : '' }); });
 handle('close-window', (entry) => entry.win.close());
 handle('set-prefs', (_e, next) => {
-    for (const key of ['trackers', 'ads', 'secure', 'safe', 'passwords', 'gpc', 'askDownload']) if (typeof next[key] === 'boolean') prefs[key] = next[key];
+    for (const key of ['trackers', 'ads', 'secure', 'safe', 'passwords', 'gpc', 'askDownload', 'offline']) if (typeof next[key] === 'boolean') prefs[key] = next[key];
+    if (!prefs.offline) { offline.clear(); setOffline(''); }
     if ([0, 5, 15, 30].includes(next.lock)) prefs.lock = next.lock;
     if (['system', 'light', 'dark'].includes(next.theme)) nativeTheme.themeSource = prefs.theme = next.theme;
 });
@@ -463,10 +466,37 @@ ipcMain.on('guest-field', (event, field) => {
     const fresh = field?.fresh === true && prefs.passwords && !from.entry.isPrivate;
     if (accounts.length || fresh) sendTo(from.entry, 'login-field', { guest: from.guest, accounts, fresh, x: Number(field.x) || 0, y: Number(field.y) || 0 });
 });
-ipcMain.on('guest-suite-user', (event, name) => { // for show only: Talio Enterprise's server decides what anyone may open
-    const from = guestEvent(event);
-    if (from?.origin === 'https://talioenterprisesuite.cloud') sendTo(from.entry, 'suite-user', { guest: from.guest, name: String(name || '').slice(0, 80) });
+const suiteEvent = (event) => { const from = guestEvent(event); return from?.origin === SUITE ? from : null; };
+ipcMain.on('guest-suite-user', (event, user) => { // for show only: Talio Enterprise's server decides what anyone may open
+    const from = suiteEvent(event), name = String(user?.name || '').slice(0, 80);
+    if (!from) return;
+    sendTo(from.entry, 'suite-user', { guest: from.guest, name });
+    if (!name) return;
+    setOffline('');
+    if (prefs.offline && !from.entry.isPrivate) offline.signedIn(from.guest, name, user.username).catch(() => {});
 });
+ipcMain.on('guest-suite-login', (event, login) => {
+    const from = suiteEvent(event);
+    if (from && prefs.offline && !from.entry.isPrivate && typeof login?.password === 'string' && login.password && login.password.length <= 2000) offline.prepare(from.guest, login.username, login.password);
+});
+ipcMain.on('guest-suite-forget', (event) => offline.forget(event.sender.id));
+let offlineName = ''; // who signed in without internet; forgotten when Talio quits
+function setOffline(name) { if (offlineName === name) return; offlineName = name; for (const entry of windows.values()) if (!entry.isPrivate) sendTo(entry, 'offline-user', name); }
+setInterval(() => { if (offlineName && powerMonitor.getSystemIdleTime() >= 20 * 60) setOffline(''); }, 15000); // the same limit as Talio Enterprise
+handle('account', async () => { // is Talio Enterprise reachable? If not, who can sign in here?
+    let online = false; // any answer counts: the encrypted connection proves it came from Talio Enterprise, not from a Wi-Fi sign-in page
+    try { await session.fromPartition(PARTITION).fetch(`${SUITE}/`, { method: 'HEAD', cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(4000) }); online = true; } catch (error) { online = /redirect/i.test(String(error)); }
+    if (online) setOffline('');
+    return { online, name: offlineName, ready: prefs.offline ? offline.count() : 0 };
+});
+handle('offline-name', () => offlineName);
+handle('offline-sign-in', async (entry, { username, password }) => {
+    if (!prefs.offline || entry.isPrivate) return { ok: false };
+    const r = await offline.check(username, password);
+    if (r.ok) setOffline(r.name);
+    return r;
+});
+handle('offline-sign-out', () => setOffline(''));
 ipcMain.on('guest-typing', (event) => sendTo(ownerOf(event.sender), 'login-done', {}));
 ipcMain.on('guest-login', (event, login) => {
     const from = guestEvent(event);
@@ -587,7 +617,7 @@ app.whenReady().then(() => {
     session.defaultSession.setPermissionCheckHandler((_c, permission) => AUTO_ALLOW.has(permission));
     locked = readJson('locked.json', false) === true && isMac && systemPreferences.canPromptTouchID();
     powerMonitor.on('lock-screen', lockAll); powerMonitor.on('suspend', lockAll);
-    vault.start(dataFile('passwords.bin'));
+    vault.start(dataFile('passwords.bin')); offline.start(dataFile('offline.bin'));
     safety.start({ dir: app.getPath('userData'), fetcher: (url, options) => session.defaultSession.fetch(url, options), onChange: () => { for (const entry of windows.values()) sendTo(entry, 'safety', safety.status()); } });
     buildMenu();
     createWindow();
