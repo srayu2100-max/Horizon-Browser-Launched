@@ -70,3 +70,10 @@ body.locked > :not(.cover) { visibility:hidden !important; } body.locked #view-b
 #account-btn[data-user]:not([data-user=""]):hover{background:#d1fae5}
 #account-btn[data-user][data-offline=true]:not([data-user=""]){background:#fffbeb;color:#b45309;box-shadow:inset 0 0 0 1px #fde68a}
 #account-btn[data-user][data-offline=true]:not([data-user=""]):hover{background:#fef3c7}
+body.signed-out > header, body.signed-out #view-apps, body.signed-out #view-settings { visibility:hidden; }
+#view-browser.gate > :is(.strip,.tools,.bar), #view-browser.gate .side { display:none !important; }
+.gate-form { position:absolute; inset:0; z-index:20; background:var(--surface); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; }
+.gate-form .logo { width:56px; height:56px; border-radius:16px; background:#f97316; color:#fff; font-size:28px; font-weight:900; display:grid; place-items:center; }
+.gate-form h2 { font-size:22px; font-weight:800; } .gate-form p { max-width:380px; color:var(--muted); } .gate-form p[role=alert] { color:#dc2626; } .gate-form p[role=alert]:empty { display:none; }
+.gate-form form { width:min(340px,90vw); display:flex; flex-direction:column; gap:12px; text-align:left; } .gate-form label > span { display:block; font-weight:600; font-size:12px; margin-bottom:5px; }
+.gate-form input { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--soft); color:var(--text); user-select:text; } .gate-form form .b { padding:10px; font-size:13px; }

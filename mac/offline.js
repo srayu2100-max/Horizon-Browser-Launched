@@ -49,7 +49,7 @@ const check = (username, password) => (turn = turn.catch(() => {}).then(async ()
         save(load().map(i => i.names[0] === item.names[0] ? { ...i, fails: stop ? 0 : fails, until: stop ? Date.now() + WAIT : 0 } : i));
         if (stop) return { ok: false, minutes: WAIT / 60000 };
     }
-    return ok ? { ok, name: item.name } : { ok };
+    return ok ? { ok, name: item.name, user: item.names[0] } : { ok };
 }));
 const count = () => load().length;
 function clear() { waiting.clear(); try { fs.rmSync(file, { force: true }); } catch { /* nothing saved */ } }

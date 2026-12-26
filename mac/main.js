@@ -49,6 +49,7 @@ function focusedEntry() {
 }
 
 function createWindow({ kind = 'main', url = '' } = {}) {
+    if (!person) { kind = 'main'; url = ''; const open = [...windows.values()].find(w => w.kind === 'main'); if (open) { open.win.show(); return open; } }
     const isPrivate = kind === 'private';
     const partition = isPrivate ? `private-${++privateCount}` : PARTITION;
     const win = new BrowserWindow({
@@ -172,7 +173,7 @@ function showPageMenu(contents, entry, p) {
             ...[['Save Page As...', 'save-page'], ['Print...', 'print'], ['Take Screenshot', 'screenshot'], ['Reading Mode', 'reader'], ['Translate Page', 'translate']]
                 .map(([label, name]) => ({ label, click: () => sendTo(entry, 'command', { name }) })), { type: 'separator' });
     }
-    items.push({ label: 'Inspect', click: () => contents.inspectElement(p.x, p.y) });
+    if (person) items.push({ label: 'Inspect', click: () => contents.inspectElement(p.x, p.y) });
     Menu.buildFromTemplate(items).popup({ window: entry.win });
 }
 
@@ -305,11 +306,13 @@ async function askPermission(contents, permission, done, details, isPrivate) {
 }
 
 // ---------- requests from the launcher page ----------
+const BEFORE_SIGN_IN = new Set(['lock-state', 'unlock-app', 'set-prefs', 'ready', 'close-window', 'favicon', 'permission-answer', 'answer-password', 'fill-password', 'account', 'person', 'offline-sign-in', 'show-main']);
 function handle(name, fn) {
     ipcMain.handle(name, (event, arg) => {
         const entry = windows.get(event.sender.id);
         if (!entry || event.senderFrame !== event.sender.mainFrame || !event.senderFrame.url.startsWith(LAUNCHER)) return null;
         if (locked && !['lock-state', 'unlock-app', 'set-prefs', 'ready', 'downloads', 'close-window'].includes(name)) return null;
+        if (!person && !BEFORE_SIGN_IN.has(name)) return null;
         return fn(entry, arg ?? {}, event);
     });
 }
@@ -329,7 +332,7 @@ handle('new-window', (_e, { kind, url }) => { createWindow({ kind: kind === 'pri
 handle('close-window', (entry) => entry.win.close());
 handle('set-prefs', (_e, next) => {
     for (const key of ['trackers', 'ads', 'secure', 'safe', 'passwords', 'gpc', 'askDownload', 'offline']) if (typeof next[key] === 'boolean') prefs[key] = next[key];
-    if (!prefs.offline) { offline.clear(); setOffline(''); }
+    if (!prefs.offline) { offline.clear(); if (person && !person.online) setPerson(null); }
     if ([0, 5, 15, 30].includes(next.lock)) prefs.lock = next.lock;
     if (['system', 'light', 'dark'].includes(next.theme)) nativeTheme.themeSource = prefs.theme = next.theme;
 });
@@ -472,8 +475,8 @@ ipcMain.on('guest-suite-user', (event, user) => { // for show only: Talio Enterp
     const from = suiteEvent(event), name = String(user?.name || '').slice(0, 80);
     if (!from) return;
     sendTo(from.entry, 'suite-user', { guest: from.guest, name });
-    if (!name) return;
-    setOffline('');
+    if (!name) { if (user?.out === true && person?.online) setPerson(null); return; }
+    setPerson({ name, user: String(user.username || name).toLowerCase().slice(0, 200), online: true });
     if (prefs.offline && !from.entry.isPrivate) offline.signedIn(from.guest, name, user.username).catch(() => {});
 });
 ipcMain.on('guest-suite-login', (event, login) => {
@@ -482,14 +485,18 @@ ipcMain.on('guest-suite-login', (event, login) => {
 });
 ipcMain.on('guest-suite-lost', (event, name) => { const from = suiteEvent(event); if (from) sendTo(from.entry, 'suite-lost', String(name).slice(0, 40)); });
 ipcMain.on('guest-suite-forget', (event) => offline.forget(event.sender.id));
-let offlineName = ''; // who signed in without internet; forgotten when Talio quits
-function setOffline(name) { if (offlineName === name) return; offlineName = name; for (const entry of windows.values()) if (!entry.isPrivate) sendTo(entry, 'offline-user', name); }
-setInterval(() => { if (offlineName && powerMonitor.getSystemIdleTime() >= 20 * 60) setOffline(''); }, 15000); // the same limit as Talio Enterprise
+// Nothing in the launcher can be used until somebody signs in with a Talio account, each time Talio is opened.
+let person = null; // { name, user, online }; kept in memory only
+function setPerson(next) {
+    if (person?.user === next?.user && person?.online === next?.online && person?.name === next?.name) return;
+    person = next;
+    for (const entry of windows.values()) sendTo(entry, 'person', person);
+}
+setInterval(() => { if (person && powerMonitor.getSystemIdleTime() >= 20 * 60) setPerson(null); }, 15000); // the same limit as Talio Enterprise
 handle('account', async () => { // is Talio Enterprise reachable? If not, who can sign in here?
     let online = false; // any answer counts: the encrypted connection proves it came from Talio Enterprise, not from a Wi-Fi sign-in page
     try { await session.fromPartition(PARTITION).fetch(`${SUITE}/`, { method: 'HEAD', cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(4000) }); online = true; } catch (error) { online = /redirect/i.test(String(error)); }
-    if (online) setOffline('');
-    return { online, name: offlineName, ready: prefs.offline ? offline.count() : 0 };
+    return { online, ready: prefs.offline ? offline.count() : 0 };
 });
 // Other Talio apps. Only these can be started, and only from an Applications folder.
 const MAC_APPS = ['NetConfig', 'T-Play'];
@@ -504,14 +511,15 @@ handle('suite-open', (entry, { guest, name }) => {
     contents.mainFrame.send('suite-open', String(name).slice(0, 40));
     return true;
 });
-handle('offline-name', () => offlineName);
+handle('person', () => person);
+handle('sign-out', () => setPerson(null));
+handle('show-main', () => { const main = [...windows.values()].find(w => w.kind === 'main'); if (main) { main.win.show(); main.win.focus(); } else createWindow(); });
 handle('offline-sign-in', async (entry, { username, password }) => {
     if (!prefs.offline || entry.isPrivate) return { ok: false };
     const r = await offline.check(username, password);
-    if (r.ok) setOffline(r.name);
+    if (r.ok) setPerson({ name: r.name, user: r.user, online: false });
     return r;
 });
-handle('offline-sign-out', () => setOffline(''));
 ipcMain.on('guest-typing', (event) => sendTo(ownerOf(event.sender), 'login-done', {}));
 ipcMain.on('guest-login', (event, login) => {
     const from = guestEvent(event);
@@ -603,7 +611,7 @@ function buildMenu() {
 // ---------- links and files opened from other apps ----------
 function openFromOutside(url) {
     const entry = focusedEntry() || [...windows.values()].find(w => !w.isPrivate);
-    if (!app.isReady() || !entry || entry.isPrivate || !entry.ready) {
+    if (!app.isReady() || !person || !entry || entry.isPrivate || !entry.ready) {
         pendingUrls.push(url);
         if (app.isReady() && ![...windows.values()].some(w => !w.isPrivate)) createWindow();
         return;
@@ -612,7 +620,7 @@ function openFromOutside(url) {
 }
 handle('ready', (entry) => {
     entry.ready = true;
-    if (entry.isPrivate) return [];
+    if (entry.isPrivate || !person) return [];
     const urls = pendingUrls; pendingUrls = [];
     return urls;
 });
@@ -638,4 +646,4 @@ app.whenReady().then(() => {
     createWindow();
     app.on('activate', () => { if (!windows.size) createWindow(); });
 });
-app.on('window-all-closed', () => { if (!isMac) app.quit(); });
+app.on('window-all-closed', () => { setPerson(null); if (!isMac) app.quit(); });

@@ -22,11 +22,13 @@ document.addEventListener('input', (e) => { if (e.isTrusted && asked) { asked = 
 // Talio Enterprise only: tell the app who is signed in, so the header can show the name, and pass on the password being
 // used to sign in so that a one-way check of it can be kept for signing in without internet (see offline.js).
 if (location.origin === 'https://talioenterprisesuite.cloud' && window === window.top) {
-    let told; const tell = () => {
+    let told, seen = 0; const tell = () => {
         let s = null; try { s = JSON.parse(sessionStorage.getItem('talio_session_v1')); } catch { /* no session */ }
         const live = s && Date.now() - s.at < 8 * 36e5 && Date.now() - s.seen < 20 * 6e4; // the Suite's own limits
         const name = live ? String(s.who || s.username || 'Signed in').slice(0, 80) : '';
-        if (name !== told) ipcRenderer.send('guest-suite-user', { name: told = name, username: live ? String(s.username || '') : '' });
+        if (s) seen = s.seen; // the record disappearing soon after use means the person logged out; later, that it timed out
+        const out = !!told && !s && Date.now() - seen < 19 * 6e4;
+        if (name !== told) ipcRenderer.send('guest-suite-user', { out, name: told = name, username: live ? String(s.username || '') : '' });
     };
     window.addEventListener('DOMContentLoaded', () => { tell(); setInterval(tell, 1500); });
     // Opens one Secure Office app by pressing the Suite's own buttons, so the person's role still decides what they can open

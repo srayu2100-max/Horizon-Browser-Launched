@@ -2,6 +2,7 @@
 (() => {
 'use strict';
 const native = window.talioNative;
+document.body.classList.add('signed-out'); // nothing shows before sign-in
 const params = new URLSearchParams(location.search);
 const KIND = params.get('kind') || 'main', PARTITION = params.get('partition'), PRIVATE = KIND === 'private';
 const root = document.getElementById('view-browser');
@@ -533,7 +534,7 @@ native.call('lock-state').then(s => setLocked(s.locked));
 native.on('login-field', ({ guest, accounts, fresh, x, y }) => {
     const t = tabs.find(x => x.wcId === guest); if (!t?.view || t.id !== activeId || document.activeElement !== t.view) return;
     const r = t.view.getBoundingClientRect(), z = load('zoom')[hostOf(t.url)] || 1, at = { x: r.left + Math.min(r.width - 40, Math.max(0, x * z)), y: r.top + Math.min(r.height - 40, Math.max(0, y * z)) };
-    openPopup(at, [h('small', { class: 'hd' }, `Passwords for ${hostOf(t.url)}`), accounts.map(a => item(a.username || '(no username)', () => native.call('fill-password', { guest, id: a.id }), { icon: 'key' })), fresh && item('Use a strong password', () => native.call('fill-password', { guest, fresh: true }), { icon: 'shield' }), line(), item('Manage passwords', () => openPage('passwords'))], 'login');
+    openPopup(at, [h('small', { class: 'hd' }, `Passwords for ${hostOf(t.url)}`), accounts.map(a => item(a.username || '(no username)', () => native.call('fill-password', { guest, id: a.id }), { icon: 'key' })), fresh && item('Use a strong password', () => native.call('fill-password', { guest, fresh: true }), { icon: 'shield' }), !gate && line(), !gate && item('Manage passwords', () => openPage('passwords'))], 'login');
 });
 const closeLogin = () => { if (popup?.classList.contains('login')) closePopup(); };
 native.on('login-done', closeLogin);
@@ -701,7 +702,7 @@ async function showSource(t) {
 }
 const browserOpen = () => !root.classList.contains('hidden');
 function run(name, arg = {}) {
-    if (cover) return;
+    if (shut()) return;
     if (!browserOpen()) { // shortcuts pressed on the launcher screens
         if (name === 'close-tab') return native.call('close-window');
         if (['launcher', 'stop', 'back', 'forward', 'reload', 'print', 'bookmark'].includes(name)) return;
@@ -710,10 +711,10 @@ function run(name, arg = {}) {
     const t = active(); if (t) COMMANDS[name]?.(t, arg);
 }
 native.on('command', (c) => run(c.name, c));
-native.on('open-tab', ({ url, background, split: inSplit }) => { if (cover) return; if (!isWeb(url) && !/^file:.*\.(html?|pdf)$/i.test(url)) return; showBrowser(); if (inSplit) { const t = newTab(url, { link: true, background: true }), p = pairOf(activeId); if (p) unsplit(p); split(t.id); } else newTab(url, { background, link: true }); });
+native.on('open-tab', ({ url, background, split: inSplit }) => { if (shut()) return; if (!isWeb(url) && !/^file:.*\.(html?|pdf)$/i.test(url)) return; showBrowser(); if (inSplit) { const t = newTab(url, { link: true, background: true }), p = pairOf(activeId); if (p) unsplit(p); split(t.id); } else newTab(url, { background, link: true }); });
 
 // ---------- connecting to the launcher ----------
-function showBrowser() { if (cover) return; if (!browserOpen()) switchTab('browser'); }
+function showBrowser() { if (shut()) return; if (!browserOpen()) switchTab('browser'); }
 function applySettings() {
     const s = S(); root.classList.toggle('vertical', s.vertical); root.classList.toggle('narrow', s.vertical && s.narrow); homeBtn.hidden = !s.home;
     native.call('set-prefs', { theme: s.theme, trackers: s.trackers, ads: s.ads, secure: s.secure, lock: s.lock, safe: s.safe, passwords: s.passwords, gpc: s.gpc, askDownload: s.askDownload, offline: s.offline }); drawBar(); draw(); syncBar(); refreshPages('settings'); refreshPages('newtab');
@@ -722,41 +723,72 @@ function applySettings() {
 function isSuite(url) { try { return new URL(url).origin === new URL(HOME).origin; } catch { return false; } }
 const isTech = (url) => /[?&]app=tassist/.test(url); // T-Assistance is a separate page with its own sign-in
 const suiteTab = () => tabs.find(t => t.user && !isTech(t.url)) || tabs.find(t => isSuite(t.url) && !isTech(t.url));
-let offlineName = '';
+let person = null;
 function drawAccount() {
-    const b = document.getElementById('account-btn'), user = tabs.find(t => t.user)?.user || '', name = user || offlineName;
+    const b = document.getElementById('account-btn'), name = person?.name || '';
     if (!b) return;
-    b.dataset.user = name; b.dataset.offline = String(!user && !!name);
-    b.firstElementChild.textContent = user || (name ? `${name} \u00b7 Offline` : 'Sign in');
-    b.title = user ? `Signed in to Talio Enterprise as ${user}. Click to open it or to log out.` : name ? `${name} is signed in without internet. Company data needs internet.` : 'Sign in with Talio Enterprise';
+    b.dataset.user = name; b.dataset.offline = String(!!person && !person.online);
+    b.firstElementChild.textContent = !person ? 'Sign in' : person.online ? name : `${name} \u00b7 Offline`;
+    b.title = !person ? 'Sign in with your Talio account' : person.online ? `Signed in as ${name}` : `${name} is signed in without internet. Company data needs internet.`;
 }
 native.on('suite-user', ({ guest, name }) => {
     const tab = tabs.find(t => { try { return t.view?.getWebContentsId() === guest; } catch { return false; } });
     if (tab) { tab.user = name; drawAccount(); }
 });
-native.on('offline-user', (name) => { offlineName = name; drawAccount(); });
-let checking = false;
 window.openAccount = async () => {
-    if (checking || cover) return;
-    if (tabs.some(t => t.user && !isTech(t.url))) return window.openInBrowser(HOME);
-    checking = true;
-    try {
-        const slow = setTimeout(() => showToast('Checking the internet connection...'), 600), a = await native.call('account'); clearTimeout(slow);
-        if (!a) return;
-        if (a.online || PRIVATE) return window.openInBrowser(HOME);
-        if (a.name) { if (await ask({ title: `Signed in as ${a.name}`, text: 'There is no internet. You can use the other apps. Company data opens again when the internet is back.', ok: 'Sign out', cancel: 'Close' })) await native.call('offline-sign-out'); return; }
-        if (!a.ready) { await ask({ title: 'No internet', text: 'To sign in without internet, sign in once on this Mac with internet first. You can still use the other apps.', ok: 'OK', cancel: 'Close' }); return; }
-        let text = 'There is no internet. Use the same username and password as Talio Enterprise.', username = '';
-        for (;;) {
-            const v = await ask({ title: 'Sign in without internet', text, fields: [{ name: 'username', label: 'Username', value: username }, { name: 'password', label: 'Password', type: 'password' }], ok: 'Sign in' });
-            if (!v) return;
-            username = v.username; const r = await native.call('offline-sign-in', v);
-            if (!r) return;
-            if (r.ok) return showToast(`Signed in as ${r.name} without internet`);
-            text = r.minutes ? `Too many wrong tries. Try again in ${r.minutes} minutes.` : 'Wrong username or password, or this person has not signed in on this Mac with internet in the last 14 days.';
-        }
-    } finally { checking = false; }
+    if (shut() || !person) return;
+    if (!person.online && (await native.call('account'))?.online) return window.openInBrowser(HOME); // the internet is back: sign in properly
+    const text = person.online ? 'If you sign out, Talio Enterprise closes. Save your work there first.' : 'There is no internet. You can use the other apps. Company data opens again when the internet is back.';
+    if (await ask({ title: `Signed in as ${person.name}`, text, ok: 'Sign out', cancel: 'Close' })) { signingOut = true; await native.call('sign-out'); }
 };
+
+// ---------- the sign-in screen: shown until somebody signs in with a Talio account ----------
+let gate = null, signingOut = false, before = null, made = null; // made: the tab opened only for signing in
+const shut = () => !!cover || !!gate;
+function openGate() {
+    if (gate) return;
+    closePopup(); speechSynthesis.cancel(); window.closeAegisFolder(); document.querySelectorAll('.shade').forEach(x => x.remove());
+    document.body.classList.add('signed-out');
+    if (KIND !== 'main') { // other windows wait for the main one
+        gate = h('div', { class: 'cover' }, h('div', { class: 'logo' }, 'T'), h('h2', {}, 'Sign in to Talio'), h('p', {}, 'Sign in with your Talio account in the main window.'), h('button', { type: 'button', class: 'b main', onclick: () => native.call('show-main') }, 'Go to sign-in'));
+        document.body.append(gate); return;
+    }
+    if (signingOut) for (const t of tabs.filter(t => isSuite(t.url))) unmount(t); // ends its sign-in
+    signingOut = false;
+    gate = h('div', { class: 'gate-form' }); stage.append(gate); root.classList.add('gate');
+    baseSwitch('browser'); before = activeId; made = null; const tab = suiteTab(); if (tab) select(tab.id); else made = newTab(HOME);
+    gateCheck();
+}
+async function gateCheck() {
+    const box = gate; if (!box || KIND !== 'main') return;
+    if (!box.childNodes.length) box.replaceChildren(h('div', { class: 'logo' }, 'T'), h('p', {}, 'Connecting to Talio...'));
+    const a = await native.call('account');
+    if (!a || gate !== box) return;
+    if (a.online) { box.hidden = true; const t = suiteTab(); if (t?.error || (t?.view && !isSuite(t.url))) go(HOME, t); return; }
+    box.hidden = false;
+    const note = h('p', { role: 'alert' }), again = h('button', { type: 'button', class: 'b', onclick: () => { box.replaceChildren(); gateCheck(); } }, 'Try the internet again');
+    if (!a.ready) return box.replaceChildren(h('div', { class: 'logo' }, 'T'), h('h2', {}, 'No internet'), h('p', {}, 'The first sign-in on this Mac needs internet. After that, you can sign in without it.'), again);
+    const user = h('input', { type: 'text', name: 'username', autocomplete: 'off', required: true }), pass = h('input', { type: 'password', name: 'password', autocomplete: 'off', required: true }), send = h('button', { type: 'submit', class: 'b main' }, 'Sign in');
+    const form = h('form', { onsubmit: async (e) => {
+        e.preventDefault(); send.disabled = true; const r = await native.call('offline-sign-in', { username: user.value, password: pass.value }); send.disabled = false;
+        if (r?.ok) return; pass.value = ''; pass.focus();
+        note.textContent = r?.minutes ? `Too many wrong tries. Try again in ${r.minutes} minutes.` : 'Wrong username or password, or this person has not signed in on this Mac with internet in the last 14 days.';
+    } }, h('label', {}, h('span', {}, 'Username'), user), h('label', {}, h('span', {}, 'Password'), pass), note, send);
+    box.replaceChildren(h('div', { class: 'logo' }, 'T'), h('h2', {}, 'Sign in to Talio'), h('p', {}, 'There is no internet. Use the same username and password as Talio Enterprise.'), form, again); user.focus();
+}
+async function closeGate() {
+    if (!gate) return;
+    gate.remove(); gate = null; root.classList.remove('gate'); document.body.classList.remove('signed-out');
+    if (KIND !== 'main') return;
+    const last = load('person'); save('person', person.user);
+    if (last && last !== person.user) { const keep = suiteTab() || newTab('talio://newtab', { background: true }); for (const t of tabs.filter(t => t !== keep)) unmount(t); tabs = [keep]; pairs = []; groups = []; closed = []; select(keep.id); } // another person: do not show the tabs of the one before
+    if (!person.online && made && tabs.includes(made)) { unmount(made); tabs = tabs.filter(t => t !== made); if (tabs.length) select(byId(before) ? before : tabs[0].id); else newTab(); }
+    window.switchTab('apps'); showToast(`Welcome, ${person.name}`); findMacApps();
+    downloads = await native.call('downloads') || []; draw();
+    for (const url of await native.call('ready') || []) { showBrowser(); newTab(url); }
+}
+native.on('person', (p) => { person = p; drawAccount(); if (p) closeGate(); else openGate(); });
+native.on('load-failed', () => { if (gate) gateCheck(); });
 window.openOfficeApp = async (name) => {
     window.closeAegisFolder();
     if (!suiteTab()?.user) {
@@ -783,24 +815,26 @@ async function findMacApps() {
     for (const a of apps) if (a.mac) { if (!a.looked) differs = a.looked = true; const f = found[a.mac], v = f?.version || ''; if (a.installed !== !!f || a.version !== v) { a.installed = !!f; a.version = v; differs = true; } }
     if (differs) window.renderApps();
 }
-window.addEventListener('focus', findMacApps); findMacApps();
-window.addEventListener('online', () => { if (offlineName) showToast('The internet is back. Click your name to sign in to Talio Enterprise.'); });
-window.openInBrowser = (url) => { showBrowser(); const have = (url === HOME && suiteTab()) || tabs.find(t => t.url === url); if (have) select(have.id); else if (active()?.url === 'talio://newtab') go(url); else newTab(url); };
+window.addEventListener('focus', findMacApps);
+window.addEventListener('online', () => { if (gate) gateCheck(); else if (person && !person.online) showToast('The internet is back. Click your name to sign in to Talio Enterprise.'); });
+window.openInBrowser = (url) => { if (shut()) return; showBrowser(); const have = (url === HOME && suiteTab()) || tabs.find(t => t.url === url); if (have) select(have.id); else if (active()?.url === 'talio://newtab') go(url); else newTab(url); };
 window.openBrowserSettingsModal = () => openPage('settings');
 const baseSwitch = window.switchTab;
-window.switchTab = (name) => { baseSwitch(name); if (name === 'browser') { const t = active(); if (t) { for (const id of shown()) mount(byId(id)); layout(); } } else closePopup(); };
+window.switchTab = (name) => { if (gate) return; baseSwitch(name); if (name === 'browser') { const t = active(); if (t) { for (const id of shown()) mount(byId(id)); layout(); } } else closePopup(); };
 
 (async () => {
     const saved = KIND === 'main' ? load('session') : null, start = params.get('url');
     if (saved?.spaces?.length) { spaces = saved.spaces; spaceId = spaces.some(s => s.id === saved.spaceId) ? saved.spaceId : spaces[0].id; }
     downloads = await native.call('downloads') || [];
-    applySettings(); if (!PRIVATE) { offlineName = await native.call('offline-name') || ''; drawAccount(); }
+    applySettings(); person = await native.call('person'); drawAccount();
     if (KIND !== 'main') { baseSwitch('browser'); newTab(start && isWeb(start) ? start : undefined); }
     else {
         const space = spaces.find(s => s.id === spaceId);
         if (S().startup === 'restore') restore(space.saved); else newTab(S().startup === 'home' ? HOME : undefined);
     }
+    if (person) document.body.classList.remove('signed-out'); else openGate();
     for (const url of await native.call('ready') || []) { showBrowser(); newTab(url); }
+    if (person) findMacApps();
     window.talioBrowserReady = true;
 })();
 })();

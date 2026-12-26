@@ -15,7 +15,7 @@ The source for the Mac version is in [`mac`](mac), with build steps in its [READ
 - Searching and filtering apps, and locking the launcher controls
 - Opening the Aegis folder and seeing the 8 apps in it
 - Opening the real apps (see below)
-- Signing in on Talio Enterprise's own page
+- Signing in on Talio Enterprise's own page. The Mac app asks for this before it opens; the web version cannot check it, so it opens without signing in
 - Opening websites in the built-in browser view, with tabs, favorites and history (some sites block being shown inside another page)
 - Choosing whether web apps open in the built-in browser or in a new browser tab
 - Saving setup notes, favorites, history and preferences in this browser's local storage
