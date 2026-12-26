@@ -176,7 +176,7 @@
             </div>
         </section>
 
-        <!-- Aegis Folder Modal (10 included apps) -->
+        <!-- Aegis Folder Modal (8 included apps) -->
         <div id="aegis-folder-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if (event.target === this) closeAegisFolder()">
             <div class="bg-white border border-slate-200 rounded-3xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
                 <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4 shrink-0">
@@ -188,7 +188,7 @@
                         </div>
                         <div class="min-w-0">
                             <h3 class="text-base font-extrabold text-slate-900 truncate">Ae<span class="text-orange-500">gis</span> Folder</h3>
-                            <p class="text-xs text-slate-500">10 apps inside · Talio Secure Office Suite</p>
+                            <p class="text-xs text-slate-500">8 apps inside · Talio Secure Office Suite</p>
                         </div>
                     </div>
                     <button onclick="closeAegisFolder()" title="Close folder" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-500 hover:text-slate-900 flex items-center justify-center transition shrink-0">✕</button>
@@ -782,83 +782,85 @@
                 id: 'mesh',
                 prefix: 'Me',
                 suffix: 'sh',
-                description: 'Manage your network settings, Wi-Fi, IP addresses, and server connections in one place.',
+                description: 'NetConfig: set up and look after switches, routers, firewalls and Wi-Fi access points.',
                 author: 'Talio APP',
                 source: 'Talio APP',
-                version: '1.4.2',
-                latestVersion: '1.5.0',
-                size: '48 MB',
-                installed: true,
-                updateAvailable: true,
+                version: '',
+                latestVersion: '',
+                size: 'NetConfig for Mac',
+                installed: false,
+                updateAvailable: false,
+                mac: 'NetConfig', url: 'https://github.com/srayu2100-max/NetConfig/releases/latest',
                 artType: 'network'
             },
             {
                 id: 'nova',
                 prefix: 'No',
                 suffix: 'va',
-                description: 'Smart enterprise assistant console for automated diagnostics, tasks, and quick checks.',
+                description: 'T-Assistance: help staff on their computers, with their approval. For IT technicians.',
                 author: 'Talio APP',
                 source: 'Talio APP',
-                version: '2.1.0',
-                latestVersion: '2.1.0',
-                size: '62 MB',
+                version: 'Web App',
+                latestVersion: 'Web App',
+                size: 'Cloud',
                 installed: true,
                 updateAvailable: false,
+                url: 'https://talioenterprisesuite.cloud/?app=tassist',
                 artType: 'assistant'
             },
             {
                 id: 'aegis',
                 prefix: 'Ae',
                 suffix: 'gis',
-                description: 'Secure office folder containing 10 productivity, document, mail, and network apps.',
+                description: 'Talio Secure Office: documents, sheets, slides, PDFs, diagrams, mail and network drawings.',
                 author: 'Talio APP',
                 source: 'Talio APP',
-                version: '3.0.1',
-                latestVersion: '3.0.1',
-                size: '10 apps',
+                version: 'Web App',
+                latestVersion: 'Web App',
+                size: '8 apps',
                 installed: true,
                 updateAvailable: false,
                 isFolder: true,
                 artType: 'shield',
                 children: [
-                    { name: 'DeckCraft', version: '0.19.0', desc: 'Presentations and slide shows', color: 'bg-orange-500' },
-                    { name: 'DiagramCraft', version: '1.10.1', desc: 'Diagrams, flowcharts and org charts', color: 'bg-cyan-600' },
-                    { name: 'GridCraft', version: '0.19.1', desc: 'Spreadsheets and data', color: 'bg-emerald-600' },
-                    { name: 'PdfCraft', version: '0.21.1', desc: 'Reading, organizing and protecting PDFs', color: 'bg-red-600' },
-                    { name: 'WordCraft', version: '0.18.1', desc: 'Writing and document design', color: 'bg-blue-600' },
-                    { name: 'Document Suitcase', version: '1.9.6', desc: 'Files and sharing', color: 'bg-amber-600' },
-                    { name: 'OCRX', version: '3.2.1', desc: 'Read PDFs and scans', color: 'bg-violet-600' },
-                    { name: 'Workspace', version: '1.11.3', desc: 'Department document libraries', color: 'bg-indigo-600' },
-                    { name: 'MailCraft', version: '0.12.0', desc: 'Mail, calendar and contacts', color: 'bg-sky-600' },
-                    { name: 'NetCraft', version: '1.10.1', desc: 'Network diagrams and simulation', color: 'bg-teal-600' }
+                    { name: 'DeckCraft', desc: 'Presentations and slide shows', color: 'bg-orange-500' },
+                    { name: 'DiagramCraft', desc: 'Diagrams, flowcharts and org charts', color: 'bg-cyan-600' },
+                    { name: 'GridCraft', desc: 'Spreadsheets and data', color: 'bg-emerald-600' },
+                    { name: 'PdfCraft', desc: 'Reading, organizing and protecting PDFs', color: 'bg-red-600' },
+                    { name: 'WordCraft', desc: 'Writing and document design', color: 'bg-blue-600' },
+                    { name: 'OCRX', desc: 'Read PDFs and scans', color: 'bg-violet-600' },
+                    { name: 'MailCraft', desc: 'Mail, calendar and contacts', color: 'bg-sky-600' },
+                    { name: 'NetCraft', desc: 'Network diagrams and simulation', color: 'bg-teal-600' }
                 ]
             },
             {
                 id: 'pulse',
                 prefix: 'Pul',
                 suffix: 'se',
-                description: 'High-performance enterprise media player and internal broadcast streaming hub.',
-                author: 'Community',
-                source: 'Community',
-                version: '1.2.0',
-                latestVersion: '1.2.0',
-                size: '39 MB',
+                description: 'T-Play: a music player that keeps playing all day, also without internet.',
+                author: 'Talio APP',
+                source: 'Talio APP',
+                version: '',
+                latestVersion: '',
+                size: 'T-Play for Mac',
                 installed: false,
                 updateAvailable: false,
+                mac: 'T-Play', url: 'https://github.com/srayu2100-max/T-Play/releases/latest',
                 artType: 'pulse'
             },
             {
                 id: 'chrono',
                 prefix: 'Chro',
                 suffix: 'no',
-                description: 'Biometric attendance, fingerprint check-in, and precision shift time tracking.',
-                author: 'Community',
-                source: 'Community',
-                version: '2.0.4',
-                latestVersion: '2.0.4',
-                size: '41 MB',
+                description: 'Talio Time Interface: keeps fingerprint and face scanners in step with Talio.',
+                author: 'Talio APP',
+                source: 'Talio APP',
+                version: 'On your scanner computer',
+                latestVersion: '',
+                size: 'Works on the local network',
                 installed: true,
                 updateAvailable: false,
+                local: 'http://127.0.0.1:8765/',
                 artType: 'chrono'
             }
         ];
@@ -2104,8 +2106,8 @@
                 const versionLabel = app.updateAvailable
                     ? `Update available · ${app.latestVersion}`
                     : app.installed
-                        ? `Installed · ${app.version}`
-                        : `Available Version · ${app.version}`;
+                        ? (app.mac ? `Installed · ${app.version}` : app.version)
+                        : app.looked ? 'Not installed on this Mac' : 'Mac app';
 
                 let actionBtn = '';
                 if (app.updateAvailable) {
@@ -2113,7 +2115,7 @@
                 } else if (app.installed) {
                     actionBtn = `<button onclick="handleAppAction('${app.id}')" ${isLocked ? 'disabled' : ''} class="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold transition">Open</button>`;
                 } else {
-                    actionBtn = `<button onclick="handleAppAction('${app.id}')" ${isLocked ? 'disabled' : ''} class="px-4 py-1.5 rounded-xl bg-white hover:bg-slate-50 disabled:opacity-50 border border-slate-300 text-slate-800 text-xs font-semibold transition">Install</button>`;
+                    actionBtn = `<button onclick="handleAppAction('${app.id}')" ${isLocked ? 'disabled' : ''} class="px-4 py-1.5 rounded-xl bg-white hover:bg-slate-50 disabled:opacity-50 border border-slate-300 text-slate-800 text-xs font-semibold transition">Get</button>`;
                 }
 
                 return `
@@ -2127,7 +2129,7 @@
                                             ${escapeAttr(app.prefix)}<span class="text-orange-500">${escapeAttr(app.suffix)}</span>
                                         </h3>
                                         ${app.isFolder ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-600 border border-blue-200/80 shrink-0">Folder · ${app.children.length}</span>` : ''}
-                                        ${app.url ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-orange-50 text-orange-600 border border-orange-200/80 shrink-0">Web</span>' : ''}
+                                        ${app.url && !app.mac ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-orange-50 text-orange-600 border border-orange-200/80 shrink-0">Web</span>' : ''}
                                     </div>
                                     <p class="text-[11px] font-medium text-slate-500 mt-0.5">By ${escapeAttr(app.author)}</p>
                                 </div>
@@ -2163,19 +2165,28 @@
                 app.updateAvailable = false;
                 showToast(`${name} updated to v${app.version}`);
                 renderApps();
-            } else if (!app.installed) {
-                app.installed = true;
-                showToast(`${name} installed successfully`);
-                renderApps();
+            } else if (app.mac && app.installed) {
+                openMacApp(app.mac);
+            } else if (app.local) {
+                openLocalApp(app.local);
             } else if (app.url) {
                 if (openWebAppsInBuiltInBrowser) {
                     openInBrowser(app.url, name);
                 } else {
                     window.open(app.url, '_blank', 'noopener');
                 }
-            } else {
-                showToast(`Opening ${name}...`);
             }
+        }
+
+        // The Mac app replaces these three with versions that can start apps on the Mac (mac/src/browser.js).
+        function openMacApp() {}
+        function openLocalApp(url) {
+            window.open(url, '_blank', 'noopener');
+        }
+        function openOfficeApp(name) {
+            closeAegisFolder();
+            showToast(`Sign in, then open Secure Office and choose ${name}`);
+            window.open('https://talioenterprisesuite.cloud/', '_blank', 'noopener');
         }
 
         function openAegisFolder(app) {
@@ -2194,10 +2205,9 @@
                             <div class="min-w-0">
                                 <div class="text-sm font-bold text-slate-900 truncate">${escapeAttr(item.name)}</div>
                                 <div class="text-[11px] text-slate-500 truncate">${escapeAttr(item.desc)}</div>
-                                <div class="text-[10px] font-semibold text-slate-400 mt-0.5">v${escapeAttr(item.version)}</div>
                             </div>
                         </div>
-                        <button onclick="showToast('Opening ${escapeAttr(item.name)}...')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0 transition">
+                        <button onclick="openOfficeApp('${escapeAttr(item.name)}')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0 transition">
                             Open
                         </button>
                     </div>

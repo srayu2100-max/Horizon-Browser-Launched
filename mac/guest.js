@@ -29,6 +29,20 @@ if (location.origin === 'https://talioenterprisesuite.cloud' && window === windo
         if (name !== told) ipcRenderer.send('guest-suite-user', { name: told = name, username: live ? String(s.username || '') : '' });
     };
     window.addEventListener('DOMContentLoaded', () => { tell(); setInterval(tell, 1500); });
+    // Opens one Secure Office app by pressing the Suite's own buttons, so the person's role still decides what they can open
+    let wanted = 0;
+    ipcRenderer.on('suite-open', (_event, name) => {
+        clearInterval(wanted); if (!/^[A-Za-z]+$/.test(name)) return;
+        const end = Date.now() + 5 * 60000; let entered = false, home = false, told = false; const start = Date.now();
+        wanted = setInterval(() => {
+            const tile = document.querySelector(`#secureOffice [data-open="${name}"]`), office = document.querySelector('#talioHub [data-system="secureoffice"]');
+            if (tile) { clearInterval(wanted); tile.click(); }
+            else if (office && !entered) { entered = true; office.click(); }
+            else if (!home && !document.querySelector('#talioHub, #secureOffice') && document.querySelector('#toHub')) { home = true; document.querySelector('#toHub').click(); }
+            else if (Date.now() > end) clearInterval(wanted);
+            else if (!told && Date.now() - start > 5000 && sessionStorage.getItem('talio_session_v1')) { told = true; ipcRenderer.send('guest-suite-lost', name); }
+        }, 400);
+    });
     window.addEventListener('submit', (e) => {
         const user = e.target.querySelector?.('#loginUser'), pass = e.target.querySelector?.('#loginPass');
         if (e.isTrusted && user && pass?.value) ipcRenderer.send('guest-suite-login', { username: user.value, password: pass.value });

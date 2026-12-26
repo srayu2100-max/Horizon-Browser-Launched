@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ClipboardItem, Menu, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, protocol, session, shell, systemPreferences, webContents } = require('electron');
 const fs = require('fs');
+const { execFile } = require('child_process');
 const path = require('path');
 const safety = require('./safety.js');
 const vault = require('./vault.js');
@@ -479,6 +480,7 @@ ipcMain.on('guest-suite-login', (event, login) => {
     const from = suiteEvent(event);
     if (from && prefs.offline && !from.entry.isPrivate && typeof login?.password === 'string' && login.password && login.password.length <= 2000) offline.prepare(from.guest, login.username, login.password);
 });
+ipcMain.on('guest-suite-lost', (event, name) => { const from = suiteEvent(event); if (from) sendTo(from.entry, 'suite-lost', String(name).slice(0, 40)); });
 ipcMain.on('guest-suite-forget', (event) => offline.forget(event.sender.id));
 let offlineName = ''; // who signed in without internet; forgotten when Talio quits
 function setOffline(name) { if (offlineName === name) return; offlineName = name; for (const entry of windows.values()) if (!entry.isPrivate) sendTo(entry, 'offline-user', name); }
@@ -488,6 +490,19 @@ handle('account', async () => { // is Talio Enterprise reachable? If not, who ca
     try { await session.fromPartition(PARTITION).fetch(`${SUITE}/`, { method: 'HEAD', cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(4000) }); online = true; } catch (error) { online = /redirect/i.test(String(error)); }
     if (online) setOffline('');
     return { online, name: offlineName, ready: prefs.offline ? offline.count() : 0 };
+});
+// Other Talio apps. Only these can be started, and only from an Applications folder.
+const MAC_APPS = ['NetConfig', 'T-Play'];
+const macApp = (name) => MAC_APPS.includes(name) && isMac ? ['/Applications', path.join(app.getPath('home'), 'Applications')].map(d => path.join(d, `${name}.app`)).find(p => fs.existsSync(p)) || null : null;
+const plistVersion = (file) => new Promise(done => execFile('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', file], { timeout: 3000 }, (error, out) => done(error ? '' : String(out).trim().slice(0, 20))));
+handle('mac-apps', async () => Object.fromEntries(await Promise.all(MAC_APPS.map(async name => { const p = macApp(name); return [name, p ? { version: await plistVersion(path.join(p, 'Contents/Info.plist')) } : null]; }))));
+handle('open-mac-app', async (_e, { name }) => { const p = macApp(name); return p ? !(await shell.openPath(p)) : false; });
+handle('local-app', async () => { try { await session.fromPartition(PARTITION).fetch('http://127.0.0.1:8765/', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(2000) }); return true; } catch { return false; } });
+handle('suite-open', (entry, { guest, name }) => {
+    const contents = guestOf(entry, guest);
+    if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE) return false;
+    contents.mainFrame.send('suite-open', String(name).slice(0, 40));
+    return true;
 });
 handle('offline-name', () => offlineName);
 handle('offline-sign-in', async (entry, { username, password }) => {

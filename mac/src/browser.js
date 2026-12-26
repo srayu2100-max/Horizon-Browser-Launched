@@ -720,7 +720,8 @@ function applySettings() {
 }
 // Sign-in belongs to Talio Enterprise and lives in its tab, so the launcher always goes back to that tab.
 function isSuite(url) { try { return new URL(url).origin === new URL(HOME).origin; } catch { return false; } }
-const suiteTab = () => tabs.find(t => t.user) || tabs.find(t => isSuite(t.url));
+const isTech = (url) => /[?&]app=tassist/.test(url); // T-Assistance is a separate page with its own sign-in
+const suiteTab = () => tabs.find(t => t.user && !isTech(t.url)) || tabs.find(t => isSuite(t.url) && !isTech(t.url));
 let offlineName = '';
 function drawAccount() {
     const b = document.getElementById('account-btn'), user = tabs.find(t => t.user)?.user || '', name = user || offlineName;
@@ -737,7 +738,7 @@ native.on('offline-user', (name) => { offlineName = name; drawAccount(); });
 let checking = false;
 window.openAccount = async () => {
     if (checking || cover) return;
-    if (tabs.some(t => t.user)) return window.openInBrowser(HOME);
+    if (tabs.some(t => t.user && !isTech(t.url))) return window.openInBrowser(HOME);
     checking = true;
     try {
         const slow = setTimeout(() => showToast('Checking the internet connection...'), 600), a = await native.call('account'); clearTimeout(slow);
@@ -756,6 +757,33 @@ window.openAccount = async () => {
         }
     } finally { checking = false; }
 };
+window.openOfficeApp = async (name) => {
+    window.closeAegisFolder();
+    if (!suiteTab()?.user) {
+        const a = await native.call('account');
+        if (!a) return;
+        if (!a.online) { await ask({ title: 'No internet', text: `${name} opens inside Talio Enterprise, so it needs internet.`, ok: 'OK', cancel: 'Close' }); return; }
+        showToast(`Sign in, and ${name} opens next`);
+    }
+    window.openInBrowser(HOME);
+    const tab = active();
+    for (let i = 0; i < 60 && (!tab.wcId || tab.loading); i++) await new Promise(r => setTimeout(r, 250));
+    if (tab.wcId) native.call('suite-open', { guest: tab.wcId, name });
+};
+native.on('suite-lost', (name) => showToast(`Go to Talio Hub to open ${name}. It opens by itself there.`));
+window.openMacApp = async (name) => showToast(await native.call('open-mac-app', { name }) ? `Opening ${name}` : `${name} could not be opened. Is it still in the Applications folder?`);
+window.openLocalApp = async (url) => {
+    if (await native.call('local-app')) return window.openInBrowser(url);
+    await ask({ title: 'Talio Time Interface is not running here', text: 'It runs on the computer that is connected to your fingerprint or face scanners. Start it there, then open it from the launcher on that computer.', ok: 'OK', cancel: 'Close' });
+};
+async function findMacApps() {
+    const found = await native.call('mac-apps');
+    if (!found) return;
+    let differs = false;
+    for (const a of apps) if (a.mac) { if (!a.looked) differs = a.looked = true; const f = found[a.mac], v = f?.version || ''; if (a.installed !== !!f || a.version !== v) { a.installed = !!f; a.version = v; differs = true; } }
+    if (differs) window.renderApps();
+}
+window.addEventListener('focus', findMacApps); findMacApps();
 window.addEventListener('online', () => { if (offlineName) showToast('The internet is back. Click your name to sign in to Talio Enterprise.'); });
 window.openInBrowser = (url) => { showBrowser(); const have = (url === HOME && suiteTab()) || tabs.find(t => t.url === url); if (have) select(have.id); else if (active()?.url === 'talio://newtab') go(url); else newTab(url); };
 window.openBrowserSettingsModal = () => openPage('settings');
