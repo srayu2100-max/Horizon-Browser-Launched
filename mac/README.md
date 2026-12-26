@@ -39,6 +39,8 @@ The Mac app has its own full browser in place of the web version's preview.
 - **Sign-in first:** every time Horizon is opened it asks for a Talio account on its own sign-in page, in English, Lao, Thai, French or Chinese. Talio Enterprise's sign-in runs behind that page and does all the checking, so its rules, codes and activity log apply, and Talio Enterprise is then already open. Steps that only Talio Enterprise has (a first password, setting up an authenticator, passkeys) are shown from its own page. Horizon asks again after signing out, after 20 minutes without using the Mac, and when all windows are closed
 - **Without internet:** for 14 days after signing in with internet on this Mac, the same username and password open the launcher offline. Company data still needs internet, and so do the Aegis apps
 - **The menu under the name:** change password, passkeys, company sign-in, language, switch role, Settings and sign out. The first three and the role open Talio Enterprise's own windows, and show only what Talio offers that person
+- **Aegis apps:** WordCraft, GridCraft, DeckCraft, PdfCraft, DiagramCraft and NetCraft are installed and updated from the releases of the public Aegis project (files named like `WordCraft-1.0.0-Mac-Universal.zip`, checked against GitHub's checksum). MailCraft opens in Talio Enterprise
+- **Fast downloads:** files over 8 MB come over up to 8 connections at once when the server can send parts, go on after the internet was gone or Horizon was closed, and can start later. *Leave room for others* uses 2 connections and less speed. Behind a proxy the usual download is used
 - **First page:** the new tab page, with the person's earlier tabs if there were any. Talio Enterprise waits out of sight after sign-in and opens from its tile, or with a module
 - **Settings:** theme, search engine, startup, and default browser
 
@@ -81,6 +83,8 @@ The VPN, app installs and updates are still simulated. See the [main README](../
 | `updates.js` | Horizon's own updates |
 | `src/signin.js` | Horizon's sign-in page. `guest.js` works Talio Enterprise's sign-in form for it, so changes to that form's ids need a change there |
 | `src/modules.js` | The Apps page after sign-in: the Talio modules the person's role allows. `guest.js` reads them from Talio Enterprise's start page and opens one by pressing that page's own buttons, so Talio's roles always decide. Changes to that page's ids need a change there |
+| `fast.js` | Downloads a file in parts, over several connections |
+| `src/downloads.js` | The downloads panel and page |
 | `offline.js` | Sign-in without internet |
 | `apps.js` | Downloads the other Talio apps and checks them |
 | `safety.js`, `safety-worker.js`, `safety-hash.js` | Dangerous-site, ad and tracker lists |

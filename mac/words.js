@@ -85,6 +85,67 @@ Your account|ບັນຊີຂອງທ່ານ|บัญชีของคุ
 Sign in with internet|ເຂົ້າລະບົບດ້ວຍອິນເຕີເນັດ|เข้าสู่ระบบผ่านอินเทอร์เน็ต|Se connecter avec internet|联网登录
 There is still no internet|ຍັງບໍ່ມີອິນເຕີເນັດ|ยังไม่มีอินเทอร์เน็ต|Toujours pas d'internet|仍然没有网络
 An app is open full screen in Talio Enterprise. Close it there, then choose this again.|ມີແອັບເປີດເຕັມຈໍໃນ Talio Enterprise. ປິດມັນກ່ອນ, ແລ້ວເລືອກອີກຄັ້ງ.|มีแอปเปิดเต็มจอใน Talio Enterprise ปิดก่อน แล้วเลือกอีกครั้ง|Une appli est ouverte en plein écran dans Talio Enterprise. Fermez-la, puis réessayez.|Talio Enterprise 中有应用正在全屏打开。请先关闭它，然后重试。
+Opens in Talio|ເປີດໃນ Talio|เปิดใน Talio|S'ouvre dans Talio|在 Talio 中打开
+Install|ຕິດຕັ້ງ|ติดตั้ง|Installer|安装
+Install {0}|ຕິດຕັ້ງ {0}|ติดตั้ง {0}|Installer {0}|安装 {0}
+Install {0}?|ຕິດຕັ້ງ {0} ບໍ?|ติดตั้ง {0} ไหม|Installer {0} ?|安装 {0}？
+Update 1 app|ອັບເດດ 1 ແອັບ|อัปเดต 1 แอป|Mettre à jour 1 appli|更新 1 个应用
+Update {0} apps|ອັບເດດ {0} ແອັບ|อัปเดต {0} แอป|Mettre à jour {0} applis|更新 {0} 个应用
+Update all|ອັບເດດທັງໝົດ|อัปเดตทั้งหมด|Tout mettre à jour|全部更新
+1 update|1 ອັບເດດ|1 อัปเดต|1 mise à jour|1 个更新
+{0} updates|{0} ອັບເດດ|{0} อัปเดต|{0} mises à jour|{0} 个更新
+{0} updates are ready|{0} ອັບເດດພ້ອມແລ້ວ|{0} อัปเดตพร้อมแล้ว|{0} mises à jour sont prêtes|{0} 个更新已就绪
+{0} is ready|{0} ພ້ອມແລ້ວ|{0} พร้อมแล้ว|{0} est prêt|{0} 已就绪
+You have {0}.|ທ່ານມີ {0}.|คุณมี {0}|Vous avez la {0}.|您当前为 {0}。
+Your secure office. Installed apps open without internet.|ຫ້ອງການທີ່ປອດໄພຂອງທ່ານ. ແອັບທີ່ຕິດຕັ້ງແລ້ວເປີດໄດ້ໂດຍບໍ່ມີອິນເຕີເນັດ.|ออฟฟิศที่ปลอดภัยของคุณ แอปที่ติดตั้งแล้วเปิดได้โดยไม่มีอินเทอร์เน็ต|Votre bureau sécurisé. Les applis installées s'ouvrent sans internet.|您的安全办公套件。已安装的应用无需网络即可打开。
+No internet right now. The apps on this Mac still open.|ຕອນນີ້ບໍ່ມີອິນເຕີເນັດ. ແອັບໃນ Mac ນີ້ຍັງເປີດໄດ້.|ตอนนี้ไม่มีอินเทอร์เน็ต แอปใน Mac นี้ยังเปิดได้|Pas d'internet pour l'instant. Les applis de ce Mac s'ouvrent toujours.|目前没有网络。此 Mac 上的应用仍可打开。
+It is not on this Mac yet. The download is {0}.|ມັນຍັງບໍ່ຢູ່ໃນ Mac ນີ້. ຂະໜາດດາວໂຫຼດ {0}.|ยังไม่อยู่ใน Mac นี้ ขนาดดาวน์โหลด {0}|Elle n'est pas encore sur ce Mac. Le téléchargement fait {0}.|尚未安装在此 Mac 上。下载大小为 {0}。
+It is not on this Mac yet.|ມັນຍັງບໍ່ຢູ່ໃນ Mac ນີ້.|ยังไม่อยู่ใน Mac นี้|Elle n'est pas encore sur ce Mac.|尚未安装在此 Mac 上。
+After that it opens without internet and saves your files on this Mac.|ຫຼັງຈາກນັ້ນ ມັນເປີດໄດ້ໂດຍບໍ່ມີອິນເຕີເນັດ ແລະ ບັນທຶກໄຟລ໌ໃນ Mac ນີ້.|หลังจากนั้นจะเปิดได้โดยไม่มีอินเทอร์เน็ต และบันทึกไฟล์ใน Mac นี้|Ensuite, elle s'ouvre sans internet et enregistre vos fichiers sur ce Mac.|之后无需网络即可打开，并将文件保存在此 Mac 上。
+Open in Talio Enterprise instead|ເປີດໃນ Talio Enterprise ແທນ|เปิดใน Talio Enterprise แทน|Ouvrir plutôt dans Talio Enterprise|改为在 Talio Enterprise 中打开
+{0} is being installed|ກຳລັງຕິດຕັ້ງ {0}|กำลังติดตั้ง {0}|{0} est en cours d'installation|正在安装 {0}
+Talio Enterprise, Nova and MailCraft|Talio Enterprise, Nova ແລະ MailCraft|Talio Enterprise, Nova และ MailCraft|Talio Enterprise, Nova et MailCraft|Talio Enterprise、Nova 和 MailCraft
+Leave room for others|ເຫຼືອໄວ້ໃຫ້ຄົນອື່ນ|เผื่อให้คนอื่น|Laisser de la place aux autres|为他人留出带宽
+Downloads use less of the internet, so calls and the till stay quick|ການດາວໂຫຼດໃຊ້ອິນເຕີເນັດໜ້ອຍລົງ, ການໂທ ແລະ ເຄື່ອງຂາຍຈຶ່ງໄວ|การดาวน์โหลดใช้อินเทอร์เน็ตน้อยลง การโทรและเครื่องขายจึงเร็ว|Les téléchargements utilisent moins d'internet, les appels et la caisse restent rapides|下载占用更少网络，通话和收银保持流畅
+Leave room keeps calls and the till quick for everyone here.|ເຫຼືອໄວ້ຊ່ວຍໃຫ້ການໂທ ແລະ ເຄື່ອງຂາຍໄວສຳລັບທຸກຄົນ.|การเผื่อไว้ช่วยให้การโทรและเครื่องขายเร็วสำหรับทุกคน|Laisser de la place garde les appels et la caisse rapides pour tous.|留出带宽可让这里所有人的通话和收银保持流畅。
+Speed|ຄວາມໄວ|ความเร็ว|Vitesse|速度
+Fastest|ໄວທີ່ສຸດ|เร็วที่สุด|Le plus rapide|最快
+All files|ໄຟລ໌ທັງໝົດ|ไฟล์ทั้งหมด|Tous les fichiers|所有文件
+Documents|ເອກະສານ|เอกสาร|Documents|文档
+Videos|ວິດີໂອ|วิดีโอ|Vidéos|视频
+Pictures|ຮູບພາບ|รูปภาพ|Images|图片
+Zip files|ໄຟລ໌ Zip|ไฟล์ Zip|Fichiers Zip|压缩文件
+Other files|ໄຟລ໌ອື່ນ|ไฟล์อื่น|Autres fichiers|其他文件
+Add a link|ເພີ່ມລິ້ງ|เพิ่มลิงก์|Ajouter un lien|添加链接
+Horizon downloads the file. Copy its address from a website or a message.|Horizon ຈະດາວໂຫຼດໄຟລ໌. ສຳເນົາທີ່ຢູ່ຈາກເວັບໄຊ ຫຼື ຂໍ້ຄວາມ.|Horizon จะดาวน์โหลดไฟล์ คัดลอกที่อยู่จากเว็บไซต์หรือข้อความ|Horizon télécharge le fichier. Copiez son adresse depuis un site ou un message.|Horizon 会下载该文件。请从网站或消息中复制其地址。
+Address of the file|ທີ່ຢູ່ຂອງໄຟລ໌|ที่อยู่ของไฟล์|Adresse du fichier|文件地址
+When|ເມື່ອໃດ|เมื่อไร|Quand|时间
+Now|ດຽວນີ້|ตอนนี้|Maintenant|现在
+In 1 hour|ໃນ 1 ຊົ່ວໂມງ|อีก 1 ชั่วโมง|Dans 1 heure|1 小时后
+Tonight at 23:00|ຄືນນີ້ 23:00|คืนนี้ 23:00|Ce soir à 23:00|今晚 23:00
+Download|ດາວໂຫຼດ|ดาวน์โหลด|Télécharger|下载
+Downloading|ກຳລັງດາວໂຫຼດ|กำลังดาวน์โหลด|Téléchargement|正在下载
+Pause all|ພັກທັງໝົດ|หยุดทั้งหมด|Tout suspendre|全部暂停
+Continue all|ສືບຕໍ່ທັງໝົດ|ทำต่อทั้งหมด|Tout reprendre|全部继续
+Continue|ສືບຕໍ່|ทำต่อ|Continuer|继续
+Start now|ເລີ່ມດຽວນີ້|เริ่มตอนนี้|Commencer maintenant|立即开始
+Show in folder|ສະແດງໃນໂຟນເດີ|แสดงในโฟลเดอร์|Afficher dans le dossier|在文件夹中显示
+Paused|ພັກໄວ້|หยุดชั่วคราว|En pause|已暂停
+Stopped|ຢຸດແລ້ວ|หยุดแล้ว|Arrêté|已停止
+Waiting for the internet|ກຳລັງລໍຖ້າອິນເຕີເນັດ|กำลังรออินเทอร์เน็ต|En attente d'internet|正在等待网络
+It goes on by itself|ມັນຈະສືບຕໍ່ເອງ|จะทำต่อเอง|Il reprendra tout seul|会自动继续
+Coming in {0} parts at the same time|ມາພ້ອມກັນ {0} ສ່ວນ|มาพร้อมกัน {0} ส่วน|En {0} parties à la fois|同时分 {0} 部分下载
+1 second left|ເຫຼືອ 1 ວິນາທີ|เหลือ 1 วินาที|1 seconde restante|剩余 1 秒
+{0} seconds left|ເຫຼືອ {0} ວິນາທີ|เหลือ {0} วินาที|{0} secondes restantes|剩余 {0} 秒
+1 minute left|ເຫຼືອ 1 ນາທີ|เหลือ 1 นาที|1 minute restante|剩余 1 分钟
+{0} minutes left|ເຫຼືອ {0} ນາທີ|เหลือ {0} นาที|{0} minutes restantes|剩余 {0} 分钟
+1 hour left|ເຫຼືອ 1 ຊົ່ວໂມງ|เหลือ 1 ชั่วโมง|1 heure restante|剩余 1 小时
+{0} hours left|ເຫຼືອ {0} ຊົ່ວໂມງ|เหลือ {0} ชั่วโมง|{0} heures restantes|剩余 {0} 小时
+Starts at {0}, if Horizon is open|ເລີ່ມເວລາ {0}, ຖ້າ Horizon ເປີດຢູ່|เริ่มเวลา {0} หาก Horizon เปิดอยู่|Commence à {0}, si Horizon est ouvert|{0} 开始（需打开 Horizon）
+The website has another version of the file now. Start the download again.|ເວັບໄຊມີໄຟລ໌ຮຸ່ນອື່ນແລ້ວ. ເລີ່ມດາວໂຫຼດໃໝ່.|เว็บไซต์มีไฟล์รุ่นอื่นแล้ว เริ่มดาวน์โหลดใหม่|Le site a maintenant une autre version du fichier. Relancez le téléchargement.|网站上的文件已更新。请重新下载。
+The website wants you to sign in again. Open its page, then press Continue.|ເວັບໄຊໃຫ້ທ່ານເຂົ້າລະບົບອີກ. ເປີດໜ້າຂອງມັນ ແລ້ວກົດ ສືບຕໍ່.|เว็บไซต์ให้คุณเข้าสู่ระบบอีกครั้ง เปิดหน้าเว็บแล้วกดทำต่อ|Le site vous demande de vous reconnecter. Ouvrez sa page, puis appuyez sur Continuer.|网站要求重新登录。请打开其页面，然后点击“继续”。
+The file could not be written.|ຂຽນໄຟລ໌ບໍ່ໄດ້.|เขียนไฟล์ไม่ได้|Le fichier n'a pas pu être écrit.|无法写入文件。
+The internet did not come back. Press Continue to go on.|ອິນເຕີເນັດບໍ່ກັບມາ. ກົດ ສືບຕໍ່.|อินเทอร์เน็ตไม่กลับมา กดทำต่อ|Internet n'est pas revenu. Appuyez sur Continuer.|网络未恢复。请点击“继续”。
 My modules|ໂມດູນຂອງຂ້ອຍ|โมดูลของฉัน|Mes modules|我的模块
 The till is open. Press Exit in the till first.|ເຄື່ອງຂາຍເປີດຢູ່. ກົດອອກໃນເຄື່ອງຂາຍກ່ອນ.|เครื่องขายเปิดอยู่ กดออกในเครื่องขายก่อน|La caisse est ouverte. Quittez-la d'abord.|收银台已打开，请先在收银台中退出。
 {0} did not open. Your role may have changed: choose it on the Talio start page.|{0} ບໍ່ເປີດ. ສິດຂອງທ່ານອາດປ່ຽນແລ້ວ: ເລືອກໃນໜ້າເລີ່ມຕົ້ນ Talio.|{0} ไม่เปิด สิทธิ์ของคุณอาจเปลี่ยนไป เลือกจากหน้าเริ่มต้น Talio|{0} ne s'est pas ouvert. Votre rôle a peut-être changé : choisissez-le sur la page d'accueil Talio.|{0} 未打开。您的角色可能已更改：请在 Talio 起始页中选择。

@@ -55,7 +55,7 @@ const bytes = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n > 1e6 ? (n / 1e6
 // ---------- saved data (shared between windows; private windows only read it) ----------
 const KEY = 'talio_browser_';
 const DEFAULTS = {
-    settings: { theme: 'system', vertical: false, narrow: false, bar: 'always', favButton: true, home: true, engine: 'Google', startup: 'restore', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true, autoUpdate: true, sleep: 120, language: 'en' },
+    settings: { theme: 'system', vertical: false, narrow: false, bar: 'always', favButton: true, home: true, engine: 'Google', startup: 'restore', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true, autoUpdate: true, shareSpeed: false, sleep: 120, language: 'en' },
     bookmarks: [{ id: 'talio', title: 'Talio Enterprise', url: HOME, folder: '' }, { id: 'github', title: 'GitHub', url: 'https://github.com/', folder: '' }],
     history: [], zoom: {}, session: null, shortcuts: []
 };
@@ -552,16 +552,21 @@ async function screenshotMenu() {
 async function pip() { const ok = await active()?.view?.executeJavaScript(`(async () => { if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return true; } const v = [...document.querySelectorAll('video')].filter(v => v.readyState > 0).sort((a, b) => b.clientWidth - a.clientWidth)[0]; if (!v) return false; await v.requestPictureInPicture(); return true; })()`, true).catch(() => false); if (!ok) showToast('No video to pop out on this page'); }
 
 // ---------- downloads and permission questions ----------
-native.on('downloads', (list) => { const fresh = list.find(d => d.state === 'progressing' && !downloads.some(o => o.id === d.id)); downloads = list; dlBtn.classList.toggle('lit', list.some(d => d.state === 'progressing')); if (fresh) downloadsMenu(); else if (popup?.classList.contains('dl')) popup.replaceChildren(downloadRows(5), dlFoot()); refreshPages('downloads'); });
-function downloadRows(max = 999) {
-    const act = (d, action) => async () => { const err = await native.call('download-action', { id: d.id, action }); if (err) showToast(err); };
-    return h('div', {}, !downloads.length && h('p', { class: 'empty' }, 'Files you download appear here'), downloads.slice(0, max).map(d => h('div', { class: 'dlrow' }, h('div', { class: 'txt' }, h('b', { raw: true }, d.name),
-        h('small', {}, d.state === 'completed' ? `${bytes(d.received)} · ${hostOf(d.url)}` : d.state === 'progressing' ? `${bytes(d.received)}${d.total ? ` of ${bytes(d.total)}` : ''}${d.paused ? ' · Paused' : ''}` : d.state === 'cancelled' ? 'Cancelled' : 'Failed'), d.state === 'progressing' && h('progress', { max: d.total || 1, value: d.total ? d.received : null })),
-        d.state === 'progressing' ? [h('button', { type: 'button', class: 'b', onclick: act(d, d.paused ? 'resume' : 'pause') }, d.paused ? 'Resume' : 'Pause'), h('button', { type: 'button', class: 'b', onclick: act(d, 'cancel') }, 'Cancel')]
-            : [d.state === 'completed' && [h('button', { type: 'button', class: 'b', onclick: act(d, 'open') }, 'Open'), h('button', { type: 'button', class: 'b', onclick: act(d, 'show') }, 'Show')], d.state !== 'completed' && h('button', { type: 'button', class: 'b', onclick: () => newTab(d.url, { background: true }) }, 'Retry'), btn('close', 'Remove from list', act(d, 'remove'))])));
+const downloadAct = (d, action) => async () => { const err = await native.call('download-action', { id: d.id, action }); if (err) showToast(err); };
+async function addLink() {
+    const r = await ask({ title: 'Add a link', text: 'Horizon downloads the file. Copy its address from a website or a message.', fields: [{ name: 'url', label: 'Address of the file' }, { name: 'when', label: 'When', options: [['now', 'Now'], ['hour', 'In 1 hour'], ['night', 'Tonight at 23:00']] }], ok: 'Download' }); if (!r) return;
+    const url = /^[a-z]+:/i.test(r.url.trim()) ? r.url.trim() : `https://${r.url.trim()}`, night = new Date(); night.setHours(23, 0, 0, 0); if (night < Date.now()) night.setDate(night.getDate() + 1);
+    if (!await native.call('add-download', { url, at: r.when === 'hour' ? Date.now() + 3600000 : r.when === 'night' ? night.getTime() : 0 })) showToast('That address does not look right');
 }
-const dlFoot = () => h('div', {}, line(), item('See all downloads', () => openPage('downloads')));
-function downloadsMenu() { openPopup(dlBtn, [downloadRows(5), dlFoot()], 'dl'); }
+const dl = window.horizonDownloads({ h, act: downloadAct, add: addLink, retry: (d) => native.call('add-download', { url: d.url, at: 0 }), seeAll: () => { closePopup(); openPage('downloads'); }, hostOf, private: PRIVATE, speed: { get: () => !!S().shareSpeed, set: (v) => setSetting('shareSpeed', v) } });
+let dlPanel = null; const dlPages = new Set(), dlCount = h('em', { raw: true, hidden: true }); dlBtn.append(dlCount);
+native.on('downloads', (list) => {
+    const going = list.filter(d => d.state === 'progressing'), fresh = going.some(d => !downloads.some(o => o.id === d.id)); downloads = list;
+    dlBtn.classList.toggle('lit', going.length > 0); dlCount.hidden = !going.length; dlCount.textContent = String(going.length);
+    for (const v of dlPages) if (v.el.isConnected) v.sync(list); else dlPages.delete(v);
+    if (fresh && ![...dlPages].some(v => v.el.isConnected && v.el.closest('.page.show'))) downloadsMenu(); else if (popup?.classList.contains('dl')) dlPanel?.sync(list);
+});
+function downloadsMenu() { dlPanel = dl.view('panel'); dlPanel.sync(downloads); openPopup(dlBtn, dlPanel.el, 'dl'); }
 native.on('permission', async ({ id, guest, origin, kinds }) => {
     let t; for (let i = 0; i < 50 && !(t = tabs.find(x => x.wcId === guest)); i++) await new Promise(r => setTimeout(r, 100)); // the page may still be starting
     if (!t) return native.call('permission-answer', { id, allow: false });
@@ -717,7 +722,7 @@ function pageBookmarks(tab) {
     return wrap('Favorites', h('div', { class: 'row' }, searchBox(tab, 'Search favorites'), h('button', { type: 'button', class: 'b', onclick: importBookmarks }, 'Import...'), h('button', { type: 'button', class: 'b', onclick: exportBookmarks }, 'Export...')), h('p', { class: 'hint' }, 'To bring favorites from Chrome or Edge, export them there as an HTML file, then import that file here.'),
         folders.map(f => [h('h2', { raw: true }, f || tr('Favorites bar')), list.filter(b => b.folder === f).map(b => row(b, null, h('button', { type: 'button', class: 'b', onclick: () => editBookmark(b) }, 'Edit'), btn('close', 'Delete favorite', () => removeBookmark(b))))]));
 }
-const pageDownloads = () => wrap('Downloads', h('div', { class: 'row' }, h('button', { type: 'button', class: 'b', onclick: () => native.call('download-action', { action: 'clear' }) }, 'Clear list'), h('span', { class: 'hint' }, 'Clearing the list does not delete the files.')), downloadRows());
+const pageDownloads = () => { const v = dl.view('page'); dlPages.add(v); v.sync(downloads); return v.el; };
 // ---------- Settings: one page for the launcher and the browser ----------
 const settingsAt = { group: 'General', query: '' }, info = {};
 const GROUP_ICONS = {
@@ -761,12 +766,12 @@ function settingsGroups() {
         { name: 'Look', rows: [
             set('Theme', 'Also tells websites which theme you prefer', pick('theme', [['system', 'Same as Mac'], ['light', 'Light'], ['dark', 'Dark']])),
             set('Favorites bar', null, pick('bar', [['always', 'Always'], ['never', 'Never'], ['new', 'Only on new tabs']])), set('Favorites button', 'In the toolbar', toggle('favButton')), set('Home button', 'In the toolbar', toggle('home')), set('Vertical tabs', 'Show tabs down the side', toggle('vertical'))] },
-        { name: 'Updates and apps', badge: apps.filter(a => a.mac && a.updateAvailable).length + (u && ['ready', 'manual'].includes(u.state) ? 1 : 0), top: b('Check for updates', () => window.checkForUpdatesManually(), 'new', { disabled: !!busy || lookingForApps, id: 'check-updates-btn' }), rows: [
+        { name: 'Updates and apps', badge: macApps().filter(a => a.updateAvailable).length + (u && ['ready', 'manual'].includes(u.state) ? 1 : 0), top: b('Check for updates', () => window.checkForUpdatesManually(), 'new', { disabled: !!busy || lookingForApps, id: 'check-updates-btn' }), rows: [
             set('Update by itself', 'Horizon gets new versions and puts them in place when it closes', toggle('autoUpdate', { id: 'auto-update-toggle' })),
             set('Horizon', u ? `Version ${u.current}${horizonSays(u) ? ` \u00b7 ${horizonSays(u)}` : ''}` : '', u && ['ready', 'manual'].includes(u.state) && b(u.state === 'ready' ? 'Restart now' : 'Get', () => pill.click(), 'new'), { head: 'On this Mac', raw: true, picture: h('span', { class: 'logo st-pic' }), id: 'horizon-version' }),
-            ...apps.filter(a => a.mac).map(a => { const name = a.prefix + a.suffix, act = a.busy ? 'Cancel' : a.updateAvailable ? 'Update' : a.installed ? '' : 'Get';
+            ...macApps().map(a => { const name = a.prefix + a.suffix, act = a.busy ? 'Cancel' : a.updateAvailable ? 'Update' : a.installed ? '' : 'Get';
                 return set(name === a.mac ? name : `${name} (${a.mac})`, appSays(a), [a.busy?.percent > 0 && h('progress', { max: '100', value: String(a.busy.percent), 'aria-label': a.busy.text }), a.installed && !a.running && !a.busy && b('Remove', () => window.removeMacApp(a.mac), 'line', { 'aria-label': `Remove ${name}` }), act && !lookingForApps && a.looked && b(act, () => act === 'Cancel' ? window.cancelMacApp(a.mac) : window.getMacApp(a.mac), act === 'Update' ? 'new' : 'line', { 'aria-label': `${act} ${name}` })], { raw: true, picture: picture(a.artType), fresh: a.updateAvailable, app: a.mac }); }),
-            set('Talio Enterprise, Nova and Aegis', 'Always the newest version', null, { head: 'From the web', picture: picture('talio') })] },
+            set('Talio Enterprise, Nova and MailCraft', 'Always the newest version', null, { head: 'From the web', picture: picture('talio') })] },
         { name: 'Safety and privacy', rows: [
             set('Warn about dangerous sites', 'Checked on this Mac. The addresses you visit are not sent anywhere.', toggle('safe')), set('Always use encrypted connections', 'Asks before opening a site that has none', toggle('secure')),
             set('Block ads', 'Stops known advertising services. Ads that sites host themselves can still appear.', toggle('ads')), set('Block trackers', 'Stops services that follow you between sites', toggle('trackers')),
@@ -777,7 +782,7 @@ function settingsGroups() {
             ...Object.entries(info.perms || {}).map(([origin, all], i) => set(origin, Object.entries(all).map(([k, v]) => `${k}: ${tr(v ? 'allowed' : 'blocked')}`).join(', '), b('Reset', async () => { info.perms = await native.call('forget-permission', { origin }); drawSettings(); }, 'line'), { raw: true, head: i ? null : 'Site permissions' })),
             !Object.keys(info.perms || {}).length && set('Site permissions', 'No sites have saved permissions.', null)] },
         { name: 'Passwords', rows: [set('Offer to save passwords', null, toggle('passwords')), set('Saved passwords', 'View, add, import and delete', b('Manage...', () => openPage('passwords')))] },
-        { name: 'Downloads', rows: [set('Ask where to save each file', 'Otherwise files go to your Downloads folder', toggle('askDownload')), set('Downloads', null, b('See all downloads', () => openPage('downloads'))), set('Put inactive tabs to sleep', 'Saves memory. Sleeping tabs reload when you return to them.', pick('sleep', [[0, 'Never'], [30, 'After 30 minutes'], [120, 'After 2 hours'], [360, 'After 6 hours']], true))] },
+        { name: 'Downloads', rows: [set('Ask where to save each file', 'Otherwise files go to your Downloads folder', toggle('askDownload')), set('Leave room for others', 'Downloads use less of the internet, so calls and the till stay quick', toggle('shareSpeed')), set('Downloads', null, b('See all downloads', () => openPage('downloads'))), set('Put inactive tabs to sleep', 'Saves memory. Sleeping tabs reload when you return to them.', pick('sleep', [[0, 'Never'], [30, 'After 30 minutes'], [120, 'After 2 hours'], [360, 'After 6 hours']], true))] },
         { name: 'About', rows: [set('Horizon Browser', info.about ? `Horizon ${info.about.version}, based on Chromium ${info.about.chromium}` : '', null, { picture: h('span', { class: 'logo st-pic' }) }), set('Updates and apps', 'Not included: extensions and sync. Horizon updates itself from its GitHub releases, so install new versions to get security fixes.', null)] }
     ];
     for (const g of groups) g.rows = g.rows.filter(Boolean);
@@ -882,7 +887,7 @@ native.on('open-tab', ({ url, background, split: inSplit }) => { if (shut()) ret
 function showBrowser() { if (shut()) return; if (!browserOpen()) switchTab('browser'); }
 function applySettings() {
     const s = S(); root.classList.toggle('vertical', s.vertical); root.classList.toggle('narrow', s.vertical && s.narrow); homeBtn.hidden = !s.home;
-    native.call('set-prefs', { theme: s.theme, trackers: s.trackers, ads: s.ads, secure: s.secure, lock: s.lock, safe: s.safe, passwords: s.passwords, gpc: s.gpc, askDownload: s.askDownload, offline: s.offline, autoUpdate: s.autoUpdate }); drawBar(); draw(); syncBar(); drawSettings(); refreshPages('newtab');
+    native.call('set-prefs', { theme: s.theme, trackers: s.trackers, ads: s.ads, secure: s.secure, lock: s.lock, safe: s.safe, passwords: s.passwords, gpc: s.gpc, askDownload: s.askDownload, offline: s.offline, autoUpdate: s.autoUpdate, shareSpeed: s.shareSpeed }); drawBar(); draw(); syncBar(); drawSettings(); refreshPages('newtab');
 }
 // Sign-in belongs to Talio Enterprise and lives in its tab, so the launcher always goes back to that tab.
 function isSuite(url) { try { return new URL(url).origin === new URL(HOME).origin; } catch { return false; } }
@@ -1063,6 +1068,10 @@ native.on('suite-modules', (m) => { if (!modules || m.guest !== suiteTab()?.wcId
 function drawModulesButton() { const on = !!modules?.ready(); if (appsBtn.dataset.on === String(on)) return; appsBtn.dataset.on = String(on); appsBtn.classList.toggle('mine', on); if (on) appsBtn.append(h('span', {}, 'My modules')); else appsBtn.querySelector('span')?.remove(); }
 native.on('load-failed', () => { if (gate) gateCheck(); });
 window.openOfficeApp = async (name) => {
+    const own = macApps().find(a => isAegis(a) && a.name === name);
+    if (own?.installed) return window.openMacApp(name);
+    if (own?.busy) return showToast(`${name} is being installed`);
+    if (own?.latestVersion && navigator.onLine) { const choice = await askInstall(own); if (choice === 'install') return window.getMacApp(name); if (choice !== 'web') return; }
     if (!suiteTab()?.user || !aegisState.online || !navigator.onLine) {
         if (!await lookForInternet()) {
             await ask({ title: 'No internet', text: `${name} opens inside Talio Enterprise, so it needs internet.`, ok: 'OK', cancel: 'Close' }); return;
@@ -1074,7 +1083,27 @@ window.openOfficeApp = async (name) => {
     for (let i = 0; i < 60 && (!tab.wcId || tab.loading); i++) await new Promise(r => setTimeout(r, 250));
     if (tab.wcId) native.call('suite-open', { guest: tab.wcId, name });
 };
-// The Aegis apps are part of Talio Enterprise, so they need internet
+function askInstall(a) {
+    return new Promise((resolve) => {
+        const done = (v) => { shade.remove(); resolve(v); }, pic = h('span', { class: 'ai-pic' }); pic.innerHTML = window.getArtIcon(a.look, 72);
+        const go = h('button', { type: 'button', class: 'go', onclick: () => done('install') }, 'Install');
+        const shade = h('div', { class: 'shade', onclick: (e) => { if (e.target === shade) done(null); }, onkeydown: (e) => { if (e.key === 'Escape') done(null); } }, h('section', { class: 'ask-install', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Install ${a.name}?` }, h('div', { class: 'ai-top' }, pic, h('div', {}, h('h2', {}, `Install ${a.name}?`), h('p', {}, a.desc))),
+            h('p', {}, a.bytes ? `It is not on this Mac yet. The download is ${MB(a.bytes)}.` : 'It is not on this Mac yet.', ' ', h('span', {}, 'After that it opens without internet and saves your files on this Mac.')), go, h('button', { type: 'button', class: 'web', onclick: () => done('web') }, 'Open in Talio Enterprise instead'), h('button', { type: 'button', onclick: () => done(null) }, 'Not now')));
+        document.body.append(shade); go.focus();
+    });
+}
+// A notice on the Apps page when an app on this Mac has a new version. Later: it comes back tomorrow
+let notice = null;
+function drawNotice() {
+    const later = load('appsLater') || {}, list = gate || KIND !== 'main' ? [] : macApps().filter(a => a.installed && a.updateAvailable && !a.busy && !(later[a.mac]?.version === a.latestVersion && Date.now() - later[a.mac].at < 864e5)), key = list.map(a => a.mac + a.latestVersion).join() + W.lang();
+    if (notice?.key === key) return; notice?.el.remove(); notice = null; if (!list.length) return;
+    const one = list.length === 1 && list[0], pic = h('span', {}); pic.innerHTML = window.getArtIcon(one ? one.artType : 'shield', 50); const name = one && one.prefix + one.suffix;
+    const el = h('section', { id: 'app-notice', role: 'status' }, h('div', {}, pic, h('div', {}, h('b', {}, one ? `${name} ${one.latestVersion} is ready` : `${list.length} updates are ready`), h('small', {}, !one ? list.map(a => a.prefix + a.suffix).join(', ') : one.version ? `You have ${one.version}.` : ''))),
+        h('div', {}, h('button', { type: 'button', class: 'go', onclick: () => list.forEach(a => window.getMacApp(a.mac)) }, one ? 'Update' : 'Update all'), h('button', { type: 'button', onclick: () => { const x = load('appsLater') || {}; for (const a of list) x[a.mac] = { version: a.latestVersion, at: Date.now() }; save('appsLater', x); drawNotice(); } }, 'Later')));
+    document.getElementById('view-apps').append(el); notice = { key, el };
+}
+window.updateAegisApps = () => macApps().filter(a => isAegis(a) && a.updateAvailable && !a.busy).forEach(a => window.getMacApp(a.mac));
+// MailCraft, and the other Aegis apps when they are not on this Mac, are part of Talio Enterprise, so they need internet
 async function lookForInternet() { const online = navigator.onLine && !!(await native.call('account'))?.online; if (aegisState.online !== online) { aegisState.online = online; window.renderAegis(); } return online; }
 native.on('suite-lost', (name) => showToast(`Go to Talio Hub to open ${name}. It opens by itself there.`));
 window.showMacApp = (name) => native.call('show-mac-app', { name });
@@ -1086,16 +1115,20 @@ window.removeMacApp = async (name) => {
 document.addEventListener('click', (e) => { for (const m of document.querySelectorAll('.ap-more[open]')) if (!m.contains(e.target) || e.target.closest('button')) m.open = false; });
 window.openMacApp = async (name) => showToast(await native.call('open-mac-app', { name }) ? `Opening ${name}` : `${name} could not be opened. Is it still in the Applications folder?`);
 const MB = (n) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
-window.getMacApp = (name) => { const a = apps.find(x => x.mac === name); if (!a || a.busy) return; a.note = ''; a.busy = { text: 'Finding the newest version...', percent: 0 }; window.renderApps(); native.call('get-mac-app', { name }); };
+// The Aegis apps that can be on this Mac are looked after like the other apps, but shown on the Aegis page
+for (const a of aegisApps()) if (a.look !== 'mail') Object.assign(a, { mac: a.name, id: a.name, prefix: a.name, suffix: '', artType: a.look, installed: false });
+const macApps = () => [...apps.filter(a => a.mac), ...aegisApps().filter(a => a.mac)], isAegis = (a) => aegisApps().includes(a);
+window.getMacApp = (name) => { const a = macApps().find(x => x.mac === name); if (!a || a.busy) return; a.note = ''; a.busy = { text: 'Finding the newest version...', percent: 0 }; window.renderApps(); native.call('get-mac-app', { name }); };
 window.cancelMacApp = (name) => native.call('cancel-mac-app', { name });
 native.on('app-progress', (p) => {
-    const a = apps.find(x => x.mac === p.name); if (!a) return;
+    const a = macApps().find(x => x.mac === p.name); if (!a) return;
     if (p.state === 'done') {
         a.busy = null; a.note = p.installed ? '' : p.ok ? `Drag ${p.name} into Applications` : p.message || '';
         window.renderApps(); if (p.installed) findMacApps();
         showToast(p.cancelled ? 'Download cancelled' : p.installed ? `${p.name} is installed and ready to open` : p.ok ? (p.opened ? `${p.name} downloaded. Drag it into Applications to finish.` : `${p.name} is in your Downloads folder`) : p.message); return;
     }
     const first = !a.busy; a.busy = p.state === 'downloading' ? { text: `${MB(p.received)} of ${MB(p.total)}`, percent: Math.floor(p.received / p.total * 100) } : p.state === 'installing' ? { text: 'Installing...', percent: 100 } : p.state === 'checking' ? { text: 'Checking the file...', percent: 100 } : { text: 'Finding the newest version...', percent: 0 };
+    const chip = isAegis(a) && document.querySelector(`.ag-chip[data-app="${a.name}"].busy`); if (chip) { chip.textContent = `${a.busy.percent}%`; chip.closest('.ag-tile').querySelector('.ag-bar-in').style.width = `${a.busy.percent}%`; return drawAppUpdates(); }
     const box = document.getElementById(`busy-${a.id}`); if (first || !box) return window.renderApps();
     say(box.querySelector('[data-text]'), a.busy.text); box.querySelector('[data-percent]').textContent = `${a.busy.percent}%`;
     const bar = box.querySelector('[role=progressbar]'); bar.setAttribute('aria-valuenow', a.busy.percent); bar.firstElementChild.style.width = `${a.busy.percent}%`; const small = document.querySelector(`.mo-app[data-app="${a.id}"] b`); if (small) small.textContent = `${a.busy.percent}%`; drawAppUpdates();
@@ -1115,7 +1148,7 @@ native.on('update', (u) => { const was = update?.state; update = u; drawUpdate()
 let lookingForApps = false;
 const drawAppUpdates = () => drawSettings();
 const baseRender = window.renderApps;
-window.renderApps = () => { baseRender(); inLanguage(document.getElementById('apps-grid'), true); modules?.render(); drawAppUpdates(); };
+window.renderApps = () => { baseRender(); inLanguage(document.getElementById('apps-grid'), true); window.renderAegis(); modules?.render(); drawAppUpdates(); drawNotice(); };
 const baseRenderAegis = window.renderAegis; window.renderAegis = () => { baseRenderAegis(); inLanguage(document.getElementById('aegis-page'), true); };
 const baseAegis = window.openAegisFolder; window.openAegisFolder = () => { baseAegis(); lookForInternet(); };
 const baseToast = window.showToast; window.showToast = (text) => baseToast(tr(String(text)));
@@ -1131,8 +1164,8 @@ async function findMacApps(check) {
     const found = await native.call('mac-apps', { check: check === true });
     if (!found) return;
     let differs = false;
-    for (const a of apps) if (a.mac) {
-        const f = found[a.mac] || {}, next = { looked: true, installed: !!(f.installed || f.running), running: !!f.running, version: f.version || '', latestVersion: f.latest || '', updateAvailable: !!f.update };
+    for (const a of macApps()) {
+        const f = found[a.mac] || {}, next = { looked: true, installed: !!(f.installed || f.running), running: !!f.running, version: f.version || '', latestVersion: f.latest || '', bytes: f.size || 0, updateAvailable: !!f.update };
         if (f.installed && !a.installed) a.note = '';
         for (const k in next) if (a[k] !== next[k]) { a[k] = next[k]; differs = true; }
     }

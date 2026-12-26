@@ -21,10 +21,11 @@ swap('<link rel="stylesheet" href="inter.css" />', '<link rel="stylesheet" href=
 swap(/<\/body>/, `    <script src="words.js"></script>
     <script src="signin.js"></script>
     <script src="modules.js"></script>
+    <script src="downloads.js"></script>
     <script src="browser.js"></script>\n</body>`);
 fs.mkdirSync(path.join(__dirname, 'app'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'app/index.html'), s);
-for (const file of ['signin.js', 'modules.js', 'browser.js', 'browser.css', 'eye.svg', 'login-day.svg', 'login-night.svg', 'day.svg', 'night.svg', 'horizon.svg']) fs.copyFileSync(path.join(__dirname, 'src', file), path.join(__dirname, 'app', file));
+for (const file of ['signin.js', 'modules.js', 'downloads.js', 'browser.js', 'browser.css', 'eye.svg', 'login-day.svg', 'login-night.svg', 'day.svg', 'night.svg', 'horizon.svg']) fs.copyFileSync(path.join(__dirname, 'src', file), path.join(__dirname, 'app', file));
 fs.copyFileSync(path.join(__dirname, 'words.js'), path.join(__dirname, 'app/words.js'));
 fs.copyFileSync(path.join(__dirname, 'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'), path.join(__dirname, 'app/inter.woff2'));
 fs.writeFileSync(path.join(__dirname, 'app/inter.css'), "@font-face{font-family:'Inter';font-weight:100 900;src:url(inter.woff2) format('woff2')}");

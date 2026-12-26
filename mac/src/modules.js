@@ -61,7 +61,7 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
     };
     const words = (x) => [x.name, x.talio, x.what, x.raw ? '' : tr(x.name), x.raw ? '' : tr(x.what)].join(' ').toLowerCase();
     const has = (d, key) => [d.lists.hotel, d.lists.business].some(l => l?.tiles.some(t => t.key === key));
-    const otherApps = (d) => apps.filter(a => a.id !== 'talio-suite' && (a.id === 'aegis' ? has(d, 'secureoffice') : a.id === 'nova' ? has(d, 'tassist')
+    const otherApps = (d) => apps.filter(a => a.id !== 'talio-suite' && (a.id === 'aegis' ? has(d, 'secureoffice') || a.children.some(c => c.installed) : a.id === 'nova' ? has(d, 'tassist')
         : a.mac === 'T-Play' ? d.central || a.installed || has(d, 'tplay') : d.central || a.installed));
     const start = (x, d) => open({ key: x.key, name: x.raw ? x.name : tr(x.name), color: x.color, icon: draw(x.d, 104, x.color), kind: listOf(d), place: d.central ? place : undefined });
 
@@ -72,8 +72,8 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
     const line = (x, d) => h('button', { type: 'button', class: 'mo-line', 'data-module': x.key, onclick: () => start(x, d) }, draw(x.d, 42, x.color), h('span', {}, text(x, 'mo-name', x.name), h('small', { raw: !!x.talio || x.raw }, x.talio || x.what)));
     const dark = (x, d) => h('button', { type: 'button', class: 'mo-dark', 'data-module': x.key, onclick: () => start(x, d) }, draw(x.d, 54, x.color), h('span', {}, text(x, 'mo-name', x.name), text(x, 'mo-what', x.what)), draw('M5 12H19M13 6L19 12L13 18', 22));
     const pill = (a) => {
-        const name = a.prefix + a.suffix, state = a.busy ? `${a.busy.percent}%` : a.updateAvailable ? 'Update' : a.installed ? '' : 'Get', icon = document.createElement('i'); icon.innerHTML = window.getArtIcon(a.artType, 36);
-        return h('button', { type: 'button', class: `mo-app${a.updateAvailable && !a.busy ? ' new' : ''}`, 'data-app': a.id, title: a.busy ? 'Cancel' : a.description, onclick: () => a.busy ? window.cancelMacApp(a.mac) : act(a.id) }, icon, h('span', { raw: true }, name), state && h('b', {}, state));
+        const name = a.prefix + a.suffix, fresh = a.isFolder ? (a.children || []).filter(c => c.updateAvailable && !c.busy).length : 0, state = a.busy ? `${a.busy.percent}%` : fresh ? (fresh === 1 ? '1 update' : `${fresh} updates`) : a.updateAvailable ? 'Update' : a.installed || a.isFolder ? '' : 'Get', icon = document.createElement('i'); icon.innerHTML = window.getArtIcon(a.artType, 36);
+        return h('button', { type: 'button', class: `mo-app${(a.updateAvailable || fresh) && !a.busy ? ' new' : ''}`, 'data-app': a.id, title: a.busy ? 'Cancel' : a.description, onclick: () => a.busy ? window.cancelMacApp(a.mac) : act(a.id) }, icon, h('span', { raw: true }, name), state && h('b', {}, state));
     };
     const others = (d, q) => { const list = otherApps(d).filter(a => !q || `${a.prefix}${a.suffix} ${a.description} ${(a.children || []).map(c => c.name).join(' ')}`.toLowerCase().includes(q)), notes = list.filter(a => a.note);
         return [(list.length > 0 || !q) && h('div', { class: 'mo-others' }, h('h2', {}, 'Other apps'), list.map(pill), !q && h('button', { type: 'button', class: 'mo-app plain', onclick: home }, 'Talio start page')), notes.map(a => h('p', { class: 'ap-note', role: 'status' }, a.note))]; };

@@ -3,12 +3,16 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
+const fast = require('./fast.js');
 // An app is known by its bundle id, which stays the same when the app gets another name (LinkCore was NetConfig, Chrono was Talio Time).
 const APPS = {
-    LinkCore: { id: 'app.netconfig.desktop', names: ['LinkCore', 'NetConfig'], repo: 'srayu2100-max/NetConfig', file: () => /-mac\.dmg$/ },
-    'T-Play': { id: 'com.tplay.player', names: ['T-Play'], repo: 'srayu2100-max/T-Play', file: () => /^T-Play-macOS\.dmg$/, appleSiliconOnly: true },
-    Chrono: { id: 'com.talio.time', names: ['Chrono', 'Talio Time'], repo: 'srayu2100-max/Talio-Time-interface', file: (arm) => arm ? /-macOS-arm64\.dmg$/ : /-macOS-x86_64\.dmg$/ }
+    LinkCore: { id: 'app.netconfig.desktop', names: ['LinkCore', 'NetConfig'], repo: 'srayu2100-max/LinkCore', file: () => /-mac\.dmg$/ },
+    'T-Play': { id: 'com.tplay.player', names: ['T-Play'], repo: 'srayu2100-max/Pulse', file: () => /^T-Play-macOS\.dmg$/, appleSiliconOnly: true },
+    Chrono: { id: 'com.talio.time', names: ['Chrono', 'Talio Time'], repo: 'srayu2100-max/Chrono', file: (arm) => arm ? /-macOS-arm64\.dmg$/ : /-macOS-x86_64\.dmg$/ }
 };
+// The Aegis apps that work without internet. They share one project, so its releases are read once for all of them, and an app's
+// version is in the name of its file, because Aegis itself is released there too.
+for (const n of ['WordCraft', 'GridCraft', 'DeckCraft', 'PdfCraft', 'DiagramCraft', 'NetCraft']) APPS[n] = { id: `cloud.talioenterprisesuite.${n.toLowerCase()}`, names: [n], repo: 'srayu2100-max/Aegis', file: () => new RegExp(`^${n}-(\\d+(?:\\.\\d+){1,3})-Mac-Universal\\.zip$`), many: true };
 const running = new Map(); // name -> AbortController
 const MAX = 1024 ** 3;
 const trusted = (url) => { try { const u = new URL(url); return u.protocol === 'https:' && (u.hostname === 'github.com' || u.hostname.endsWith('.githubusercontent.com')); } catch { return false; } };
@@ -39,6 +43,21 @@ async function fetchFile(asset, { fetcher, dir, report, stop, alive }) {
     const have = path.join(dir, asset.name);
     if (fs.existsSync(have) && fs.statSync(have).size === asset.size) { report({ state: 'checking' }); if (await sumOf(have) === sum) return have; }
     let part = '', out = null;
+    const found = await fast.probe(asset.browser_download_url, { allow: trusted, headers: async () => ({ 'user-agent': 'Horizon Browser' }), signal: AbortSignal.any([stop.signal, AbortSignal.timeout(15000)]) });
+    if (found?.total === asset.size) { // several connections at once; what follows below is the plain way, for when that is not possible
+        part = path.join(dir, `.${asset.name}.${crypto.randomBytes(4).toString('hex')}.part`); let told = 0;
+        const job = fast.start({ url: asset.browser_download_url, file: part, found, allow: trusted, headers: async () => ({ 'user-agent': 'Horizon Browser' }), parts: () => share() ? 2 : 8, report: () => { if (!job?.waiting) alive(); if (Date.now() - told > 150) { told = Date.now(); report({ state: 'downloading', received: job?.received() || 0, total: asset.size }); } } });
+        const halt = () => job.cancel(); stop.signal.addEventListener('abort', halt, { once: true }); if (stop.signal.aborted) halt();
+        const r = await job.end; stop.signal.removeEventListener('abort', halt); alive();
+        if (stop.signal.aborted) { fs.rmSync(part, { force: true }); throw stop.signal.reason; }
+        if (r.code === 'SPACE') { fs.rmSync(part, { force: true }); throw Object.assign(new Error('full'), { code: 'ENOSPC' }); }
+        if (r.ok) {
+            report({ state: 'checking' });
+            if (await sumOf(part) !== sum) { fs.rmSync(part, { force: true }); throw fail('The download was damaged, so it was deleted. Try again.'); }
+            const done = freeName(dir, asset.name); fs.chmodSync(part, 0o644); fs.renameSync(part, done); return done;
+        }
+        fs.rmSync(part, { force: true }); part = '';
+    }
     try {
         const file = await fetcher(asset.browser_download_url, { cache: 'no-store', signal: stop.signal });
         if (!file.ok || !file.body || (file.url && !trusted(file.url))) throw fail('The download could not start. Try again.');
@@ -60,8 +79,8 @@ const run = (cmd, args, timeout = 5000) => new Promise((ok, no) => execFile(cmd,
 const plist = (bundle, key) => run('/usr/bin/plutil', ['-extract', key, 'raw', path.join(bundle, 'Contents/Info.plist')]).then(t => t.trim().slice(0, 100), () => '');
 const parts = (v) => (/^v?(\d+(?:\.\d+){1,3})$/.exec(String(v || '').trim())?.[1] || '').split('.').filter(Boolean).map(Number);
 const newer = (a, b) => { const x = parts(a), y = parts(b); if (!x.length || !y.length) return false; for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
-let home = '', book = ''; // book: which version Horizon put where, for an app that does not carry its own number (T-Play)
-function setup(options) { ({ home, book } = options); }
+let home = '', book = '', share = () => false; // book: which version Horizon put where, for an app that does not carry its own number (T-Play)
+function setup(options) { ({ home, book, share = share } = options); }
 const folders = () => ['/Applications', path.join(home, 'Applications')];
 const inApplications = (p) => folders().some(d => p.startsWith(d + path.sep));
 const notes = () => { try { return JSON.parse(fs.readFileSync(book, 'utf8')) || {}; } catch { return {}; } };
@@ -84,27 +103,41 @@ async function find(name) {
     }
     return best;
 }
-const newest = new Map(); // name -> version
+const newest = new Map(); // name -> { version, size }
+const lists = new Map(); // project -> its releases, for a minute
+async function releasesOf(repo, fetcher, signal) {
+    const had = lists.get(repo); if (had && Date.now() - had.at < 60000) return had.list;
+    const list = (async () => { const res = await fetcher(`https://api.github.com/repos/${repo}/releases?per_page=30`, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store', signal }); if (!res.ok) throw notFound(res); return (await res.json()).filter(r => !r.draft); })();
+    lists.set(repo, { at: Date.now(), list }); list.catch(() => lists.delete(repo)); return list;
+}
+const notFound = (res) => fail(res.status === 403 || res.status === 429 ? 'GitHub is busy. Try again in an hour.' : 'The newest version could not be found.');
 async function release(app, fetcher, appleSilicon, signal) {
+    if (app.many) {
+        let best = { version: '', asset: null };
+        for (const r of await releasesOf(app.repo, fetcher, signal)) for (const a of r.assets || []) { const v = app.file().exec(a.name)?.[1]; if (v && a.state !== 'starter' && (!best.asset || newer(v, best.version))) best = { version: v, asset: a }; }
+        return best;
+    }
     const res = await fetcher(`https://api.github.com/repos/${app.repo}/releases/latest`, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store', signal });
-    if (!res.ok) throw fail(res.status === 403 || res.status === 429 ? 'GitHub is busy. Try again in an hour.' : 'The newest version could not be found.');
+    if (!res.ok) throw notFound(res);
     const r = await res.json(); return { version: String(r.tag_name || '').replace(/^v/, '').slice(0, 20), asset: (r.assets || []).filter(a => app.file(appleSilicon).test(a.name)).sort((a, b) => b.name.startsWith(app.names[0]) - a.name.startsWith(app.names[0]))[0] };
 }
 async function look(fetcher, appleSilicon) { // which versions are out; true if every app could be looked up
-    const done = await Promise.all(Object.entries(APPS).map(async ([name, app]) => { try { const r = await release(app, fetcher, appleSilicon, AbortSignal.timeout(20000)); if (r.asset && parts(r.version).length) newest.set(name, r.version); return true; } catch { return false; } }));
+    const done = await Promise.all(Object.entries(APPS).map(async ([name, app]) => { try { const r = await release(app, fetcher, appleSilicon, AbortSignal.timeout(20000)); if (r.asset && parts(r.version).length) newest.set(name, { version: r.version, size: r.asset.size }); return true; } catch { return false; } }));
     return done.every(Boolean);
 }
 async function list(appleSilicon) {
     return Object.fromEntries(await Promise.all(Object.entries(APPS).map(async ([name, app]) => {
-        const f = await find(name), latest = newest.get(name) || '';
-        return [name, { installed: !!f, version: f?.version || '', latest, update: !!f && newer(latest, f.version) && !(app.appleSiliconOnly && !appleSilicon), elsewhere: !!f && !f.inApplications }];
+        const f = await find(name), latest = newest.get(name)?.version || '';
+        return [name, { installed: !!f, version: f?.version || '', latest, size: newest.get(name)?.size || 0, update: !!f && newer(latest, f.version) && !(app.appleSiliconOnly && !appleSilicon), elsewhere: !!f && !f.inApplications }];
     })));
 }
 const isOpen = async (bundle) => (await run('/bin/ps', ['-axo', 'comm=']).catch(() => '')).split('\n').some(l => l.startsWith(`${bundle}/Contents/`));
 // Copies the app out of the checked disk image into Applications. An older copy is replaced only when the new one is complete.
-async function place(name, dmg, version, tmp) {
+async function place(name, file, version, tmp) {
     const app = APPS[name], at = fs.mkdtempSync(path.join(tmp, 'disk-')); let fresh = '';
-    await run('/usr/bin/hdiutil', ['attach', dmg, '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', at], 180000);
+    const zip = file.endsWith('.zip');
+    if (zip) await run('/usr/bin/ditto', ['-x', '-k', file, at], 300000);
+    else await run('/usr/bin/hdiutil', ['attach', file, '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', at], 180000);
     try {
         let from = ''; for (const e of fs.readdirSync(at, { withFileTypes: true })) if (e.isDirectory() && e.name.endsWith('.app') && await plist(path.join(at, e.name), 'CFBundleIdentifier') === app.id) from = path.join(at, e.name);
         if (!from) throw new Error('The app is not in the file');
@@ -124,7 +157,7 @@ async function place(name, dmg, version, tmp) {
         return to;
     } finally {
         if (fresh) fs.rmSync(fresh, { recursive: true, force: true });
-        await run('/usr/bin/hdiutil', ['detach', at, '-force'], 60000).catch(() => {});
+        if (zip) fs.rmSync(at, { recursive: true, force: true }); else await run('/usr/bin/hdiutil', ['detach', at, '-force'], 60000).catch(() => {});
     }
 }
 // Gets the newest version. On a Mac it is installed; if that cannot be done, the disk image goes to Downloads, to be done by hand.
@@ -142,7 +175,7 @@ async function get(name, { fetcher, dir, tmp, appleSilicon, report }) {
         try {
             const file = await fetchFile(next.asset, { fetcher, dir: own, report, stop, alive });
             alive.done(); report({ state: 'installing' });
-            try { const to = await place(name, file, next.version, own); installed = true; newest.set(name, next.version); return to; }
+            try { const to = await place(name, file, next.version, own); installed = true; newest.set(name, { version: next.version, size: next.asset.size }); return to; }
             catch (error) { if (error?.shown) throw error; console.error(`${name}: ${error?.message || error}`); const out = freeName(dir, path.basename(file)); fs.copyFileSync(file, out); return out; }
         } finally { fs.rmSync(own, { recursive: true, force: true }); }
     });

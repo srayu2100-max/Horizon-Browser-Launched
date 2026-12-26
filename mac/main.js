@@ -3,9 +3,11 @@ const crypto = require('crypto');
 const words = require('./words.js'), { tr } = words;
 const fs = require('fs');
 const path = require('path');
+const { execFile } = require('child_process');
 const safety = require('./safety.js');
 const vault = require('./vault.js');
 const offline = require('./offline.js');
+const fast = require('./fast.js');
 const talioApps = require('./apps.js');
 const updates = require('./updates.js');
 
@@ -14,7 +16,7 @@ const LAUNCHER = 'talio-app://launcher/';
 const isMac = process.platform === 'darwin';
 const isWeb = (url) => /^https?:\/\//i.test(url);
 const windows = new Map(); // webContents id -> { win, partition, isPrivate }
-const prefs = { theme: 'system', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true, autoUpdate: true };
+const prefs = { theme: 'system', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true, autoUpdate: true, shareSpeed: false };
 const SUITE = 'https://talioenterprisesuite.cloud';
 let privateCount = 0;
 let pendingUrls = [];
@@ -226,7 +228,7 @@ function saveAs(contents, url) { askPathFor.add(url); contents.downloadURL(url);
 const configured = new WeakSet();
 const blockedCount = new WeakMap(); // trackers stopped on the page being shown
 const downloads = new Map(); // id -> record
-const liveItems = new Map(); // id -> DownloadItem
+const liveItems = new Map(); // id -> DownloadItem, or one of our own fast downloads with the same calls
 let downloadTimer = null;
 
 function visibleDownloads(entry) {
@@ -240,6 +242,48 @@ function downloadsChanged(now) {
     };
     if (now) { clearTimeout(downloadTimer); push(); } else downloadTimer ??= setTimeout(push, 300);
 }
+// What the website needs to see that it is the same person asking
+const headersOf = (ses, first, from) => async (url) => {
+    const cookie = (await ses.cookies.get({ url }).catch(() => [])).map(c => `${c.name}=${c.value}`).join('; '), page = /^https?:/.test(from || '') ? new URL(from) : null;
+    return { 'user-agent': ses.getUserAgent(), ...(cookie ? { cookie } : {}), ...(page && !(page.protocol === 'https:' && !url.startsWith('https:')) ? { referer: page.origin === new URL(url).origin ? from.split('#')[0] : `${page.origin}/` } : {}) };
+};
+const partOf = (record) => `${record.path}.horizon`;
+const WHY = { SPACE: 'There is not enough space on this Mac.', CHANGED: 'The website has another version of the file now. Start the download again.', DENIED: 'The website wants you to sign in again. Open its page, then press Continue.', DISK: 'The file could not be written.', OFFLINE: 'The internet did not come back. Press Continue to go on.' };
+function fastDownload(record, ses, { found, saved, from }) {
+    let told = 0;
+    const show = () => { Object.assign(record, { received: job.received(), total: job.total, state: 'progressing', paused: job.paused, waiting: job.waiting, speed: Math.round(job.paused ? 0 : job.speed()), parts: job.parts(), saved: job.state(), from: record.isPrivate ? '' : (from || '').slice(0, 2000) }); };
+    const job = fast.start({ url: record.url, file: partOf(record), found, saved, headers: headersOf(ses, record.url, from), parts: () => prefs.shareSpeed ? 2 : 8, limit: () => prefs.shareSpeed ? Math.max(1e6, (record.best || 0) * 0.4) : 0,
+        report: () => { if (!prefs.shareSpeed) record.best = Math.max(record.best || 0, record.speed || 0); if (Date.now() - told < 250) return; told = Date.now(); if (record.state === 'progressing') { show(); downloadsChanged(); } } });
+    const beat = setInterval(() => { show(); downloadsChanged(); }, 1000);
+    liveItems.set(record.id, { pause: () => { job.pause(); show(); }, resume: () => { job.resume(); show(); }, cancel: () => job.cancel(), hold: () => { show(); job.pause(); } });
+    show(); downloadsChanged(true);
+    job.end.then(async (r) => {
+        clearInterval(beat); liveItems.delete(record.id); show(); Object.assign(record, { paused: false, waiting: false, speed: 0, parts: null });
+        if (r.ok) {
+            try {
+                if (isMac) await markDownloaded(partOf(record)); fs.chmodSync(partOf(record), 0o644);
+                const part = partOf(record); if (fs.existsSync(record.path)) { record.path = path.join(path.dirname(record.path), path.basename(freeIn(path.dirname(record.path), path.basename(record.path)))); record.name = path.basename(record.path); }
+                fs.renameSync(part, record.path); record.state = 'completed'; record.received = record.total;
+            } catch { record.state = 'interrupted'; record.why = WHY.DISK; }
+            record.saved = null;
+        } else if (r.code === 'CANCELLED') { record.state = 'cancelled'; record.saved = null; fs.rmSync(partOf(record), { force: true }); }
+        else { record.state = 'interrupted'; record.why = WHY[r.code] || ''; if (['CHANGED', 'DISK'].includes(r.code)) { record.saved = null; fs.rmSync(partOf(record), { force: true }); } }
+        downloadsChanged(true);
+    });
+}
+// Downloaded files carry the mark that makes macOS check them before they open
+const markDownloaded = (file) => new Promise(ok => execFile('/usr/bin/xattr', ['-p', 'com.apple.quarantine', file], (none) => none ? execFile('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0081;${Math.floor(Date.now() / 1000).toString(16)};Horizon Browser;`, file], () => ok()) : ok()));
+function addDownload(entry, url, at) { // a link typed in, now or later
+    if (!isWeb(url) || url.length > 2000) return false;
+    const u = new URL(url); if (u.protocol === 'http:' && prefs.secure && !isLocal(u.hostname)) u.protocol = 'https:';
+    if (prefs.safe && safety.isDanger(u.hostname)) return false;
+    if (!(at > Date.now())) { session.fromPartition(entry.partition || PARTITION).downloadURL(u.href); return true; }
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`; let name = ''; try { name = decodeURIComponent(path.posix.basename(u.pathname)); } catch { /* an odd name */ }
+    downloads.set(id, { id, partition: entry.partition || PARTITION, isPrivate: entry.isPrivate, url: u.href, name: (name || u.hostname).slice(0, 200), path: '', total: 0, received: 0, state: 'later', at, time: Date.now() }); downloadsChanged(true); return true;
+}
+function startLater(d) { downloads.delete(d.id); session.fromPartition(d.partition).downloadURL(d.url); downloadsChanged(true); }
+setInterval(() => { for (const d of [...downloads.values()]) if (d.state === 'later' && d.at <= Date.now() && people.last) startLater(d); }, 20000);
+const freeIn = (dir, name) => { const { name: base, ext } = path.parse(name); let f = path.join(dir, name); for (let i = 1; fs.existsSync(f); i++) f = path.join(dir, `${base} (${i})${ext}`); return f; };
 function freePath(name) {
     const { name: base, ext } = path.parse(path.basename(name) || 'download');
     let file = path.join(app.getPath('downloads'), base + ext);
@@ -291,9 +335,18 @@ function configureSession(ses, isPrivate) {
         const record = { id, partition, isPrivate, url: item.getURL().slice(0, 2000), name: item.getFilename(), path: item.getSavePath(), total: item.getTotalBytes(), received: 0, state: 'progressing', paused: false, time: Date.now() };
         downloads.set(id, record); liveItems.set(id, item);
         const update = (state) => Object.assign(record, { path: item.getSavePath(), name: path.basename(item.getSavePath() || record.name), received: item.getReceivedBytes(), total: item.getTotalBytes(), state, paused: state === 'progressing' && item.isPaused() });
-        item.on('updated', (_e, state) => { update(state); downloadsChanged(); });
-        item.once('done', (_e, state) => { update(state); liveItems.delete(id); downloadsChanged(true); });
-        downloadsChanged(true);
+        let ours = false, tried = false;
+        const quicker = async () => { // the same file in several parts at once, if the server can do that. Until then the usual download goes on
+            const size = item.getTotalBytes(); if (tried || !item.getSavePath() || !/^https?:/.test(record.url) || size < 8e6) return; tried = true;
+            const from = contents && !contents.isDestroyed() ? contents.getURL() : '', headers = headersOf(ses, record.url, from);
+            if ((await ses.resolveProxy(record.url).catch(() => '')) !== 'DIRECT') return;
+            const found = await fast.probe(record.url, { headers, signal: AbortSignal.timeout(15000) }), etag = item.getETag(), modified = item.getLastModifiedTime();
+            if (!found || found.total !== size || (etag && found.mark.etag !== etag) || (!etag && found.mark.modified !== modified) || item.getState() !== 'progressing' || item.isPaused() || record.received > size * 0.6 || liveItems.get(id) !== item) return;
+            ours = true; record.path = item.getSavePath(); item.cancel(); fastDownload(record, ses, { found, from });
+        };
+        item.on('updated', (_e, state) => { if (ours) return; update(state); downloadsChanged(); quicker(); });
+        item.once('done', (_e, state) => { if (ours) return; update(state); liveItems.delete(id); downloadsChanged(true); });
+        downloadsChanged(true); quicker();
     });
 
     ses.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, done) => {
@@ -397,7 +450,7 @@ const cleanName = (s) => (String(s || 'page').replace(/[\\/:*?"<>|\n\r]+/g, ' ')
 handle('new-window', (_e, { kind, url }) => { createWindow({ kind: kind === 'private' ? 'private' : 'window', url: isWeb(url || '') ? url : '' }); });
 handle('close-window', (entry) => entry.win.close());
 handle('set-prefs', (_e, next) => {
-    for (const key of ['trackers', 'ads', 'secure', 'safe', 'passwords', 'gpc', 'askDownload', 'offline', 'autoUpdate']) if (typeof next[key] === 'boolean') prefs[key] = next[key];
+    for (const key of ['trackers', 'ads', 'secure', 'safe', 'passwords', 'gpc', 'askDownload', 'offline', 'autoUpdate', 'shareSpeed']) if (typeof next[key] === 'boolean') prefs[key] = next[key];
     if (!prefs.offline) { offline.clear(); if (person && !person.online) setPerson(null); }
     if ([0, 5, 15, 30].includes(next.lock)) prefs.lock = next.lock;
     if (['system', 'light', 'dark'].includes(next.theme)) nativeTheme.themeSource = prefs.theme = next.theme;
@@ -414,12 +467,16 @@ handle('clear-browsing-data', async (entry, { cookies, cache, origin }) => {
 });
 handle('downloads', (entry) => visibleDownloads(entry));
 handle('download-action', async (entry, { id, action }) => {
-    if (action === 'clear') { for (const d of visibleDownloads(entry)) if (d.state !== 'progressing') downloads.delete(d.id); return downloadsChanged(true); }
+    if (action === 'pause-all' || action === 'resume-all') { for (const d of visibleDownloads(entry)) { const i = liveItems.get(d.id); if (i && d.state === 'progressing') { if (action === 'pause-all') i.pause(); else i.resume(); d.paused = action === 'pause-all'; } } return downloadsChanged(true); }
+    if (action === 'clear') { for (const d of visibleDownloads(entry)) if (!['progressing', 'later'].includes(d.state) && !d.saved) downloads.delete(d.id); return downloadsChanged(true); }
     const record = downloads.get(id), item = liveItems.get(id);
     if (!record || !visibleDownloads(entry).includes(record)) return;
     if (item && action === 'pause') { item.pause(); record.paused = true; }
     if (item && action === 'resume') { item.resume(); record.paused = false; }
     if (item && action === 'cancel') item.cancel();
+    if (!item && action === 'resume' && record.state === 'interrupted' && record.saved) { record.why = ''; fastDownload(record, session.fromPartition(record.partition), { saved: record.saved, from: record.from }); }
+    if (action === 'now' && record.state === 'later') return startLater(record);
+    if (action === 'remove' && !item && record.saved) fs.rmSync(partOf(record), { force: true });
     if (action === 'show') shell.showItemInFolder(record.path);
     if (action === 'open' && record.state === 'completed') {
         if (RISKY.test(record.path)) {
@@ -431,6 +488,7 @@ handle('download-action', async (entry, { id, action }) => {
     if (action === 'remove' && !item) downloads.delete(id);
     downloadsChanged(true);
 });
+handle('add-download', (entry, { url, at }) => addDownload(entry, String(url), Number(at) || 0));
 handle('favicon', async (entry, { id, url }) => {
     const contents = guestOf(entry, id);
     if (!contents) return null;
@@ -802,7 +860,7 @@ app.whenReady().then(() => {
     offline.start(dataFile('offline.bin'));
     fs.rm(dataFile('office'), { recursive: true, force: true }, () => {}); // copies of Aegis apps that 2.6 kept on the Mac
     safety.start({ dir: app.getPath('userData'), fetcher: (url, options) => session.defaultSession.fetch(url, options), onChange: () => { for (const entry of windows.values()) sendTo(entry, 'safety', safety.status()); } });
-    talioApps.setup({ home: app.getPath('home'), book: path.join(app.getPath('userData'), 'apps.json') });
+    talioApps.setup({ home: app.getPath('home'), book: path.join(app.getPath('userData'), 'apps.json'), share: () => prefs.shareSpeed });
     const last = updates.start({ fetcher: (url, options) => session.defaultSession.fetch(url, options), auto: () => prefs.autoUpdate, tell: (s) => { for (const entry of windows.values()) sendTo(entry, 'update', s); } });
     if (last === 'ok') console.log(`Updated to ${app.getVersion()}`);
     buildMenu();
