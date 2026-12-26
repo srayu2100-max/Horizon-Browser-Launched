@@ -1040,7 +1040,7 @@ native.on('app-progress', (p) => {
 });
 // ---------- updates of Horizon itself (updates.js) ----------
 let update = null;
-const pill = h('button', { type: 'button', id: 'update-btn', hidden: true, onclick: () => update?.state === 'ready' ? restart() : window.openInBrowser('https://github.com/srayu2100-max/Talio-Launched/releases') });
+const pill = h('button', { type: 'button', id: 'update-btn', hidden: true, onclick: () => update?.state === 'ready' ? restart() : window.openInBrowser('https://github.com/srayu2100-max/Horizon-Browser-Launched/releases') });
 document.getElementById('account-btn')?.before(pill);
 async function restart() { if (await ask({ title: `Update to Horizon ${update.version}`, text: 'Horizon closes and opens again in a few seconds. Save your work in Talio Enterprise first. You then sign in again.', ok: 'Restart now', cancel: 'Later' })) native.call('restart-to-update'); }
 function drawUpdate() {

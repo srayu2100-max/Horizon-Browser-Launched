@@ -98,8 +98,10 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
     const old = document.querySelector('#view-apps .ap'); old.before(page);
     const redrawBody = (d) => box.replaceChildren(...body(d).flat(9).filter(Boolean));
     let input = null;
+    const inside = document.getElementById('aegis-page'); if (inside) new MutationObserver(() => render()).observe(inside, { attributes: true, attributeFilter: ['hidden'] });
     function render() {
         const p = person(), d = p && known(), wait = p?.online && !d && waiting > Date.now();
+        if (inside && !inside.hidden) { page.hidden = old.hidden = true; return; } // an app's own page is open inside Apps
         page.hidden = !d && !wait; old.hidden = !!(d || wait);
         if (page.hidden) return;
         const hour = new Date().getHours(), first = p.name.trim().split(/\s+/)[0], typing = document.activeElement === input && input ? [input.selectionStart, input.selectionEnd] : null;

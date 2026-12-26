@@ -6,7 +6,7 @@ const path = require('path');
 const { execFile, spawn } = require('child_process');
 const { app } = require('electron');
 const talioApps = require('./apps.js');
-const REPO = 'srayu2100-max/Talio-Launched', FILE = 'Horizon-Browser-Mac.dmg', ID = 'com.talio.launcher';
+const REPO = 'srayu2100-max/Horizon-Browser-Launched', FILE = 'Horizon-Browser-Mac.dmg', ID = 'com.talio.launcher';
 const parts = (v) => (/^v?(\d+)\.(\d+)\.(\d+)$/.exec(v) || []).slice(1).map(Number);
 const newer = (a, b) => { const x = parts(a), y = parts(b); if (x.length < 3 || y.length < 3) return false; for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
 const run = (cmd, args) => new Promise((ok, no) => execFile(cmd, args, { timeout: 10 * 60000 }, (error, out, err) => error ? no(error) : ok(`${out}${err}`)));
