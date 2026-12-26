@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Talio — Enterprise Suite Launcher</title>
+    <title>Horizon Browser</title>
     <!-- Load Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Load Inter Font -->
@@ -48,12 +48,10 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
             <!-- Brand Logo (Orange Rounded-Square T + Talio Enterprise Suite) -->
             <div class="flex items-center gap-3 cursor-pointer select-none" onclick="switchTab('apps')">
-                <div class="w-10 h-10 rounded-xl bg-orange-500 shadow-md shadow-orange-500/25 flex items-center justify-center shrink-0">
-                    <span class="text-white font-black text-xl leading-none">T</span>
-                </div>
+                <svg class="w-10 h-10 shrink-0" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#e4572e"/><path d="M0 38H64V49A15 15 0 0 1 49 64H15A15 15 0 0 1 0 49Z" fill="#c43d17"/><path d="M14 38a18 18 0 0 1 36 0Z" fill="#fff"/><path d="M18 45H46M24 52H40" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg>
                 <div class="leading-tight">
-                    <div class="text-base font-extrabold text-slate-900 tracking-tight">Talio</div>
-                    <div class="text-[10px] font-semibold text-slate-500 tracking-[0.14em] uppercase">Enterprise Suite</div>
+                    <div class="text-base font-extrabold text-slate-900 tracking-tight whitespace-nowrap">Horizon Browser</div>
+                    <div class="text-[11px] font-medium text-slate-500">by Talio</div>
                 </div>
             </div>
 
@@ -66,7 +64,7 @@
 
             <!-- Company VPN Secure Tunnel Status -->
             <div class="flex items-center gap-2">
-                <div class="relative">
+                <div class="relative hidden sm:block">
                     <button id="vpn-status-btn" onclick="toggleVpnPopover()" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50 text-amber-700 hover:bg-amber-100/80 text-xs font-semibold border border-amber-200/80 transition cursor-pointer">
                     <span id="vpn-status-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
                     <span id="vpn-status-text">VPN Demo · Off</span>
@@ -372,7 +370,7 @@
                     </button>
                     <div class="my-1.5 border-t border-slate-100"></div>
                     <button onclick="toggleChromeMenu(); closeFullBrowser()" class="w-full px-3.5 py-2 hover:bg-red-50 text-red-600 font-medium text-left">
-                        Close Orbit Browser
+                        Close Horizon Browser
                     </button>
                 </div>
             </div>
@@ -420,7 +418,7 @@
                 <iframe
                     id="browser-frame"
                     src="https://talioenterprisesuite.cloud/"
-                    title="Orbit Built-in Web Browser"
+                    title="Horizon built-in Web Browser"
                     class="w-full h-full border-0 origin-top-left"
                     allow="clipboard-read; clipboard-write; fullscreen"
                 ></iframe>
@@ -523,7 +521,7 @@
                             </label>
                         </div>
                         <p class="text-[11px] text-slate-500 pt-2 border-t border-slate-100 leading-relaxed">
-                            This will clear your selected browsing data from Talio Browser on this device.
+                            This will clear your selected browsing data from Horizon Browser on this device.
                         </p>
                         <div class="flex items-center justify-end gap-2 pt-1">
                             <button onclick="closeDeleteDataModal()" class="px-4 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">Cancel</button>
@@ -632,7 +630,7 @@
                             </button>
                             <button onclick="setBrowserSettingsTab('about')" id="bs-tab-about" class="bs-nav-btn w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition text-slate-700 hover:bg-slate-100 border-l-[3px] border-transparent">
                                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 16v-4m0-4h.01"/></svg>
-                                <span>About Orbit Browser</span>
+                                <span>About Horizon Browser</span>
                             </button>
 
                             <div class="pt-3">
@@ -659,7 +657,7 @@
                 <div class="p-5 flex items-center justify-between gap-4">
                     <div>
                         <div class="text-sm font-semibold text-slate-900">Automatic updates</div>
-                        <div class="text-xs text-slate-500 mt-0.5">Download and install Talio apps and Orbit Browser updates automatically.</div>
+                        <div class="text-xs text-slate-500 mt-0.5">Download and install Talio apps and Horizon Browser updates automatically.</div>
                     </div>
                     <label class="ac-toggle relative inline-flex items-center cursor-pointer">
                         <input id="auto-update-toggle" type="checkbox" checked class="sr-only" onchange="toggleAutoUpdate(this.checked)" />
@@ -1268,7 +1266,7 @@
                 appsCheckBtn.textContent = 'Checking...';
             }
             if (statusEl) {
-                statusEl.textContent = 'Checking Talio update server for apps and Orbit Browser...';
+                statusEl.textContent = 'Checking Talio update server for apps and Horizon Browser...';
             }
             showToast('Checking for updates...');
 
@@ -1651,7 +1649,7 @@
                     </div>
                     <div>
                         <h4 class="text-sm font-bold text-slate-900 mb-1">Profile settings</h4>
-                        <p class="text-xs text-slate-500 mb-3">These browser settings apply to your profile in Talio Browser.</p>
+                        <p class="text-xs text-slate-500 mb-3">These browser settings apply to your profile in Horizon Browser.</p>
                         <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
                             ${edgeRow('Sync', '')}
                             ${edgeRow('Import browser data', '')}
@@ -1662,7 +1660,7 @@
                 passwords: `
                     <h3 class="text-xl font-bold text-slate-900">Passwords and autofill</h3>
                     <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                        ${edgeRow('Talio Password Manager', 'Password saving is turned off.', '<span class="text-slate-400">›</span>', 'closeBrowserSettingsModal(); openPasswordsModal()')}
+                        ${edgeRow('Horizon Password Manager', 'Password saving is turned off.', '<span class="text-slate-400">›</span>', 'closeBrowserSettingsModal(); openPasswordsModal()')}
                         ${edgeRow('Payment methods', 'Manage saved cards and billing details.', '<span class="text-slate-400">›</span>', "showToast('Payment methods opened')")}
                         ${edgeRow('Addresses and more', 'Save and autofill shipping addresses and contact info.', '<span class="text-slate-400">›</span>', "showToast('Addresses and more opened')")}
                         ${edgeRow('Enhanced autofill', 'Not available until a secure backend is connected.', '<span class="text-slate-400">›</span>', 'closeBrowserSettingsModal(); openPasswordsModal()')}
@@ -1678,15 +1676,15 @@
                     <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
                         ${edgeRow('Tracking prevention', 'Manage how websites use trackers to collect info about your browsing')}
                         ${edgeRow('Clear browsing data', 'Clear history, downloads, cookies, and more from this profile', '<span class="text-slate-400">›</span>', 'openDeleteDataModal()')}
-                        ${edgeRow('Privacy', 'Manage your privacy settings for Talio Browser')}
-                        ${edgeRow('Security', 'Manage your security settings for Talio Browser')}
+                        ${edgeRow('Privacy', 'Manage your privacy settings for Horizon Browser')}
+                        ${edgeRow('Security', 'Manage your security settings for Horizon Browser')}
                         ${edgeRow('Cookies', 'Save cookies and data on your device between sites and sessions')}
                         ${edgeRow('Site permissions', 'Manage permissions that are applied across all sites')}
                         ${edgeRow('Search and connected experiences', 'Manage search, connected experiences, and services')}
                     </div>`,
                 copilot: `
                     <h3 class="text-xl font-bold text-slate-900">Copilot and AI</h3>
-                    <div class="text-xs font-semibold text-slate-700">Copilot in Talio Browser</div>
+                    <div class="text-xs font-semibold text-slate-700">Copilot in Horizon Browser</div>
                     <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
                         ${edgeRow('Show Copilot button in toolbar', 'Quickly open Copilot whenever you need it.', edgeToggle(true))}
                         ${edgeRow('Allow Copilot to read context clues on the web', 'Give better answers based on the current webpage and history.', edgeToggle(true))}
@@ -1740,8 +1738,8 @@
                 default: `
                     <h3 class="text-xl font-bold text-slate-900">Default browser</h3>
                     <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                        ${edgeRow('Thanks for choosing Talio Browser as your default browser!', '', '<button disabled class="px-3.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-400 bg-slate-50">Make default</button>')}
-                        ${edgeRow('Make Talio Browser your default PDF handler', '', '<button onclick="showToast(\'Set as default PDF handler\')" class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800">Make default</button>')}
+                        ${edgeRow('Thanks for choosing Horizon Browser as your default browser!', '', '<button disabled class="px-3.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-400 bg-slate-50">Make default</button>')}
+                        ${edgeRow('Make Horizon Browser your default PDF handler', '', '<button onclick="showToast(\'Set as default PDF handler\')" class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800">Make default</button>')}
                     </div>`,
                 start: `
                     <h3 class="text-xl font-bold text-slate-900">Start, home, and new tab page</h3>
@@ -1829,11 +1827,11 @@
                         <div class="text-xs text-slate-500 mt-1">Manage enterprise-approved browser extensions here.</div>
                     </div>`,
                 about: `
-                    <h3 class="text-xl font-bold text-slate-900">About Orbit Browser</h3>
+                    <h3 class="text-xl font-bold text-slate-900">About Horizon Browser</h3>
                     <div class="bg-white border border-slate-200 rounded-xl p-5 flex items-center gap-4">
                         <div class="w-12 h-12 rounded-xl bg-orange-500 text-white font-black text-2xl flex items-center justify-center">O</div>
                         <div>
-                            <div class="text-sm font-bold text-slate-900">Orbit Enterprise Browser</div>
+                            <div class="text-sm font-bold text-slate-900">Horizon Browser</div>
                             <div class="text-xs text-slate-500">Version 1.0.0 · Up to date</div>
                         </div>
                     </div>`

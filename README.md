@@ -1,6 +1,6 @@
-# Talio App Launcher
+# Horizon Browser
 
-A browser-based launcher for the Talio Enterprise Suite. It is a single HTML page with an app grid, the Aegis app folder, a built-in browser view and a settings screen.
+The app launcher and browser for the Talio Enterprise Suite. This page is the web version; the Mac app is in `mac`. It is a single HTML page with an app grid, the Aegis app folder, a built-in browser view and a settings screen.
 
 ## Run it
 

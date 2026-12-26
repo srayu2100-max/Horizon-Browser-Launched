@@ -19,7 +19,7 @@ let pendingUrls = [];
 
 // The launcher has its own address instead of file://, so no file on the Mac shares its data
 protocol.registerSchemesAsPrivileged([{ scheme: 'talio-app', privileges: { standard: true, secure: true } }]);
-const PAGE_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
+const PAGE_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 function serveLauncher(request) {
     const url = new URL(request.url), name = url.pathname.slice(1) || 'index.html', type = PAGE_TYPES[path.extname(name)];
     if (url.host !== 'launcher' || !type || !/^[a-z0-9-]+\.[a-z0-9]+$/.test(name)) return new Response('Not found', { status: 404 });
@@ -55,7 +55,7 @@ function createWindow({ kind = 'main', url = '' } = {}) {
     const partition = isPrivate ? `private-${++privateCount}` : PARTITION;
     const win = new BrowserWindow({
         width: 1280, height: 820, minWidth: 720, minHeight: 560,
-        title: isPrivate ? 'Talio (Private)' : 'Talio', show: false,
+        title: isPrivate ? 'Horizon (Private)' : 'Horizon Browser', show: false,
         backgroundColor: isPrivate ? '#1e1b2e' : '#f8fafc',
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
@@ -107,7 +107,7 @@ function setupGuest(contents, entry) {
     contents.on('did-create-window', (child) => {
         child.webContents.on('page-title-updated', () => {
             let host = ''; try { host = new URL(child.webContents.getURL()).host; } catch { /* blank */ }
-            child.setTitle(host ? `${host} - ${child.webContents.getTitle()}` : 'Talio');
+            child.setTitle(host ? `${host} - ${child.webContents.getTitle()}` : 'Horizon Browser');
         });
         child.webContents.setWindowOpenHandler(({ url }) => {
             if (isWeb(url)) sendTo(entry, 'open-tab', { url });
@@ -403,7 +403,7 @@ handle('save-page', async (entry, { id }) => {
     await contents.savePage(filePath, 'HTMLComplete');
     return path.basename(filePath);
 });
-handle('export-bookmarks', (entry, { html }) => saveFile(entry, 'Talio Bookmarks.html', String(html), [{ name: 'Bookmarks', extensions: ['html'] }]));
+handle('export-bookmarks', (entry, { html }) => saveFile(entry, 'Horizon Bookmarks.html', String(html), [{ name: 'Bookmarks', extensions: ['html'] }]));
 handle('import-bookmarks', async (entry) => {
     const { canceled, filePaths } = await dialog.showOpenDialog(entry.win, { properties: ['openFile'], filters: [{ name: 'Bookmarks', extensions: ['html', 'htm'] }] });
     if (canceled || !filePaths[0]) return null;
@@ -435,7 +435,7 @@ async function unlock(entry, reason) {
     if (isMac && systemPreferences.canPromptTouchID()) {
         try { await systemPreferences.promptTouchID(reason); } catch { return false; }
     } else {
-        const { response } = await dialog.showMessageBox(entry.win, { type: 'question', message: `Allow Talio to ${reason}?`, detail: 'Touch ID is not available on this Mac.', buttons: ['Allow', 'Cancel'], defaultId: 1, cancelId: 1 });
+        const { response } = await dialog.showMessageBox(entry.win, { type: 'question', message: `Allow Horizon to ${reason}?`, detail: 'Touch ID is not available on this Mac.', buttons: ['Allow', 'Cancel'], defaultId: 1, cancelId: 1 });
         if (response !== 0) return false;
     }
     unlockedUntil = Date.now() + 60000;
@@ -452,7 +452,7 @@ function lockAll() {
 setInterval(() => { if (prefs.lock && powerMonitor.getSystemIdleTime() >= prefs.lock * 60) lockAll(); }, 15000);
 handle('lock-state', () => ({ locked, available: isMac && systemPreferences.canPromptTouchID() }));
 handle('unlock-app', async (entry) => {
-    if (locked) { if (!await unlock(entry, 'unlock Talio')) return false; locked = false; writeJson('locked.json', false); }
+    if (locked) { if (!await unlock(entry, 'unlock Horizon')) return false; locked = false; writeJson('locked.json', false); }
     for (const e of windows.values()) sendTo(e, 'locked', false);
     return true;
 });
@@ -486,7 +486,7 @@ ipcMain.on('guest-suite-login', (event, login) => {
 });
 ipcMain.on('guest-suite-lost', (event, name) => { const from = suiteEvent(event); if (from) sendTo(from.entry, 'suite-lost', String(name).slice(0, 40)); });
 ipcMain.on('guest-suite-forget', (event) => offline.forget(event.sender.id));
-// Nothing in the launcher can be used until somebody signs in with a Talio account, each time Talio is opened.
+// Nothing in the launcher can be used until somebody signs in with a Talio account, each time Horizon is opened.
 let person = null; // { name, user, online }; kept in memory only
 function setPerson(next) {
     if (person?.user === next?.user && person?.online === next?.online && person?.name === next?.name) return;
@@ -594,7 +594,7 @@ function buildMenu() {
     const cmd = (label, name, accelerator, extra = {}) => ({ label, accelerator, click: () => sendTo(focusedEntry(), 'command', { name, ...extra }) });
     const hidden = (item) => ({ ...item, visible: false, acceleratorWorksWhenHidden: true });
     Menu.setApplicationMenu(Menu.buildFromTemplate([
-        ...(isMac ? [{ label: 'Talio', submenu: [{ role: 'about' }, { type: 'separator' }, cmd('Browser Settings...', 'settings', 'Cmd+,'), { type: 'separator' }, { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] }] : []),
+        ...(isMac ? [{ label: 'Horizon Browser', submenu: [{ role: 'about' }, { type: 'separator' }, cmd('Browser Settings...', 'settings', 'Cmd+,'), { type: 'separator' }, { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] }] : []),
         { label: 'File', submenu: [
             cmd('New Tab', 'new-tab', 'CmdOrCtrl+T'),
             { label: 'New Window', accelerator: 'CmdOrCtrl+N', click: () => createWindow({ kind: windows.size ? 'window' : 'main' }) },

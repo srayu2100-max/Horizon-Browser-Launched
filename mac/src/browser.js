@@ -50,8 +50,8 @@ const bytes = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n > 1e6 ? (n / 1e6
 const KEY = 'talio_browser_';
 const DEFAULTS = {
     settings: { theme: 'system', vertical: false, narrow: false, bar: true, home: true, engine: 'Google', startup: 'restore', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true, sleep: 120, language: 'en' },
-    bookmarks: [{ id: 'talio', title: 'Talio Suite', url: HOME, folder: '' }, { id: 'github', title: 'GitHub', url: 'https://github.com/', folder: '' }],
-    history: [], zoom: {}, session: null, shortcuts: [{ title: 'Talio Suite', url: HOME }, { title: 'Google', url: 'https://www.google.com/' }, { title: 'GitHub', url: 'https://github.com/' }]
+    bookmarks: [{ id: 'talio', title: 'Talio Enterprise', url: HOME, folder: '' }, { id: 'github', title: 'GitHub', url: 'https://github.com/', folder: '' }],
+    history: [], zoom: {}, session: null, shortcuts: []
 };
 const memory = {};
 function load(name) {
@@ -459,14 +459,14 @@ function showError(tab, e) {
     const url = e.validatedURL || tab.url, cert = /^ERR_(CERT|SSL_(PINNED|WEAK))/.test(e.error), offline = e.error === 'ERR_INTERNET_DISCONNECTED';
     if (isWeb(url)) tab.url = url;
     tab.error = h('div', { class: 'page err' }, h('div', {}, icon('warn'), h('h2', {}, cert ? 'This site is not safe to open' : offline ? 'You are offline' : 'This page could not be opened'),
-        h('p', {}, cert ? `The security certificate for ${hostOf(url)} is not valid. Someone could be trying to intercept your connection, so Talio blocked it.` : offline ? 'Check your internet connection and try again.' : `${hostOf(url)} did not load. Check the address or try again.`), h('code', {}, e.error || ''),
+        h('p', {}, cert ? `The security certificate for ${hostOf(url)} is not valid. Someone could be trying to intercept your connection, so Horizon blocked it.` : offline ? 'Check your internet connection and try again.' : `${hostOf(url)} did not load. Check the address or try again.`), h('code', {}, e.error || ''),
         h('div', { class: 'row' }, h('button', { type: 'button', class: 'b main', onclick: () => go(url, tab) }, 'Try again'), !cert && url.startsWith('https:') && /^ERR_(CONNECTION_|SSL_|TIMED_OUT|TOO_MANY_REDIRECTS)/.test(e.error) && h('button', { type: 'button', class: 'b', onclick: async () => { await native.call('allow-plain', { url }); go(url.replace(/^https/, 'http'), tab); } }, 'Try without encryption'))));
     stage.append(tab.error); tab.title = hostOf(url) || 'Error'; layout(); changed(tab);
 }
 function showDanger(tab, url) {
     clearError(tab); tab.url = url; tab.title = 'Suspected dangerous site'; tab.icon = null;
     let back = false; try { back = tab.view?.canGoBack(); } catch { /* not ready */ }
-    const more = h('div', { hidden: true }, h('p', {}, `If you are sure ${hostOf(url)} is safe, you can open it until you quit Talio. Do not enter passwords or card numbers there.`), h('button', { type: 'button', class: 'b', onclick: async () => { await native.call('allow-danger', { url }); go(url, tab); } }, 'Open anyway'));
+    const more = h('div', { hidden: true }, h('p', {}, `If you are sure ${hostOf(url)} is safe, you can open it until you quit Horizon. Do not enter passwords or card numbers there.`), h('button', { type: 'button', class: 'b', onclick: async () => { await native.call('allow-danger', { url }); go(url, tab); } }, 'Open anyway'));
     tab.error = h('div', { class: 'page err danger' }, h('div', {}, icon('warn'), h('h2', {}, 'Suspected dangerous site'), h('p', {}, `${hostOf(url)} is on a list of sites that may try to steal passwords, money or personal information. Talio stopped it before it loaded.`),
         h('div', { class: 'row' }, h('button', { type: 'button', class: 'b main', onclick: () => { if (back) { clearError(tab); tab.view.goBack(); } else go('talio://newtab', tab); } }, back ? 'Go back' : 'Leave this site'), h('button', { type: 'button', class: 'b', onclick: () => { more.hidden = !more.hidden; } }, 'Details')), more, h('p', { class: 'hint' }, 'Lists can be wrong. Sources: Phishing.Database and PhishDestroy.')));
     stage.append(tab.error); layout(); changed(tab);
@@ -526,7 +526,7 @@ function setLocked(on) {
     if (cover) return;
     closePopup(); speechSynthesis.cancel(); document.body.classList.add('locked');
     const open = h('button', { type: 'button', class: 'b main', onclick: () => native.call('unlock-app') }, 'Unlock');
-    cover = h('div', { class: 'cover' }, h('div', { class: 'logo' }, 'T'), h('h2', {}, 'Talio is locked'), h('p', {}, 'Use Touch ID to continue.'), open);
+    cover = h('div', { class: 'cover' }, h('div', { class: 'logo' }), h('h2', {}, 'Horizon is locked'), h('p', {}, 'Use Touch ID to continue.'), open);
     document.body.append(cover); open.focus();
 }
 native.on('locked', setLocked);
@@ -559,7 +559,7 @@ function pagePasswords(tab) {
         reload(); if (await ask({ title: `Imported ${r.count} password${r.count === 1 ? '' : 's'}`, text: `${r.name} still contains every password in plain text. Move it to the Trash? Empty the Trash afterwards.`, ok: 'Move to Trash', cancel: 'Keep file' })) { await native.call('trash-import'); showToast('File moved to the Trash'); }
     };
     native.call('passwords').then(({ state, items }) => {
-        if (state !== 'ready') return list.replaceChildren(h('p', { class: 'empty' }, state === 'unreadable' ? 'Your saved passwords could not be opened. Quit Talio, open it again, and click Always Allow when macOS asks about the Keychain.' : 'Talio cannot use the Keychain on this Mac, so passwords cannot be saved.'));
+        if (state !== 'ready') return list.replaceChildren(h('p', { class: 'empty' }, state === 'unreadable' ? 'Your saved passwords could not be opened. Quit Horizon, open it again, and click Always Allow when macOS asks about the Keychain.' : 'Horizon cannot use the Keychain on this Mac, so passwords cannot be saved.'));
         const found = items.filter(i => (i.origin + i.username).toLowerCase().includes((tab.query || '').toLowerCase()));
         list.replaceChildren(...found.map(i => {
             const shownAs = h('small', {}, i.username || '(no username)');
@@ -568,7 +568,7 @@ function pagePasswords(tab) {
                 h('button', { type: 'button', class: 'b', onclick: async () => { if (await native.call('copy-password', { id: i.id })) showToast('Copied. It is cleared from the clipboard in 1 minute'); } }, 'Copy'),
                 h('button', { type: 'button', class: 'b', onclick: async () => { const r = await ask({ title: 'Edit password', fields: [{ name: 'username', label: 'Username', value: i.username, required: false }, { name: 'password', label: 'New password (leave empty to keep)', type: 'password', required: false }] }); if (r && await native.call('save-password', { id: i.id, ...r })) reload(); } }, 'Edit'),
                 btn('close', 'Delete password', async () => { if (await ask({ title: 'Delete this password?', text: `${i.username || 'No username'} on ${i.origin}`, ok: 'Delete' }) && await native.call('delete-password', { id: i.id })) reload(); }));
-        }), ...(found.length ? [] : [h('p', { class: 'empty' }, items.length ? 'No matches' : 'No saved passwords yet. Talio offers to save them when you sign in to a site.')]));
+        }), ...(found.length ? [] : [h('p', { class: 'empty' }, items.length ? 'No matches' : 'No saved passwords yet. Horizon offers to save them when you sign in to a site.')]));
     });
     return wrap('Passwords', h('div', { class: 'row' }, searchBox(tab, 'Search passwords'), h('button', { type: 'button', class: 'b', onclick: add }, 'Add...'), h('button', { type: 'button', class: 'b', onclick: bring }, 'Import...')), h('p', { class: 'hint' }, 'Encrypted on this Mac with a key in your Keychain. To bring passwords from Chrome or Edge, export them there as a CSV file, then import it here.'), list);
 }
@@ -619,14 +619,30 @@ function drawPage(tab) {
     tab.page.scrollTop = top; if (typing) { const i = tab.page.querySelector('input[type=search]'); i?.focus(); i?.setSelectionRange(typing.selectionStart, typing.selectionEnd); }
 }
 function pageNew(tab) {
-    if (PRIVATE) return h('div', { class: 'ntp' }, icon('mask'), h('h1', {}, 'Private window'), h('p', {}, 'Talio will not keep your history, cookies or site data after you close this window. Files you download stay on your Mac. Your internet provider, employer and the sites you visit can still see your activity.'));
+    if (PRIVATE) return h('div', { class: 'ntp' }, icon('mask'), h('h1', {}, 'Private window'), h('p', {}, 'Horizon will not keep your history, cookies or site data after you close this window. Files you download stay on your Mac. Your internet provider, employer and the sites you visit can still see your activity.'));
     const q = h('input', { type: 'text', placeholder: `Search ${S().engine} or type a web address`, 'aria-label': 'Search' }), count = {};
     for (const x of load('history').slice(0, 1500)) { const host = hostOf(x.url); (count[host] ||= { n: 0, url: new URL(x.url).origin + '/', title: host }).n++; }
-    const mine = load('shortcuts'), hosts = new Set(mine.map(s => hostOf(s.url))), often = Object.values(count).filter(c => c.n > 2 && !hosts.has(c.title)).sort((a, b) => b.n - a.n).slice(0, 4);
-    const tile = (s, own) => h('div', { class: 'tile' }, h('button', { type: 'button', onclick: () => go(s.url, tab) }, h('i', {}, (s.title || '?')[0].toUpperCase()), h('span', {}, s.title)), own && h('button', { type: 'button', class: 'x', title: 'Remove shortcut', onclick: () => { save('shortcuts', mine.filter(x => x !== s)); drawPage(tab); } }, icon('close')));
-    return h('div', { class: 'ntp' }, h('div', { class: 'logo' }, 'T'), h('form', { onsubmit: (e) => { e.preventDefault(); if (q.value.trim()) go(toUrl(q.value), tab); } }, icon('search'), q),
-        h('div', { class: 'tiles' }, mine.map(s => tile(s, true)), often.map(s => tile(s)), h('div', { class: 'tile' }, h('button', { type: 'button', onclick: async () => { const r = await ask({ title: 'Add shortcut', fields: [{ name: 'title', label: 'Name' }, { name: 'url', label: 'Address' }], ok: 'Add' }); if (r && isWeb(toUrl(r.url))) { save('shortcuts', [...load('shortcuts'), { title: r.title.trim(), url: toUrl(r.url) }]); refreshPages('newtab'); } } }, h('i', { class: 'add' }, '+'), h('span', {}, 'Add shortcut')))));
+    const mine = load('shortcuts').filter(s => s.url !== HOME), hosts = new Set([hostOf(HOME), ...mine.map(s => hostOf(s.url))]), often = Object.values(count).filter(c => c.n > 2 && !hosts.has(c.title)).sort((a, b) => b.n - a.n).slice(0, Math.max(0, 3 - mine.length));
+    const tile = (mark, title, open, remove) => h('div', { class: 'tile' }, h('button', { type: 'button', title, onclick: open }, mark, h('span', {}, title)), remove && h('button', { type: 'button', class: 'x', title: 'Remove shortcut', onclick: remove }, icon('close')));
+    const app = (color, d, title, open) => tile(h('i', { style: { background: color } }, drawing(d)), title, open), site = (s, own) => tile(h('i', { class: 'site-i' }, (s.title || '?')[0].toUpperCase()), s.title, () => go(s.url, tab), own && (() => { save('shortcuts', load('shortcuts').filter(x => x.url !== s.url || x.title !== s.title)); drawPage(tab); }));
+    const add = async () => { const r = await ask({ title: 'Add shortcut', fields: [{ name: 'title', label: 'Name' }, { name: 'url', label: 'Address' }], ok: 'Add' }); if (!r) return; const url = toUrl(r.url); if (!isWeb(url)) return showToast('That address does not look right'); save('shortcuts', [...load('shortcuts'), { title: r.title.trim(), url }].slice(0, 12)); drawPage(tab); };
+    const clock = h('time', { class: 'clock' }), hello = h('h1', {}), day = h('span', {}), page = h('div', { class: 'ntp hz' },
+        h('header', {}, h('b', {}, h('div', { class: 'logo' }), 'Horizon'), day), h('div', { class: 'top' }, clock, hello,
+            h('form', { onsubmit: (e) => { e.preventDefault(); if (q.value.trim()) go(toUrl(q.value), tab); } }, icon('search'), q, h('button', { type: 'submit' }, 'Search'))),
+        h('div', { class: 'tiles' }, app('#e4572e', 'M3 21V6L12 2L21 6V21M9 21V14H15V21M8 9H8.1M12 9H12.1M16 9H16.1', 'Talio', () => window.openInBrowser(HOME)),
+            app('#2f5fd0', 'M5 2H15L20 7V22H5ZM9 11H16M9 15H16M9 19H13', 'WordCraft', () => window.openOfficeApp('WordCraft')), app('#0f7a55', 'M3 4H21V20H3ZM3 10H21M3 15H21M10 4V20', 'GridCraft', () => window.openOfficeApp('GridCraft')),
+            app('#0f7490', 'M2 5H22V19H2ZM2 6L12 13L22 6', 'MailCraft', () => window.openOfficeApp('MailCraft')), app('#7a2a1d', 'M3 4H21V16H3ZM8 21H16M12 16V21', 'T-Assistance', () => window.openInBrowser(`${HOME}?app=tassist`)),
+            mine.map(s => site(s, true)), often.map(s => site(s)), app('', 'M12 4V20M4 12H20', 'Add', add)));
+    const tick = () => {
+        const now = new Date(), hour = now.getHours(), name = (person?.name || '').trim().split(/\s+/)[0];
+        clock.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); day.textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^(\w+) /, '$1, ');
+        hello.textContent = `${hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}${name ? `, ${name}` : ''}`;
+        page.classList.toggle('night', hour < 5 || hour >= 18); // the evening river, or the morning one
+    };
+    tick(); const timer = setInterval(() => { if (tab.page?.contains(page)) tick(); else clearInterval(timer); }, 5000);
+    return page;
 }
+function drawing(d) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.append(p); return s; }
 function searchBox(tab, placeholder) { return h('input', { type: 'search', class: 'search', placeholder, value: tab.query || '', oninput: (e) => { tab.query = e.target.value; drawPage(tab); } }); }
 const filter = (list, q) => { const w = (q || '').toLowerCase(); return w ? list.filter(x => (x.title + x.url).toLowerCase().includes(w)) : list; };
 const row = (x, extra, ...buttons) => h('div', { class: 'item' }, h('button', { type: 'button', class: 'open', title: x.url, onclick: () => newTab(x.url, { link: true }) }, small(x), h('span', {}, x.title), h('small', {}, extra ?? hostOf(x.url))), buttons);
@@ -646,17 +662,17 @@ function pageSettings(tab) {
     const s = S(), set = (label, hint, control) => h(control.tagName === 'BUTTON' ? 'div' : 'label', { class: 'set' }, h('span', {}, h('b', {}, label), hint && h('small', {}, hint)), control);
     const toggle = (key) => h('input', { type: 'checkbox', class: 'sw-t', checked: s[key], onchange: (e) => setSetting(key, e.target.checked) }), pick = (key, options, num) => h('select', { onchange: (e) => setSetting(key, num ? Number(e.target.value) : e.target.value) }, options.map(([v, l]) => h('option', { value: String(v), selected: v === s[key] }, l)));
     const def = h('button', { type: 'button', class: 'b', onclick: async () => { await native.call('default-browser', { set: true }); setTimeout(check, 1500); } }, 'Make default'), about = h('small', {}), lists = h('span', {}), lockNote = h('span', {}, 'Also locks when your Mac sleeps or its screen locks'), perms = h('div', {});
-    const check = async () => { if (await native.call('default-browser')) { def.textContent = 'Talio is your default'; def.disabled = true; } };
+    const check = async () => { if (await native.call('default-browser')) { def.textContent = 'Horizon is your default'; def.disabled = true; } };
     const drawPerms = (all) => perms.replaceChildren(...Object.entries(all).map(([origin, p]) => h('div', { class: 'item' }, h('span', { class: 'open' }, h('span', {}, origin), h('small', {}, Object.entries(p).map(([k, v]) => `${k}: ${v ? 'allowed' : 'blocked'}`).join(', '))), h('button', { type: 'button', class: 'b', onclick: async () => drawPerms(await native.call('forget-permission', { origin })) }, 'Reset'))), ...(Object.keys(all).length ? [] : [h('p', { class: 'hint' }, 'No sites have saved permissions.')]));
     const drawLists = () => native.call('safety').then(s => { lists.textContent = s.updated ? `${s.dangerous.toLocaleString()} suspected dangerous sites, ${s.ads.toLocaleString()} ad services and ${s.trackers.toLocaleString()} trackers. Updated ${new Date(s.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Ads and trackers from EasyList and EasyPrivacy by the EasyList authors (easylist.to).` : s.busy ? 'Downloading for the first time...' : 'Not downloaded yet. You are not protected from dangerous sites until this is done.'; });
     native.call('lock-state').then(s => { if (s && !s.available) lockNote.textContent = 'Needs a Mac with Touch ID'; });
-    drawLists(); check(); native.call('permissions').then(drawPerms); native.call('about').then(a => { about.textContent = `Talio ${a.version}, based on Chromium ${a.chromium}`; });
+    drawLists(); check(); native.call('permissions').then(drawPerms); native.call('about').then(a => { about.textContent = `Horizon ${a.version}, based on Chromium ${a.chromium}`; });
     return wrap('Browser settings', PRIVATE && h('p', { class: 'hint' }, 'Changes made in a private window are not kept.'),
         h('h2', {}, 'Appearance'), h('div', { class: 'card' }, set('Theme', 'Also tells websites which theme you prefer', pick('theme', [['system', 'Same as Mac'], ['light', 'Light'], ['dark', 'Dark']])), set('Vertical tabs', 'Show tabs down the side', toggle('vertical')), set('Bookmarks bar', null, toggle('bar')), set('Home button', null, toggle('home'))),
-        h('h2', {}, 'Start and search'), h('div', { class: 'card' }, set('When Talio starts', null, pick('startup', [['restore', 'Talio Enterprise and my earlier tabs'], ['home', 'Only Talio Enterprise'], ['newtab', 'A new tab']])), set('Search engine', null, pick('engine', Object.keys(ENGINES).map(e => [e, e]))), set('Default browser', 'Open web links from other apps in Talio', def), set('Translate pages into', 'Uses Google Translate, which receives the page address', pick('language', Object.entries(LANGUAGES)))),
-        h('h2', {}, 'Privacy'), h('div', { class: 'card' }, set('Warn about dangerous sites', 'Checked on this Mac. The addresses you visit are not sent anywhere.', toggle('safe')), set('Always use encrypted connections', 'Asks before opening a site that has none', toggle('secure')), set('Block ads', 'Stops known advertising services. Ads that sites host themselves can still appear.', toggle('ads')), set('Block trackers', 'Stops services that follow you between sites', toggle('trackers')), set('Sign in without internet', 'After you sign in to Talio Enterprise, this Mac can check your password without internet for 14 days. It keeps a scrambled check, not the password. Turning this off removes it.', toggle('offline')), set('Lock Talio when not in use', lockNote, pick('lock', [[0, 'Never'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [30, 'After 30 minutes']], true)), set('Protection lists', lists, h('button', { type: 'button', class: 'b', onclick: async (e) => { e.currentTarget.disabled = true; showToast(await native.call('update-safety') ? 'Protection lists updated' : 'Some lists could not be updated'); drawLists(); } }, 'Update now')), set('Offer to save passwords', null, toggle('passwords')), set('Saved passwords', 'View, add, import and delete', h('button', { type: 'button', class: 'b', onclick: () => openPage('passwords') }, 'Manage...')), set('Ask sites not to sell or share my data', 'Sends the Global Privacy Control signal', toggle('gpc')), set('Clear browsing data', 'History, cookies, cache and downloads', h('button', { type: 'button', class: 'b', onclick: () => run('clear') }, 'Clear...'))),
+        h('h2', {}, 'Start and search'), h('div', { class: 'card' }, set('When Horizon starts', null, pick('startup', [['restore', 'Talio Enterprise and my earlier tabs'], ['home', 'Only Talio Enterprise'], ['newtab', 'A new tab']])), set('Search engine', null, pick('engine', Object.keys(ENGINES).map(e => [e, e]))), set('Default browser', 'Open web links from other apps in Talio', def), set('Translate pages into', 'Uses Google Translate, which receives the page address', pick('language', Object.entries(LANGUAGES)))),
+        h('h2', {}, 'Privacy'), h('div', { class: 'card' }, set('Warn about dangerous sites', 'Checked on this Mac. The addresses you visit are not sent anywhere.', toggle('safe')), set('Always use encrypted connections', 'Asks before opening a site that has none', toggle('secure')), set('Block ads', 'Stops known advertising services. Ads that sites host themselves can still appear.', toggle('ads')), set('Block trackers', 'Stops services that follow you between sites', toggle('trackers')), set('Sign in without internet', 'After you sign in to Talio Enterprise, this Mac can check your password without internet for 14 days. It keeps a scrambled check, not the password. Turning this off removes it.', toggle('offline')), set('Lock Horizon when not in use', lockNote, pick('lock', [[0, 'Never'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [30, 'After 30 minutes']], true)), set('Protection lists', lists, h('button', { type: 'button', class: 'b', onclick: async (e) => { e.currentTarget.disabled = true; showToast(await native.call('update-safety') ? 'Protection lists updated' : 'Some lists could not be updated'); drawLists(); } }, 'Update now')), set('Offer to save passwords', null, toggle('passwords')), set('Saved passwords', 'View, add, import and delete', h('button', { type: 'button', class: 'b', onclick: () => openPage('passwords') }, 'Manage...')), set('Ask sites not to sell or share my data', 'Sends the Global Privacy Control signal', toggle('gpc')), set('Clear browsing data', 'History, cookies, cache and downloads', h('button', { type: 'button', class: 'b', onclick: () => run('clear') }, 'Clear...'))),
         h('h2', {}, 'Site permissions'), perms, h('h2', {}, 'Downloads and performance'), h('div', { class: 'card' }, set('Ask where to save each file', 'Otherwise files go to your Downloads folder', toggle('askDownload')), set('Put inactive tabs to sleep', 'Saves memory. Sleeping tabs reload when you return to them.', pick('sleep', [[0, 'Never'], [30, 'After 30 minutes'], [120, 'After 2 hours'], [360, 'After 6 hours']], true))),
-        h('h2', {}, 'About'), h('div', { class: 'card' }, h('div', { class: 'set' }, h('span', {}, h('b', {}, 'Talio Browser'), about, h('small', {}, 'Not included: extensions and sync. Talio does not update itself, so install new versions to get security fixes.')))));
+        h('h2', {}, 'About'), h('div', { class: 'card' }, h('div', { class: 'set' }, h('span', {}, h('b', {}, 'Horizon Browser'), about, h('small', {}, 'Not included: extensions and sync. Horizon does not update itself, so install new versions to get security fixes.')))));
 }
 async function clearData() {
     const box = (name, label, hint) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', name, checked: true }), h('span', {}, label, hint && h('small', {}, hint)));
@@ -752,7 +768,7 @@ function openGate() {
     closePopup(); speechSynthesis.cancel(); window.closeAegisFolder(); document.querySelectorAll('.shade').forEach(x => x.remove());
     document.body.classList.add('signed-out');
     if (KIND !== 'main') { // other windows wait for the main one
-        gate = h('div', { class: 'cover' }, h('div', { class: 'logo' }, 'T'), h('h2', {}, 'Sign in to Talio'), h('p', {}, 'Sign in with your Talio account in the main window.'), h('button', { type: 'button', class: 'b main', onclick: () => native.call('show-main') }, 'Go to sign-in'));
+        gate = h('div', { class: 'cover' }, h('div', { class: 'logo' }), h('h2', {}, 'Sign in to Talio'), h('p', {}, 'Sign in with your Talio account in the main window.'), h('button', { type: 'button', class: 'b main', onclick: () => native.call('show-main') }, 'Go to sign-in'));
         document.body.append(gate); return;
     }
     if (signingOut) for (const t of tabs.filter(t => isSuite(t.url))) unmount(t); // ends its sign-in
@@ -763,20 +779,20 @@ function openGate() {
 }
 async function gateCheck() {
     const box = gate; if (!box || KIND !== 'main') return;
-    if (!box.childNodes.length) box.replaceChildren(h('div', { class: 'logo' }, 'T'), h('p', {}, 'Connecting to Talio...'));
+    if (!box.childNodes.length) box.replaceChildren(h('div', { class: 'logo' }), h('p', {}, 'Connecting to Talio...'));
     const a = await native.call('account');
     if (!a || gate !== box) return;
     if (a.online) { box.hidden = true; const t = suiteTab(); if (t?.error || (t?.view && !isSuite(t.url))) go(HOME, t); return; }
     box.hidden = false;
     const note = h('p', { role: 'alert' }), again = h('button', { type: 'button', class: 'b', onclick: () => { box.replaceChildren(); gateCheck(); } }, 'Try the internet again');
-    if (!a.ready) return box.replaceChildren(h('div', { class: 'logo' }, 'T'), h('h2', {}, 'No internet'), h('p', {}, 'The first sign-in on this Mac needs internet. After that, you can sign in without it.'), again);
+    if (!a.ready) return box.replaceChildren(h('div', { class: 'logo' }), h('h2', {}, 'No internet'), h('p', {}, 'The first sign-in on this Mac needs internet. After that, you can sign in without it.'), again);
     const user = h('input', { type: 'text', name: 'username', autocomplete: 'off', required: true }), pass = h('input', { type: 'password', name: 'password', autocomplete: 'off', required: true }), send = h('button', { type: 'submit', class: 'b main' }, 'Sign in');
     const form = h('form', { onsubmit: async (e) => {
         e.preventDefault(); send.disabled = true; const r = await native.call('offline-sign-in', { username: user.value, password: pass.value }); send.disabled = false;
         if (r?.ok) return; pass.value = ''; pass.focus();
         note.textContent = r?.minutes ? `Too many wrong tries. Try again in ${r.minutes} minutes.` : 'Wrong username or password, or this person has not signed in on this Mac with internet in the last 14 days.';
     } }, h('label', {}, h('span', {}, 'Username'), user), h('label', {}, h('span', {}, 'Password'), pass), note, send);
-    box.replaceChildren(h('div', { class: 'logo' }, 'T'), h('h2', {}, 'Sign in to Talio'), h('p', {}, 'There is no internet. Use the same username and password as Talio Enterprise.'), form, again); user.focus();
+    box.replaceChildren(h('div', { class: 'logo' }), h('h2', {}, 'Sign in to Talio'), h('p', {}, 'There is no internet. Use the same username and password as Talio Enterprise.'), form, again); user.focus();
 }
 async function closeGate() {
     if (!gate) return;

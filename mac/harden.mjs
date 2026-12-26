@@ -1,4 +1,4 @@
-// Locks down and trims a built Talio.app. Must run before the app is signed.
+// Locks down and trims a built app. Must run before the app is signed.
 import { flipFuses, FuseVersion, FuseV1Options as F } from '@electron/fuses';
 import fs from 'node:fs';
 import path from 'node:path';

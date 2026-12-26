@@ -1,4 +1,4 @@
-// Builds one universal Talio.app (Apple Silicon and Intel) into dist/
+// Builds one universal Horizon Browser.app (Apple Silicon and Intel) into dist/
 import { packager } from '@electron/packager';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -9,7 +9,7 @@ if (process.platform !== 'darwin') {
 }
 const { version } = createRequire(import.meta.url)('electron/package.json');
 const folders = await packager({
-    dir: '.', out: 'dist', name: 'Talio', platform: 'darwin', arch: 'universal',
+    dir: '.', out: 'dist', name: 'Horizon Browser', platform: 'darwin', arch: 'universal',
     electronVersion: version, overwrite: true, asar: true,
     icon: 'build/icon.icns', appBundleId: 'com.talio.launcher',
     appCategoryType: 'public.app-category.business', darwinDarkModeSupport: true,
@@ -26,8 +26,8 @@ const folders = await packager({
     ignore: [/^\/(src|build|dist|node_modules)($|\/)/, /^\/(pack\.mjs|harden\.mjs|build-page\.js|package-lock\.json|README\.md|\.gitignore)$/]
 });
 for (const folder of folders) {
-    await harden(`${folder}/Talio.app`);
+    await harden(`${folder}/Horizon Browser.app`);
     // Local signature only. Sharing without a macOS warning needs an Apple Developer ID.
-    execFileSync('codesign', ['--force', '--deep', '--sign', '-', `${folder}/Talio.app`], { stdio: 'inherit' });
-    console.log(`Built ${folder}/Talio.app`);
+    execFileSync('codesign', ['--force', '--deep', '--sign', '-', `${folder}/Horizon Browser.app`], { stdio: 'inherit' });
+    console.log(`Built ${folder}/Horizon Browser.app`);
 }

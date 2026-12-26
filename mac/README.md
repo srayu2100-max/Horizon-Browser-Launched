@@ -1,6 +1,6 @@
-# Talio for Mac
+# Horizon Browser for Mac
 
-The Talio App Launcher as a Mac app, built with Electron. It uses the launcher page in `../index.html`, so changes made there are included the next time you build.
+Horizon Browser, the Talio app launcher and browser, as a Mac app, built with Electron. It uses the launcher page in `../index.html`, so changes made there are included the next time you build.
 
 ## Build it
 
@@ -9,10 +9,10 @@ You need [Node.js](https://nodejs.org) 22 or later. Run these on a Mac, from thi
 ```sh
 npm install
 npm start        # try the app
-npm run build    # create Talio.app
+npm run build    # create Horizon Browser.app
 ```
 
-The app is written to `dist/Talio-darwin-universal`. It is one universal app that runs on both Apple Silicon and Intel Macs, with macOS 13 or later.
+The app is written to `dist/Horizon Browser-darwin-universal`. It is one universal app that runs on both Apple Silicon and Intel Macs, with macOS 13 or later.
 
 The app is not registered with Apple, so other Macs block it the first time. Go to System Settings > Privacy & Security and click **Open Anyway**. Removing that warning needs an Apple Developer account.
 
@@ -29,7 +29,8 @@ The Mac app has its own full browser in place of the web version's preview.
 - **Privacy:** private windows, ad and tracker blocking, permission questions for each site, and clearing cookies and cache
 - **Passwords:** save, fill, generate, and import from Chrome or Edge
 - **Get an app:** Mesh (NetConfig) and Pulse (T-Play) download from the card with a progress bar. The file is checked against the checksum GitHub publishes, then its installer opens
-- **Sign-in first:** every time Talio is opened it asks for a Talio account, on Talio Enterprise's own page, before anything else can be used. It asks again after signing out, after 20 minutes without using the Mac, and when all windows are closed
+- **New tab page:** clock, greeting, search and app buttons, with a morning scene from 05:00 and an evening scene from 18:00
+- **Sign-in first:** every time Horizon is opened it asks for a Talio account, on Talio Enterprise's own page, before anything else can be used. It asks again after signing out, after 20 minutes without using the Mac, and when all windows are closed
 - **Without internet:** for 14 days after signing in with internet on this Mac, the same username and password open the launcher offline. Company data still needs internet
 - **Settings:** theme, search engine, startup, and default browser
 
@@ -45,11 +46,11 @@ Not included: extensions and sync. Websites cannot get your location.
 - Sites without encryption open only after the person agrees, and risky downloads ask before they open.
 - Passwords are encrypted with a key in the Keychain and filled only on the site they were saved for, after Touch ID. On a Mac without Touch ID, a simple question is shown instead.
 - For sign-in without internet, the Mac keeps a one-way check of the password (scrypt), encrypted with a key in the Keychain, never the password itself. After 5 wrong tries it waits 15 minutes. An account that is closed in Talio Enterprise can still sign in offline until the 14 days end, but it opens no company data.
-- Talio locks after 15 minutes without use, and when the Mac sleeps or locks (needs Touch ID).
+- Horizon locks after 15 minutes without use, and when the Mac sleeps or locks (needs Touch ID).
 
 This lowers risk but does not make the app safe against everything. It is not antivirus software, and it has not had an independent security review. Do not connect payroll or HR data before sign-in, staff roles and that review are in place.
 
-- Version 1.2.0 keeps its data in a safer place, so bookmarks, history, settings and notes from 1.1.0 and earlier are not carried over. Export bookmarks first if you need them.
+- Version 2.0.0 has a new name, so it starts with a new, empty profile. Bookmarks, saved passwords and settings from the earlier Talio app are not carried over. Export bookmarks first if you need them.
 
 **Keep it updated.** The browser is built on Chromium through Electron and does not update itself. To get security fixes, run `npm audit`, then `npm install electron@latest --save-dev --save-exact` regularly and build again.
 
