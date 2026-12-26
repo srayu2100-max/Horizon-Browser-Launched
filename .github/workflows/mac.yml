@@ -3,9 +3,6 @@ name: Build Horizon Browser for Mac
 # Builds the Mac installer on a real Mac, opens the app to see that it starts, and keeps the installer with the run.
 # Publishing a release on GitHub also attaches the installer to that release, about 10 minutes later.
 on:
-  push:
-    branches: [main, browser-features]
-    paths: ["mac/**", "index.html", ".github/workflows/mac.yml"]
   release:
     types: [published]
   workflow_dispatch:
@@ -79,4 +76,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" Horizon-Browser-Mac.dmg --clobber --repo "$GITHUB_REPOSITORY"
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx Horizon-Browser-Mac.dmg; then echo "The release already has the installer"; else
+            gh release upload "$TAG" Horizon-Browser-Mac.dmg --repo "$GITHUB_REPOSITORY"; fi

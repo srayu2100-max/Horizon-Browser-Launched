@@ -16,6 +16,10 @@ The app is written to `dist/Horizon Browser-darwin-universal`. It is one univers
 
 The app is not registered with Apple, so other Macs block it the first time. Go to System Settings > Privacy & Security and click **Open Anyway**. Removing that warning needs an Apple Developer account.
 
+## The installer
+
+Publishing a release on GitHub builds `Horizon-Browser-Mac.dmg` on a Mac, installs it there to see that the app opens, and attaches it to the release if it is not there yet (`.github/workflows/mac.yml`). The release tag must match the version in `package.json`, such as `v2.0.0`. The installer window is set in `installer/settings.py`.
+
 ## The browser
 
 The Mac app has its own full browser in place of the web version's preview.
