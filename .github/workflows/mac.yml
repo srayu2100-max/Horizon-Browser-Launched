@@ -62,6 +62,46 @@ jobs:
             mac/dist/Horizon-Browser-Mac.dmg
             mac/dist/*.png
 
+  update:
+    # An older Horizon must find the newest release, download it, and be that version after it closes. Run by hand.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mac
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Build it as an old version
+        run: npm version 0.0.1 --no-git-tag-version && npm run build
+      - name: Let it update itself
+        run: |
+          APP="/Applications/Horizon Browser.app"; DATA="$HOME/Library/Application Support/Horizon Browser"
+          version() { plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist"; }
+          ditto "dist/Horizon Browser-darwin-universal/Horizon Browser.app" "$APP"; test "$(version)" = 0.0.1
+          open -a "$APP"
+          for i in $(seq 1 100); do [ -f "$DATA/update/ready" ] && break; sleep 3; done
+          ls -la "$DATA/update" || true; screencapture -x dist/update.png || true
+          test -f "$DATA/update/ready" || { echo "::error::The update was not downloaded"; exit 1; }
+          NEW="$(cat "$DATA/update/ready")"; echo "found $NEW"
+          osascript -e 'quit app "Horizon Browser"'
+          for i in $(seq 1 60); do [ "$(version 2>/dev/null)" = "$NEW" ] && break; sleep 1; done
+          cat "$DATA/update-result"; test "$(version)" = "$NEW" || { echo "::error::Still version $(version)"; exit 1; }
+          codesign --verify --deep --strict "$APP"; ! xattr -r "$APP" | grep -q quarantine; test ! -e "$APP.old-update"
+          open -a "$APP"; sleep 20; pgrep -x "Horizon Browser"; screencapture -x dist/updated.png || true
+          echo "Updated from 0.0.1 to $(version)"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: update-test
+          path: mac/dist/*.png
+
   attach:
     if: github.event_name == 'release'
     needs: build

@@ -6,13 +6,14 @@ const safety = require('./safety.js');
 const vault = require('./vault.js');
 const offline = require('./offline.js');
 const talioApps = require('./apps.js');
+const updates = require('./updates.js');
 
 const PARTITION = 'persist:orbit';
 const LAUNCHER = 'talio-app://launcher/';
 const isMac = process.platform === 'darwin';
 const isWeb = (url) => /^https?:\/\//i.test(url);
 const windows = new Map(); // webContents id -> { win, partition, isPrivate }
-const prefs = { theme: 'system', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true };
+const prefs = { theme: 'system', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true, autoUpdate: true };
 const SUITE = 'https://talioenterprisesuite.cloud';
 let privateCount = 0;
 let pendingUrls = [];
@@ -332,7 +333,7 @@ const cleanName = (s) => (String(s || 'page').replace(/[\\/:*?"<>|\n\r]+/g, ' ')
 handle('new-window', (_e, { kind, url }) => { createWindow({ kind: kind === 'private' ? 'private' : 'window', url: isWeb(url || '') ? url : '' }); });
 handle('close-window', (entry) => entry.win.close());
 handle('set-prefs', (_e, next) => {
-    for (const key of ['trackers', 'ads', 'secure', 'safe', 'passwords', 'gpc', 'askDownload', 'offline']) if (typeof next[key] === 'boolean') prefs[key] = next[key];
+    for (const key of ['trackers', 'ads', 'secure', 'safe', 'passwords', 'gpc', 'askDownload', 'offline', 'autoUpdate']) if (typeof next[key] === 'boolean') prefs[key] = next[key];
     if (!prefs.offline) { offline.clear(); if (person && !person.online) setPerson(null); }
     if ([0, 5, 15, 30].includes(next.lock)) prefs.lock = next.lock;
     if (['system', 'light', 'dark'].includes(next.theme)) nativeTheme.themeSource = prefs.theme = next.theme;
@@ -512,6 +513,10 @@ handle('get-mac-app', async (_e, { name }) => {
     for (const entry of windows.values()) if (!entry.isPrivate) sendTo(entry, 'app-progress', { name, state: 'done', ok: r.ok, opened, cancelled: !!r.cancelled, message: r.message });
     return r.ok;
 });
+handle('update-state', () => updates.status());
+handle('check-update', () => updates.check(true));
+handle('restart-to-update', () => { if (updates.install(true)) app.quit(); });
+app.on('will-quit', () => { if (prefs.autoUpdate) updates.install(false); });
 handle('cancel-mac-app', (_e, { name }) => talioApps.cancel(name));
 handle('local-app', async () => { try { await session.fromPartition(PARTITION).fetch('http://127.0.0.1:8765/', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(2000) }); return true; } catch { return false; } });
 handle('suite-open', (entry, { guest, name }) => {
@@ -662,6 +667,8 @@ app.whenReady().then(() => {
     powerMonitor.on('lock-screen', lockAll); powerMonitor.on('suspend', lockAll);
     vault.start(dataFile('passwords.bin')); offline.start(dataFile('offline.bin'));
     safety.start({ dir: app.getPath('userData'), fetcher: (url, options) => session.defaultSession.fetch(url, options), onChange: () => { for (const entry of windows.values()) sendTo(entry, 'safety', safety.status()); } });
+    const last = updates.start({ fetcher: (url, options) => session.defaultSession.fetch(url, options), auto: () => prefs.autoUpdate, tell: (s) => { for (const entry of windows.values()) sendTo(entry, 'update', s); } });
+    if (last === 'ok') console.log(`Updated to ${app.getVersion()}`);
     buildMenu();
     createWindow();
     app.on('activate', () => { if (!windows.size) createWindow(); });

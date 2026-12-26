@@ -49,7 +49,7 @@ const bytes = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n > 1e6 ? (n / 1e6
 // ---------- saved data (shared between windows; private windows only read it) ----------
 const KEY = 'talio_browser_';
 const DEFAULTS = {
-    settings: { theme: 'system', vertical: false, narrow: false, bar: true, home: true, engine: 'Google', startup: 'restore', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true, sleep: 120, language: 'en' },
+    settings: { theme: 'system', vertical: false, narrow: false, bar: true, home: true, engine: 'Google', startup: 'restore', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true, autoUpdate: true, sleep: 120, language: 'en' },
     bookmarks: [{ id: 'talio', title: 'Talio Enterprise', url: HOME, folder: '' }, { id: 'github', title: 'GitHub', url: 'https://github.com/', folder: '' }],
     history: [], zoom: {}, session: null, shortcuts: []
 };
@@ -672,7 +672,7 @@ function pageSettings(tab) {
         h('h2', {}, 'Start and search'), h('div', { class: 'card' }, set('When Horizon starts', null, pick('startup', [['restore', 'Talio Enterprise and my earlier tabs'], ['home', 'Only Talio Enterprise'], ['newtab', 'A new tab']])), set('Search engine', null, pick('engine', Object.keys(ENGINES).map(e => [e, e]))), set('Default browser', 'Open web links from other apps in Talio', def), set('Translate pages into', 'Uses Google Translate, which receives the page address', pick('language', Object.entries(LANGUAGES)))),
         h('h2', {}, 'Privacy'), h('div', { class: 'card' }, set('Warn about dangerous sites', 'Checked on this Mac. The addresses you visit are not sent anywhere.', toggle('safe')), set('Always use encrypted connections', 'Asks before opening a site that has none', toggle('secure')), set('Block ads', 'Stops known advertising services. Ads that sites host themselves can still appear.', toggle('ads')), set('Block trackers', 'Stops services that follow you between sites', toggle('trackers')), set('Sign in without internet', 'After you sign in to Talio Enterprise, this Mac can check your password without internet for 14 days. It keeps a scrambled check, not the password. Turning this off removes it.', toggle('offline')), set('Lock Horizon when not in use', lockNote, pick('lock', [[0, 'Never'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [30, 'After 30 minutes']], true)), set('Protection lists', lists, h('button', { type: 'button', class: 'b', onclick: async (e) => { e.currentTarget.disabled = true; showToast(await native.call('update-safety') ? 'Protection lists updated' : 'Some lists could not be updated'); drawLists(); } }, 'Update now')), set('Offer to save passwords', null, toggle('passwords')), set('Saved passwords', 'View, add, import and delete', h('button', { type: 'button', class: 'b', onclick: () => openPage('passwords') }, 'Manage...')), set('Ask sites not to sell or share my data', 'Sends the Global Privacy Control signal', toggle('gpc')), set('Clear browsing data', 'History, cookies, cache and downloads', h('button', { type: 'button', class: 'b', onclick: () => run('clear') }, 'Clear...'))),
         h('h2', {}, 'Site permissions'), perms, h('h2', {}, 'Downloads and performance'), h('div', { class: 'card' }, set('Ask where to save each file', 'Otherwise files go to your Downloads folder', toggle('askDownload')), set('Put inactive tabs to sleep', 'Saves memory. Sleeping tabs reload when you return to them.', pick('sleep', [[0, 'Never'], [30, 'After 30 minutes'], [120, 'After 2 hours'], [360, 'After 6 hours']], true))),
-        h('h2', {}, 'About'), h('div', { class: 'card' }, h('div', { class: 'set' }, h('span', {}, h('b', {}, 'Horizon Browser'), about, h('small', {}, 'Not included: extensions and sync. Horizon does not update itself, so install new versions to get security fixes.')))));
+        h('h2', {}, 'About'), h('div', { class: 'card' }, h('div', { class: 'set' }, h('span', {}, h('b', {}, 'Horizon Browser'), about, h('small', {}, 'Not included: extensions and sync. Horizon updates itself from its GitHub releases, so install new versions to get security fixes.')))));
 }
 async function clearData() {
     const box = (name, label, hint) => h('label', { class: 'ck' }, h('input', { type: 'checkbox', name, checked: true }), h('span', {}, label, hint && h('small', {}, hint)));
@@ -735,7 +735,7 @@ native.on('open-tab', ({ url, background, split: inSplit }) => { if (shut()) ret
 function showBrowser() { if (shut()) return; if (!browserOpen()) switchTab('browser'); }
 function applySettings() {
     const s = S(); root.classList.toggle('vertical', s.vertical); root.classList.toggle('narrow', s.vertical && s.narrow); homeBtn.hidden = !s.home;
-    native.call('set-prefs', { theme: s.theme, trackers: s.trackers, ads: s.ads, secure: s.secure, lock: s.lock, safe: s.safe, passwords: s.passwords, gpc: s.gpc, askDownload: s.askDownload, offline: s.offline }); drawBar(); draw(); syncBar(); refreshPages('settings'); refreshPages('newtab');
+    native.call('set-prefs', { theme: s.theme, trackers: s.trackers, ads: s.ads, secure: s.secure, lock: s.lock, safe: s.safe, passwords: s.passwords, gpc: s.gpc, askDownload: s.askDownload, offline: s.offline, autoUpdate: s.autoUpdate }); drawBar(); draw(); syncBar(); refreshPages('settings'); refreshPages('newtab');
 }
 // Sign-in belongs to Talio Enterprise and lives in its tab, so the launcher always goes back to that tab.
 function isSuite(url) { try { return new URL(url).origin === new URL(HOME).origin; } catch { return false; } }
@@ -799,6 +799,7 @@ async function closeGate() {
     const last = load('person'); save('person', person.user);
     if (last && last !== person.user) { const keep = suiteTab() || newTab('talio://newtab', { background: true }); for (const t of tabs.filter(t => t !== keep)) unmount(t); tabs = [keep]; pairs = []; groups = []; closed = []; select(keep.id); } // another person: do not show the tabs of the one before
     if (!person.online && made && tabs.includes(made)) { unmount(made); tabs = tabs.filter(t => t !== made); }
+    native.call('update-state').then(u => { if (u) { update = u; drawUpdate(); } });
     window.switchTab('apps'); if (!tabs.length) firstTab(); else if (!person.online && byId(before)) select(before); showToast(`Welcome, ${person.name}`); findMacApps();
     downloads = await native.call('downloads') || []; draw();
     for (const url of await native.call('ready') || []) { showBrowser(); newTab(url); }
@@ -835,6 +836,23 @@ native.on('app-progress', (p) => {
     box.querySelector('[data-text]').textContent = a.busy.text; box.querySelector('[data-percent]').textContent = `${a.busy.percent}%`;
     const bar = box.querySelector('[role=progressbar]'); bar.setAttribute('aria-valuenow', a.busy.percent); bar.firstElementChild.style.width = `${a.busy.percent}%`;
 });
+// ---------- updates of Horizon itself (updates.js) ----------
+let update = null;
+const pill = h('button', { type: 'button', id: 'update-btn', hidden: true, onclick: () => update?.state === 'ready' ? restart() : window.openInBrowser('https://github.com/srayu2100-max/Talio-Launched/releases') });
+document.getElementById('account-btn')?.before(pill);
+async function restart() { if (await ask({ title: `Update to Horizon ${update.version}`, text: 'Horizon closes and opens again in a few seconds. Save your work in Talio Enterprise first. You then sign in again.', ok: 'Restart now', cancel: 'Later' })) native.call('restart-to-update'); }
+function drawUpdate() {
+    if (!update) return; const u = update, line = document.getElementById('update-status-text'), go = document.getElementById('update-launcher-btn'), look = document.getElementById('check-updates-btn'), auto = document.getElementById('auto-update-toggle'), again = document.getElementById('update-last-checked');
+    const say = { checking: 'Checking for a new version...', downloading: `Downloading ${u.version}: ${u.percent}%`, preparing: `Checking ${u.version}...`, ready: `Version ${u.version} is ready. It is put in place when Horizon closes.`, manual: `Version ${u.version} is out. Horizon cannot replace itself here, so download it from the releases page.`, latest: 'You have the newest version.', error: u.message, idle: u.message || '' }[u.state] || '';
+    if (line) line.textContent = `Horizon Browser ${u.current}${say ? ` \u00b7 ${say}` : ''}`; if (again) again.hidden = true; if (auto) auto.checked = S().autoUpdate;
+    if (go) { go.hidden = u.state !== 'ready'; go.style.display = u.state === 'ready' ? '' : 'none'; go.textContent = `Restart to update (${u.version})`; } if (look) { look.disabled = ['checking', 'downloading', 'preparing'].includes(u.state); look.textContent = 'Check for updates'; }
+    pill.hidden = !['ready', 'manual'].includes(u.state); pill.textContent = u.state === 'ready' ? `Update ready \u00b7 Restart` : `New version ${u.version}`;
+}
+native.on('update', (u) => { const was = update?.state; update = u; drawUpdate(); if (u.state === 'ready' && was !== 'ready' && !gate) showToast(`Horizon ${u.version} is ready. Restart to use it.`); });
+window.checkForUpdatesManually = async () => { const u = await native.call('check-update'); if (u) { update = u; drawUpdate(); } };
+window.applyLauncherUpdate = () => { if (update?.state === 'ready') restart(); };
+window.toggleAutoUpdate = (on) => { save('settings', { ...S(), autoUpdate: !!on }); applySettings(); showToast(on ? 'Automatic updates are on' : 'Automatic updates are off'); };
+window.syncLauncherUpdateUi = drawUpdate;
 window.openLocalApp = async (url) => {
     if (await native.call('local-app')) return window.openInBrowser(url);
     await ask({ title: 'Talio Time Interface is not running here', text: 'It runs on the computer that is connected to your fingerprint or face scanners. Start it there, then open it from the launcher on that computer.', ok: 'OK', cancel: 'Close' });
