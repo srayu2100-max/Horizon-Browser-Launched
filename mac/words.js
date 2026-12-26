@@ -628,39 +628,16 @@ Main|ຫຼັກ|หลัก|Principal|主要
 {0} of {1}|{0} ຈາກ {1}|{0} จาก {1}|{0} sur {1}|{0} / {1}
 All apps|ທຸກແອັບ|แอปทั้งหมด|Toutes les applis|所有应用
 Online|ອອນລາຍ|ออนไลน์|En ligne|在线
-Offline|ອອບລາຍ|ออฟไลน์|Hors ligne|离线
 1 app|1 ແອັບ|1 แอป|1 appli|1 个应用
 {0} apps|{0} ແອັບ|{0} แอป|{0} applis|{0} 个应用
-1 app works offline|1 ແອັບໃຊ້ໄດ້ໂດຍບໍ່ມີອິນເຕີເນັດ|1 แอปใช้ได้แบบออฟไลน์|1 appli fonctionne hors ligne|1 个应用可离线使用
-{0} apps work offline|{0} ແອັບໃຊ້ໄດ້ໂດຍບໍ່ມີອິນເຕີເນັດ|{0} แอปใช้ได้แบบออฟไลน์|{0} applis fonctionnent hors ligne|{0} 个应用可离线使用
 Your secure office. Pick an app and it opens in Talio Enterprise.|ຫ້ອງການທີ່ປອດໄພຂອງທ່ານ. ເລືອກແອັບ ແລ້ວມັນຈະເປີດໃນ Talio Enterprise.|ออฟฟิศที่ปลอดภัยของคุณ เลือกแอปแล้วจะเปิดใน Talio Enterprise|Votre bureau sécurisé. Choisissez une appli : elle s'ouvre dans Talio Enterprise.|您的安全办公室。选择一个应用，它会在 Talio Enterprise 中打开。
-No internet right now. The apps saved on this Mac still open. Files you save go to Downloads.|ຕອນນີ້ບໍ່ມີອິນເຕີເນັດ. ແອັບທີ່ບັນທຶກໄວ້ໃນ Mac ນີ້ຍັງເປີດໄດ້. ໄຟລ໌ທີ່ທ່ານບັນທຶກຈະຢູ່ໃນ Downloads.|ตอนนี้ไม่มีอินเทอร์เน็ต แอปที่บันทึกไว้ใน Mac นี้ยังเปิดได้ ไฟล์ที่คุณบันทึกจะอยู่ในดาวน์โหลด|Pas d'internet pour le moment. Les applis enregistrées sur ce Mac s'ouvrent encore. Vos fichiers vont dans Téléchargements.|当前没有网络。已保存在此 Mac 上的应用仍可打开。您保存的文件会放入“下载”。
-No internet right now. Save apps for offline use when you are back online.|ຕອນນີ້ບໍ່ມີອິນເຕີເນັດ. ເມື່ອອິນເຕີເນັດກັບມາ, ໃຫ້ບັນທຶກແອັບໄວ້ໃຊ້ແບບອອບລາຍ.|ตอนนี้ไม่มีอินเทอร์เน็ต เมื่อกลับมาออนไลน์ ให้บันทึกแอปไว้ใช้แบบออฟไลน์|Pas d'internet pour le moment. Enregistrez des applis pour un usage hors ligne quand la connexion revient.|当前没有网络。恢复联网后，请保存应用以便离线使用。
 No internet right now. The apps open again when you are back online.|ຕອນນີ້ບໍ່ມີອິນເຕີເນັດ. ແອັບຈະເປີດໄດ້ອີກເມື່ອອິນເຕີເນັດກັບມາ.|ตอนนี้ไม่มีอินเทอร์เน็ต แอปจะเปิดได้อีกเมื่อกลับมาออนไลน์|Pas d'internet pour le moment. Les applis s'ouvriront de nouveau quand la connexion revient.|当前没有网络。恢复联网后应用即可再次打开。
-Use offline|ໃຊ້ແບບອອບລາຍ|ใช้แบบออฟไลน์|Utiliser hors ligne|离线使用
-Use Aegis offline|ໃຊ້ Aegis ແບບອອບລາຍ|ใช้ Aegis แบบออฟไลน์|Utiliser Aegis hors ligne|离线使用 Aegis
-Save the apps you need while you have internet. They open from this Mac when you do not.|ບັນທຶກແອັບທີ່ທ່ານຕ້ອງການໃນເວລາທີ່ມີອິນເຕີເນັດ. ເມື່ອບໍ່ມີ, ມັນຈະເປີດຈາກ Mac ນີ້.|บันทึกแอปที่คุณต้องใช้ขณะมีอินเทอร์เน็ต เมื่อไม่มี แอปจะเปิดจาก Mac นี้|Enregistrez les applis utiles tant que vous avez internet. Sans connexion, elles s'ouvrent depuis ce Mac.|请在有网络时保存所需应用。没有网络时，它们会从此 Mac 打开。
 Try slides, letter or mail|ລອງພິມ ສະໄລ້ ຫຼື ອີເມວ|ลองพิมพ์ สไลด์ หรือ อีเมล|Essayez présentation, lettre ou e-mail|试试“幻灯片”或“邮件”
 Find an Aegis app|ຊອກຫາແອັບ Aegis|ค้นหาแอป Aegis|Chercher une appli Aegis|查找 Aegis 应用
 No Aegis app matches that. Try what you want to make, like a letter or a chart.|ບໍ່ມີແອັບ Aegis ທີ່ກົງກັນ. ລອງພິມສິ່ງທີ່ທ່ານຢາກເຮັດ ເຊັ່ນ ຈົດໝາຍ.|ไม่มีแอป Aegis ที่ตรงกัน ลองพิมพ์สิ่งที่คุณอยากทำ เช่น จดหมาย|Aucune appli Aegis ne correspond. Essayez ce que vous voulez créer, comme une lettre.|没有匹配的 Aegis 应用。试试输入您想做的内容，例如信函。
-Not saved on this Mac|ຍັງບໍ່ໄດ້ບັນທຶກໃນ Mac ນີ້|ยังไม่ได้บันทึกใน Mac นี้|Pas enregistrée sur ce Mac|未保存在此 Mac 上
 Needs internet|ຕ້ອງໃຊ້ອິນເຕີເນັດ|ต้องใช้อินเทอร์เน็ต|Nécessite internet|需要网络
-Online only|ສະເພາະອອນລາຍ|เฉพาะออนไลน์|En ligne seulement|仅限在线
-{0} of {1} saved on this Mac|ບັນທຶກໃນ Mac ນີ້ແລ້ວ {0} ຈາກ {1}|บันทึกใน Mac นี้แล้ว {0} จาก {1}|{0} sur {1} enregistrées sur ce Mac|此 Mac 上已保存 {0} / {1}
-Save all|ບັນທຶກທັງໝົດ|บันทึกทั้งหมด|Tout enregistrer|全部保存
-Saved|ບັນທຶກແລ້ວ|บันทึกแล้ว|Enregistrée|已保存
-Saving...|ກຳລັງບັນທຶກ...|กำลังบันทึก...|Enregistrement...|正在保存...
-Saving {0}|ກຳລັງບັນທຶກ {0}|กำลังบันทึก {0}|Enregistrement de {0}|正在保存 {0}
 Save {0} on this Mac|ບັນທຶກ {0} ໃນ Mac ນີ້|บันทึก {0} ใน Mac นี้|Enregistrer {0} sur ce Mac|将 {0} 保存到此 Mac
 Remove {0} from this Mac|ລຶບ {0} ອອກຈາກ Mac ນີ້|ลบ {0} ออกจาก Mac นี้|Supprimer {0} de ce Mac|从此 Mac 移除 {0}
-{0} is saved on this Mac|ບັນທຶກ {0} ໃນ Mac ນີ້ແລ້ວ|บันทึก {0} ใน Mac นี้แล้ว|{0} est enregistrée sur ce Mac|{0} 已保存到此 Mac
-{0} is not saved on this Mac. When you have internet, choose Use offline in Aegis to save it.|{0} ຍັງບໍ່ໄດ້ບັນທຶກໃນ Mac ນີ້. ເມື່ອມີອິນເຕີເນັດ, ເລືອກ ໃຊ້ແບບອອບລາຍ ໃນ Aegis ເພື່ອບັນທຶກ.|{0} ยังไม่ได้บันทึกใน Mac นี้ เมื่อมีอินเทอร์เน็ต ให้เลือก ใช้แบบออฟไลน์ ใน Aegis เพื่อบันทึก|{0} n'est pas enregistrée sur ce Mac. Avec internet, choisissez Utiliser hors ligne dans Aegis pour l'enregistrer.|{0} 未保存在此 Mac 上。有网络时，请在 Aegis 中选择“离线使用”进行保存。
-It will not open without internet until you save it again. Your files in Downloads stay.|ມັນຈະບໍ່ເປີດໂດຍບໍ່ມີອິນເຕີເນັດ ຈົນກວ່າທ່ານຈະບັນທຶກອີກ. ໄຟລ໌ໃນ Downloads ຍັງຢູ່.|แอปจะไม่เปิดเมื่อไม่มีอินเทอร์เน็ตจนกว่าจะบันทึกอีกครั้ง ไฟล์ในดาวน์โหลดยังอยู่|Elle ne s'ouvrira plus sans internet jusqu'à un nouvel enregistrement. Vos fichiers dans Téléchargements restent.|再次保存之前，没有网络时将无法打开。“下载”中的文件会保留。
-This app runs on this Mac and sends nothing out.|ແອັບນີ້ເຮັດວຽກໃນ Mac ນີ້ ແລະ ບໍ່ສົ່ງຫຍັງອອກໄປ.|แอปนี้ทำงานใน Mac นี้และไม่ส่งข้อมูลออกไป|Cette appli fonctionne sur ce Mac et n'envoie rien.|此应用在此 Mac 上运行，不会向外发送任何内容。
-Talio Enterprise did not give the file. Try again later.|Talio Enterprise ບໍ່ໄດ້ສົ່ງໄຟລ໌ໃຫ້. ລອງໃໝ່ພາຍຫຼັງ.|Talio Enterprise ไม่ได้ส่งไฟล์ให้ ลองใหม่ภายหลัง|Talio Enterprise n'a pas fourni le fichier. Réessayez plus tard.|Talio Enterprise 未提供该文件。请稍后重试。
-The file is too large, so it was not saved.|ໄຟລ໌ໃຫຍ່ເກີນໄປ, ຈຶ່ງບໍ່ໄດ້ບັນທຶກ.|ไฟล์ใหญ่เกินไป จึงไม่ได้บันทึก|Le fichier est trop volumineux et n'a pas été enregistré.|文件过大，未保存。
-This app cannot be saved for offline use yet.|ແອັບນີ້ຍັງບັນທຶກໄວ້ໃຊ້ແບບອອບລາຍບໍ່ໄດ້.|แอปนี้ยังบันทึกไว้ใช้แบบออฟไลน์ไม่ได้|Cette appli ne peut pas encore être enregistrée hors ligne.|此应用暂时无法保存供离线使用。
-The download was damaged, so it was not saved. Try again.|ການດາວໂຫຼດເສຍຫາຍ, ຈຶ່ງບໍ່ໄດ້ບັນທຶກ. ລອງໃໝ່.|การดาวน์โหลดเสียหาย จึงไม่ได้บันทึก ลองใหม่|Le téléchargement était endommagé et n'a pas été enregistré. Réessayez.|下载已损坏，未保存。请重试。
 There is not enough space on this Mac.|ບ່ອນຫວ່າງໃນ Mac ນີ້ບໍ່ພໍ.|พื้นที่ใน Mac นี้ไม่พอ|Il n'y a pas assez d'espace sur ce Mac.|此 Mac 空间不足。
 The download did not work. Check the internet and try again.|ດາວໂຫຼດບໍ່ໄດ້. ກວດເບິ່ງອິນເຕີເນັດ ແລ້ວລອງໃໝ່.|ดาวน์โหลดไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่|Le téléchargement a échoué. Vérifiez internet et réessayez.|下载失败。请检查网络后重试。
 `;

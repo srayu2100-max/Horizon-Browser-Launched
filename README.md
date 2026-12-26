@@ -13,7 +13,7 @@ The source for the Mac version is in [`mac`](mac), with build steps in its [READ
 ## What works
 
 - Searching apps
-- Opening the Aegis page: 7 apps, with search, an online look and an offline (night) look
+- Opening the Aegis page: 7 apps, with search, a day look and a night look without internet
 - Opening the real apps (see below)
 - Signing in on Talio Enterprise's own page. The Mac app asks for this before it opens; the web version cannot check it, so it opens without signing in
 - Opening websites in the built-in browser view, with tabs, favorites and history (some sites block being shown inside another page)
@@ -27,7 +27,7 @@ The source for the Mac version is in [`mac`](mac), with build steps in its [READ
 | Enterprise Suite | Talio Enterprise |
 | Mesh | LinkCore (was NetConfig): the Mac app if it is installed, or its download page |
 | Nova | The T-Assistance console |
-| Aegis | Talio Secure Office. The Mac app goes straight to the chosen app after sign-in; the web version opens Talio Enterprise. Without internet, the Mac app opens WordCraft, GridCraft, DeckCraft and PdfCraft if they were saved with **Use offline** |
+| Aegis | Talio Secure Office. The Mac app goes straight to the chosen app after sign-in; the web version opens Talio Enterprise. It needs internet |
 | Pulse | T-Play: the Mac app if it is installed, or its download page |
 | Chrono | Talio Time Interface, on the computer where it runs (port 8765) |
 

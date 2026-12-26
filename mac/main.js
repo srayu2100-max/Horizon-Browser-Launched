@@ -6,7 +6,6 @@ const path = require('path');
 const safety = require('./safety.js');
 const vault = require('./vault.js');
 const offline = require('./offline.js');
-const office = require('./office.js');
 const talioApps = require('./apps.js');
 const updates = require('./updates.js');
 
@@ -21,8 +20,7 @@ let privateCount = 0;
 let pendingUrls = [];
 
 // The launcher has its own address instead of file://, so no file on the Mac shares its data
-protocol.registerSchemesAsPrivileged([{ scheme: 'talio-app', privileges: { standard: true, secure: true } },
-    { scheme: office.SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]); // Aegis apps kept on this Mac
+protocol.registerSchemesAsPrivileged([{ scheme: 'talio-app', privileges: { standard: true, secure: true } }]);
 const PAGE_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 function serveLauncher(request) {
     const url = new URL(request.url), name = url.pathname.slice(1) || 'index.html', type = PAGE_TYPES[path.extname(name)];
@@ -74,10 +72,8 @@ function focusedEntry() {
 // A page says that it has unfinished work by answering its own "beforeunload" event, as in every browser
 const UNSAVED = `navigator.userActivation.hasBeenActive && (() => { const e = document.createEvent('BeforeUnloadEvent'); e.initEvent('beforeunload', false, true); window.dispatchEvent(e); return e.defaultPrevented || (typeof e.returnValue === 'string' && e.returnValue !== ''); })()`;
 let quitting = false; app.on('before-quit', () => { quitting = true; });
-const guestsOf = (entry) => webContents.getAllWebContents().filter(c => c.getType() === 'webview' && ownerOf(c) === entry && (isWeb(c.getURL()) || office.isOffice(c.getURL())));
-// A saved Aegis app does not say whether its file is saved, so once somebody worked in it, Horizon asks. A download (Save) clears that.
-const worked = new WeakSet();
-const unsaved = (contents) => office.isOffice(contents.getURL()) ? Promise.resolve(worked.has(contents)) : Promise.race([contents.executeJavaScript(UNSAVED).then(v => v === true, () => false), new Promise(r => setTimeout(r, 1000, false))]);
+const guestsOf = (entry) => webContents.getAllWebContents().filter(c => c.getType() === 'webview' && ownerOf(c) === entry && isWeb(c.getURL()));
+const unsaved = (contents) => Promise.race([contents.executeJavaScript(UNSAVED).then(v => v === true, () => false), new Promise(r => setTimeout(r, 1000, false))]);
 async function mayLeave(entry) {
     const pages = guestsOf(entry), answers = await Promise.all(pages.map(unsaved)), found = pages.filter((_p, i) => answers[i]);
     if (!found.length) return true;
@@ -167,7 +163,6 @@ function setupGuest(contents, entry) {
         sendTo(entry, 'blocked', { id: contents.id, count: 0 });
     });
     contents.on('context-menu', (_event, p) => showPageMenu(contents, entry, p));
-    contents.on('input-event', (_event, input) => { if (['keyDown', 'rawKeyDown', 'char', 'mouseDown'].includes(input.type) && office.isOffice(contents.getURL())) worked.add(contents); });
 }
 // Failures come from the page and from the network layer, because a page that fails on its very first load reports nothing itself
 function pageFailed(contents, error, url) {
@@ -297,11 +292,10 @@ function configureSession(ses, isPrivate) {
         downloads.set(id, record); liveItems.set(id, item);
         const update = (state) => Object.assign(record, { path: item.getSavePath(), name: path.basename(item.getSavePath() || record.name), received: item.getReceivedBytes(), total: item.getTotalBytes(), state, paused: state === 'progressing' && item.isPaused() });
         item.on('updated', (_e, state) => { update(state); downloadsChanged(); });
-        item.once('done', (_e, state) => { if (state === 'completed' && contents && !contents.isDestroyed()) worked.delete(contents); update(state); liveItems.delete(id); downloadsChanged(true); });
+        item.once('done', (_e, state) => { update(state); liveItems.delete(id); downloadsChanged(true); });
         downloadsChanged(true);
     });
 
-    if (!isPrivate) ses.protocol.handle(office.SCHEME, (request) => office.serve(request, !!person));
     ses.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, done) => {
         try {
             const host = new URL(details.url).hostname, frame = details.resourceType === 'mainFrame' || details.resourceType === 'subFrame';
@@ -621,12 +615,6 @@ handle('get-mac-app', async (_e, { name }) => {
     everywhere('app-progress', { name, state: 'done', ok: r.ok, installed: !!r.installed, opened, cancelled: !!r.cancelled, message: r.message });
     return r.ok;
 });
-// Aegis apps kept on this Mac for when there is no internet (office.js)
-const officeChanged = () => everywhere('office-changed', office.list());
-handle('office-list', () => office.list());
-handle('office-save', (entry, { name }) => entry.isPrivate ? null : office.save(String(name), { fetcher: plainFetch, report: officeChanged }));
-handle('office-remove', (entry, { name }) => { if (!entry.isPrivate) { office.remove(String(name)); officeChanged(); } });
-handle('office-address', (entry, { name }) => entry.isPrivate ? '' : office.address(String(name)));
 handle('update-state', () => updates.status());
 handle('check-update', () => updates.check(true));
 handle('restart-to-update', async () => {
@@ -804,8 +792,8 @@ app.whenReady().then(() => {
     locked = readJson('locked.json', false) === true && isMac && systemPreferences.canPromptTouchID();
     powerMonitor.on('shutdown', () => { for (const entry of windows.values()) entry.sure = true; });
     powerMonitor.on('lock-screen', lockAll); powerMonitor.on('suspend', lockAll);
-    offline.start(dataFile('offline.bin')); office.start(dataFile('office'));
-    setInterval(() => { if (person?.online) office.refresh({ fetcher: plainFetch, report: officeChanged }); }, 3600000);
+    offline.start(dataFile('offline.bin'));
+    fs.rm(dataFile('office'), { recursive: true, force: true }, () => {}); // copies of Aegis apps that 2.6 kept on the Mac
     safety.start({ dir: app.getPath('userData'), fetcher: (url, options) => session.defaultSession.fetch(url, options), onChange: () => { for (const entry of windows.values()) sendTo(entry, 'safety', safety.status()); } });
     talioApps.setup({ home: app.getPath('home'), book: path.join(app.getPath('userData'), 'apps.json') });
     const last = updates.start({ fetcher: (url, options) => session.defaultSession.fetch(url, options), auto: () => prefs.autoUpdate, tell: (s) => { for (const entry of windows.values()) sendTo(entry, 'update', s); } });
