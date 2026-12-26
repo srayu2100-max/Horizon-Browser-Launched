@@ -39,6 +39,8 @@ Projects|ໂຄງການ|โครงการ|Projets|项目
 Tasks and timeline|ວຽກ ແລະ ກຳນົດເວລາ|งานและไทม์ไลน์|Tâches et calendrier|任务与时间线
 Sign documents|ເຊັນເອກະສານ|เซ็นเอกสาร|Signer des documents|签署文件
 Forms and signatures|ແບບຟອມ ແລະ ລາຍເຊັນ|แบบฟอร์มและลายเซ็น|Formulaires et signatures|表格与签名
+My files|ໄຟລ໌ຂອງຂ້ອຍ|ไฟล์ของฉัน|Mes fichiers|我的文件
+Your own files in Talio|ໄຟລ໌ຂອງທ່ານເອງໃນ Talio|ไฟล์ของคุณใน Talio|Vos propres fichiers dans Talio|您在 Talio 中的文件
 Identity check|ກວດສອບຕົວຕົນ|ตรวจสอบตัวตน|Contrôle d'identité|身份核验
 Check who a person is|ກວດວ່າຄົນນັ້ນແມ່ນໃຜ|ตรวจว่าเป็นใคร|Vérifier l'identité d'une personne|核实身份
 Music|ເພງ|เพลง|Musique|音乐
@@ -85,7 +87,6 @@ Your account|ບັນຊີຂອງທ່ານ|บัญชีของคุ
 Sign in with internet|ເຂົ້າລະບົບດ້ວຍອິນເຕີເນັດ|เข้าสู่ระบบผ่านอินเทอร์เน็ต|Se connecter avec internet|联网登录
 There is still no internet|ຍັງບໍ່ມີອິນເຕີເນັດ|ยังไม่มีอินเทอร์เน็ต|Toujours pas d'internet|仍然没有网络
 An app is open full screen in Talio Enterprise. Close it there, then choose this again.|ມີແອັບເປີດເຕັມຈໍໃນ Talio Enterprise. ປິດມັນກ່ອນ, ແລ້ວເລືອກອີກຄັ້ງ.|มีแอปเปิดเต็มจอใน Talio Enterprise ปิดก่อน แล้วเลือกอีกครั้ง|Une appli est ouverte en plein écran dans Talio Enterprise. Fermez-la, puis réessayez.|Talio Enterprise 中有应用正在全屏打开。请先关闭它，然后重试。
-Opens in Talio|ເປີດໃນ Talio|เปิดใน Talio|S'ouvre dans Talio|在 Talio 中打开
 Install|ຕິດຕັ້ງ|ติดตั้ง|Installer|安装
 Install {0}|ຕິດຕັ້ງ {0}|ติดตั้ง {0}|Installer {0}|安装 {0}
 Install {0}?|ຕິດຕັ້ງ {0} ບໍ?|ติดตั้ง {0} ไหม|Installer {0} ?|安装 {0}？
@@ -102,9 +103,10 @@ No internet right now. The apps on this Mac still open.|ຕອນນີ້ບໍ
 It is not on this Mac yet. The download is {0}.|ມັນຍັງບໍ່ຢູ່ໃນ Mac ນີ້. ຂະໜາດດາວໂຫຼດ {0}.|ยังไม่อยู่ใน Mac นี้ ขนาดดาวน์โหลด {0}|Elle n'est pas encore sur ce Mac. Le téléchargement fait {0}.|尚未安装在此 Mac 上。下载大小为 {0}。
 It is not on this Mac yet.|ມັນຍັງບໍ່ຢູ່ໃນ Mac ນີ້.|ยังไม่อยู่ใน Mac นี้|Elle n'est pas encore sur ce Mac.|尚未安装在此 Mac 上。
 After that it opens without internet and saves your files on this Mac.|ຫຼັງຈາກນັ້ນ ມັນເປີດໄດ້ໂດຍບໍ່ມີອິນເຕີເນັດ ແລະ ບັນທຶກໄຟລ໌ໃນ Mac ນີ້.|หลังจากนั้นจะเปิดได้โดยไม่มีอินเทอร์เน็ต และบันทึกไฟล์ใน Mac นี้|Ensuite, elle s'ouvre sans internet et enregistre vos fichiers sur ce Mac.|之后无需网络即可打开，并将文件保存在此 Mac 上。
-Open in Talio Enterprise instead|ເປີດໃນ Talio Enterprise ແທນ|เปิดใน Talio Enterprise แทน|Ouvrir plutôt dans Talio Enterprise|改为在 Talio Enterprise 中打开
 {0} is being installed|ກຳລັງຕິດຕັ້ງ {0}|กำลังติดตั้ง {0}|{0} est en cours d'installation|正在安装 {0}
-Talio Enterprise, Nova and Courier|Talio Enterprise, Nova ແລະ Courier|Talio Enterprise, Nova และ Courier|Talio Enterprise, Nova et Courier|Talio Enterprise、Nova 和 Courier
+Talio Enterprise and Nova|Talio Enterprise ແລະ Nova|Talio Enterprise และ Nova|Talio Enterprise et Nova|Talio Enterprise 和 Nova
+{0} is not on this Mac yet. Installing it needs internet.|{0} ຍັງບໍ່ມີໃນ Mac ນີ້. ການຕິດຕັ້ງຕ້ອງໃຊ້ອິນເຕີເນັດ.|ยังไม่มี {0} ใน Mac เครื่องนี้ การติดตั้งต้องใช้อินเทอร์เน็ต|{0} n'est pas encore sur ce Mac. Son installation nécessite Internet.|此 Mac 上还没有 {0}。安装需要联网。
+{0} cannot be installed right now. Try again later.|ຕອນນີ້ຕິດຕັ້ງ {0} ບໍ່ໄດ້. ລອງໃໝ່ພາຍຫຼັງ.|ตอนนี้ติดตั้ง {0} ไม่ได้ ลองใหม่ภายหลัง|{0} ne peut pas être installé pour le moment. Réessayez plus tard.|目前无法安装 {0}。请稍后再试。
 Leave room for others|ເຫຼືອໄວ້ໃຫ້ຄົນອື່ນ|เผื่อให้คนอื่น|Laisser de la place aux autres|为他人留出带宽
 Downloads use less of the internet, so calls and the till stay quick|ການດາວໂຫຼດໃຊ້ອິນເຕີເນັດໜ້ອຍລົງ, ການໂທ ແລະ ເຄື່ອງຂາຍຈຶ່ງໄວ|การดาวน์โหลดใช้อินเทอร์เน็ตน้อยลง การโทรและเครื่องขายจึงเร็ว|Les téléchargements utilisent moins d'internet, les appels et la caisse restent rapides|下载占用更少网络，通话和收银保持流畅
 Leave room keeps calls and the till quick for everyone here.|ເຫຼືອໄວ້ຊ່ວຍໃຫ້ການໂທ ແລະ ເຄື່ອງຂາຍໄວສຳລັບທຸກຄົນ.|การเผื่อไว้ช่วยให้การโทรและเครื่องขายเร็วสำหรับทุกคน|Laisser de la place garde les appels et la caisse rapides pour tous.|留出带宽可让这里所有人的通话和收银保持流畅。
@@ -245,7 +247,6 @@ No internet|ບໍ່ມີອິນເຕີເນັດ|ไม่มีอิ�
 No internet. You can still use the other apps.|ບໍ່ມີອິນເຕີເນັດ. ທ່ານຍັງໃຊ້ແອັບອື່ນໄດ້.|ไม่มีอินเทอร์เน็ต คุณยังใช้แอปอื่นได้|Pas d'internet. Les autres applis fonctionnent.|没有网络，您仍可使用其他应用。
 The internet is back. Click your name to sign in to Talio Enterprise.|ອິນເຕີເນັດກັບມາແລ້ວ. ກົດຊື່ຂອງທ່ານເພື່ອເຂົ້າ Talio Enterprise.|อินเทอร์เน็ตกลับมาแล้ว คลิกชื่อของคุณเพื่อเข้า Talio Enterprise|Internet est revenu. Cliquez sur votre nom pour vous connecter à Talio Enterprise.|网络已恢复。点击您的姓名登录 Talio Enterprise。
 Sign in, and {0} opens next|ເຂົ້າລະບົບ, ແລ້ວ {0} ຈະເປີດ|เข้าระบบ แล้ว {0} จะเปิด|Connectez-vous, puis {0} s'ouvrira|登录后将打开 {0}
-Go to Talio Hub to open {0}. It opens by itself there.|ໄປ Talio Hub ເພື່ອເປີດ {0}. ມັນຈະເປີດເອງ.|ไปที่ Talio Hub เพื่อเปิด {0} จะเปิดเองที่นั่น|Allez dans Talio Hub pour ouvrir {0}. L'ouverture y est automatique.|前往 Talio Hub 打开 {0}，将自动打开。
 Talio Time Interface is not running here|Talio Time Interface ບໍ່ໄດ້ເຮັດວຽກຢູ່ນີ້|Talio Time Interface ไม่ได้ทำงานที่นี่|Talio Time Interface ne fonctionne pas ici|Talio Time Interface 未在此运行
 It runs on the computer that is connected to your fingerprint or face scanners. Start it there, then open it from the launcher on that computer.|ມັນເຮັດວຽກໃນຄອມທີ່ຕໍ່ກັບເຄື່ອງສະແກນ. ເປີດຢູ່ຄອມນັ້ນກ່ອນ, ແລ້ວເປີດຈາກ Horizon ໃນຄອມນັ້ນ.|ทำงานบนคอมที่ต่อกับเครื่องสแกน เปิดที่คอมนั้นก่อน แล้วเปิดจาก Horizon บนคอมนั้น|Il fonctionne sur l'ordinateur relié aux lecteurs. Démarrez-le là-bas, puis ouvrez-le depuis Horizon sur cet ordinateur.|它在连接扫描仪的电脑上运行。请先在那台电脑上启动，再从那里的 Horizon 打开。
 New Tab|ແທັບໃໝ່|แท็บใหม่|Nouvel onglet|新标签页
@@ -683,7 +684,6 @@ Flowcharts and org charts|ຜັງງານ ແລະ ຜັງອົງກອ�
 Spreadsheets and data|ຕາຕະລາງ ແລະ ຂໍ້ມູນ|ตารางและข้อมูล|Tableurs et données|电子表格和数据
 Read, organize and protect PDFs|ອ່ານ, ຈັດການ ແລະ ປ້ອງກັນ PDF|อ่าน จัดการ และป้องกัน PDF|Lire, organiser et protéger des PDF|阅读、整理和保护 PDF
 Letters, reports and documents|ຈົດໝາຍ, ລາຍງານ ແລະ ເອກະສານ|จดหมาย รายงาน และเอกสาร|Lettres, rapports et documents|信函、报告和文档
-Mail, calendar and contacts|ອີເມວ, ປະຕິທິນ ແລະ ລາຍຊື່ຕິດຕໍ່|อีเมล ปฏิทิน และรายชื่อติดต่อ|E-mail, agenda et contacts|邮件、日历和联系人
 Plan and simulate networks|ວາງແຜນ ແລະ ຈຳລອງເຄືອຂ່າຍ|วางแผนและจำลองเครือข่าย|Planifier et simuler des réseaux|规划和模拟网络
 Open {0}|ເປີດ {0}|เปิด {0}|Ouvrir {0}|打开 {0}
 Update {0}|ອັບເດດ {0}|อัปเดต {0}|Mettre à jour {0}|更新 {0}
@@ -699,9 +699,8 @@ All apps|ທຸກແອັບ|แอปทั้งหมด|Toutes les applis|
 Online|ອອນລາຍ|ออนไลน์|En ligne|在线
 1 app|1 ແອັບ|1 แอป|1 appli|1 个应用
 {0} apps|{0} ແອັບ|{0} แอป|{0} applis|{0} 个应用
-Your secure office. Pick an app and it opens in Talio Enterprise.|ຫ້ອງການທີ່ປອດໄພຂອງທ່ານ. ເລືອກແອັບ ແລ້ວມັນຈະເປີດໃນ Talio Enterprise.|ออฟฟิศที่ปลอดภัยของคุณ เลือกแอปแล้วจะเปิดใน Talio Enterprise|Votre bureau sécurisé. Choisissez une appli : elle s'ouvre dans Talio Enterprise.|您的安全办公室。选择一个应用，它会在 Talio Enterprise 中打开。
 No internet right now. The apps open again when you are back online.|ຕອນນີ້ບໍ່ມີອິນເຕີເນັດ. ແອັບຈະເປີດໄດ້ອີກເມື່ອອິນເຕີເນັດກັບມາ.|ตอนนี้ไม่มีอินเทอร์เน็ต แอปจะเปิดได้อีกเมื่อกลับมาออนไลน์|Pas d'internet pour le moment. Les applis s'ouvriront de nouveau quand la connexion revient.|当前没有网络。恢复联网后应用即可再次打开。
-Try slides, letter or mail|ລອງພິມ ສະໄລ້ ຫຼື ອີເມວ|ลองพิมพ์ สไลด์ หรือ อีเมล|Essayez présentation, lettre ou e-mail|试试“幻灯片”或“邮件”
+Try slides, letter or budget|ລອງ ສະໄລ້, ຈົດໝາຍ ຫຼື ງົບປະມານ|ลอง สไลด์ จดหมาย หรือ งบประมาณ|Essayez diapos, lettre ou budget|试试 幻灯片、信件或预算
 Find an Aegis app|ຊອກຫາແອັບ Aegis|ค้นหาแอป Aegis|Chercher une appli Aegis|查找 Aegis 应用
 No Aegis app matches that. Try what you want to make, like a letter or a chart.|ບໍ່ມີແອັບ Aegis ທີ່ກົງກັນ. ລອງພິມສິ່ງທີ່ທ່ານຢາກເຮັດ ເຊັ່ນ ຈົດໝາຍ.|ไม่มีแอป Aegis ที่ตรงกัน ลองพิมพ์สิ่งที่คุณอยากทำ เช่น จดหมาย|Aucune appli Aegis ne correspond. Essayez ce que vous voulez créer, comme une lettre.|没有匹配的 Aegis 应用。试试输入您想做的内容，例如信函。
 Needs internet|ຕ້ອງໃຊ້ອິນເຕີເນັດ|ต้องใช้อินเทอร์เน็ต|Nécessite internet|需要网络

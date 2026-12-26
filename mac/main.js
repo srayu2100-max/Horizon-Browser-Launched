@@ -610,7 +610,6 @@ ipcMain.on('guest-suite-login', (event, login) => {
     const from = suiteEvent(event);
     if (from && prefs.offline && !from.entry.isPrivate && typeof login?.password === 'string' && login.password && login.password.length <= 2000) offline.prepare(from.guest, login.username, login.password);
 });
-ipcMain.on('guest-suite-lost', (event, name) => { const from = suiteEvent(event); if (from) sendTo(from.entry, 'suite-lost', String(name).slice(0, 40)); });
 ipcMain.on('guest-suite-modules', (event, m) => { // what Talio's start page lists for this person; for show only, like the name
     const from = suiteEvent(event); if (!from || from.entry.isPrivate) return;
     const text = (v, n) => String(v || '').slice(0, n), list = (v, n) => Array.isArray(v) ? v.slice(0, n) : [], key = (k) => /^[a-z]{2,20}$/.test(k);
@@ -686,12 +685,6 @@ app.on('will-quit', () => { if (prefs.autoUpdate) updates.install(false); });
 handle('cancel-mac-app', (_e, { name }) => talioApps.cancel(name));
 const localApp = async () => { try { await session.fromPartition(PARTITION).fetch('http://127.0.0.1:8765/', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(2000) }); return true; } catch { return false; } };
 handle('local-app', localApp);
-handle('suite-open', (entry, { guest, name }) => {
-    const contents = guestOf(entry, guest);
-    if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE) return false;
-    contents.mainFrame.send('suite-open', String(name).slice(0, 40));
-    return true;
-});
 handle('suite-open-module', (entry, { guest, key, kind, place }) => {
     const contents = guestOf(entry, guest);
     if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE || !/^[a-z]{2,20}$/.test(key)) return false;

@@ -696,7 +696,7 @@ function pageNew(tab) {
             h('form', { onsubmit: (e) => { e.preventDefault(); if (q.value.trim()) go(toUrl(q.value), tab); } }, icon('search'), q, h('button', { type: 'submit' }, 'Search'))),
         h('div', { class: 'tiles' }, app('#e4572e', 'M3 21V6L12 2L21 6V21M9 21V14H15V21M8 9H8.1M12 9H12.1M16 9H16.1', 'Talio', () => window.openInBrowser(HOME)),
             app('#2f5fd0', 'M5 2H15L20 7V22H5ZM9 11H16M9 15H16M9 19H13', appTitle('WordCraft'), () => window.openOfficeApp('WordCraft')), app('#0f7a55', 'M3 4H21V20H3ZM3 10H21M3 15H21M10 4V20', appTitle('GridCraft'), () => window.openOfficeApp('GridCraft')),
-            app('#0f7490', 'M2 5H22V19H2ZM2 6L12 13L22 6', appTitle('MailCraft'), () => window.openOfficeApp('MailCraft')), app('#7a2a1d', 'M3 4H21V16H3ZM8 21H16M12 16V21', 'T-Assistance', () => window.openInBrowser(`${HOME}?app=tassist`)),
+            app('#7a2a1d', 'M3 4H21V16H3ZM8 21H16M12 16V21', 'T-Assistance', () => window.openInBrowser(`${HOME}?app=tassist`)),
             mine.map(s => site(s, true)), often.map(s => site(s)), app('', 'M12 4V20M4 12H20', 'Add', add)));
     const tick = () => {
         const now = new Date(), hour = now.getHours(), name = (person?.name || '').trim().split(/\s+/)[0];
@@ -771,7 +771,7 @@ function settingsGroups() {
             set('Horizon', u ? `Version ${u.current}${horizonSays(u) ? ` \u00b7 ${horizonSays(u)}` : ''}` : '', u && ['ready', 'manual'].includes(u.state) && b(u.state === 'ready' ? 'Restart now' : 'Get', () => pill.click(), 'new'), { head: 'On this Mac', raw: true, picture: h('span', { class: 'logo st-pic' }), id: 'horizon-version' }),
             ...macApps().map(a => { const name = a.prefix + a.suffix, act = a.busy ? 'Cancel' : a.updateAvailable ? 'Update' : a.installed ? '' : 'Get';
                 return set(name === a.mac || isAegis(a) ? name : `${name} (${a.mac})`, appSays(a), [a.busy?.percent > 0 && h('progress', { max: '100', value: String(a.busy.percent), 'aria-label': a.busy.text }), a.installed && !a.running && !a.busy && b('Remove', () => window.removeMacApp(a.mac), 'line', { 'aria-label': `Remove ${name}` }), act && !lookingForApps && a.looked && b(act, () => act === 'Cancel' ? window.cancelMacApp(a.mac) : window.getMacApp(a.mac), act === 'Update' ? 'new' : 'line', { 'aria-label': `${act} ${name}` })], { raw: true, picture: picture(a.artType), fresh: a.updateAvailable, app: a.mac }); }),
-            set('Talio Enterprise, Nova and Courier', 'Always the newest version', null, { head: 'From the web', picture: picture('talio') })] },
+            set('Talio Enterprise and Nova', 'Always the newest version', null, { head: 'From the web', picture: picture('talio') })] },
         { name: 'Safety and privacy', rows: [
             set('Warn about dangerous sites', 'Checked on this Mac. The addresses you visit are not sent anywhere.', toggle('safe')), set('Always use encrypted connections', 'Asks before opening a site that has none', toggle('secure')),
             set('Block ads', 'Stops known advertising services. Ads that sites host themselves can still appear.', toggle('ads')), set('Block trackers', 'Stops services that follow you between sites', toggle('trackers')),
@@ -1071,24 +1071,17 @@ window.openOfficeApp = async (name) => {
     const own = macApps().find(a => isAegis(a) && a.key === name);
     if (own?.installed) return window.openMacApp(name);
     if (own?.busy) return showToast(`${appTitle(name)} is being installed`);
-    if (own?.latestVersion && navigator.onLine) { const choice = await askInstall(own); if (choice === 'install') return window.getMacApp(name); if (choice !== 'web') return; }
-    if (!suiteTab()?.user || !aegisState.online || !navigator.onLine) {
-        if (!await lookForInternet()) {
-            await ask({ title: 'No internet', text: `${appTitle(name)} opens inside Talio Enterprise, so it needs internet.`, ok: 'OK', cancel: 'Close' }); return;
-        }
-        if (!suiteTab()?.user) showToast(`Sign in, and ${appTitle(name)} opens next`);
-    }
-    window.openInBrowser(HOME);
-    const tab = active();
-    for (let i = 0; i < 60 && (!tab.wcId || tab.loading); i++) await new Promise(r => setTimeout(r, 250));
-    if (tab.wcId) native.call('suite-open', { guest: tab.wcId, name });
+    // Aegis left Talio Enterprise's website on 27 December 2026: its apps are only on the Mac now
+    if (!await lookForInternet()) { await ask({ title: 'No internet', text: `${appTitle(name)} is not on this Mac yet. Installing it needs internet.`, ok: 'OK', cancel: 'Close' }); return; }
+    if (!own?.latestVersion) return showToast(`${appTitle(name)} cannot be installed right now. Try again later.`);
+    if (await askInstall(own) === 'install') return window.getMacApp(name);
 };
 function askInstall(a) {
     return new Promise((resolve) => {
         const done = (v) => { shade.remove(); resolve(v); }, pic = h('span', { class: 'ai-pic' }); pic.innerHTML = window.getArtIcon(a.look, 72);
         const go = h('button', { type: 'button', class: 'go', onclick: () => done('install') }, 'Install');
         const shade = h('div', { class: 'shade', onclick: (e) => { if (e.target === shade) done(null); }, onkeydown: (e) => { if (e.key === 'Escape') done(null); } }, h('section', { class: 'ask-install', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Install ${a.name}?` }, h('div', { class: 'ai-top' }, pic, h('div', {}, h('h2', {}, `Install ${a.name}?`), h('p', {}, a.desc))),
-            h('p', {}, a.bytes ? `It is not on this Mac yet. The download is ${MB(a.bytes)}.` : 'It is not on this Mac yet.', ' ', h('span', {}, 'After that it opens without internet and saves your files on this Mac.')), go, h('button', { type: 'button', class: 'web', onclick: () => done('web') }, 'Open in Talio Enterprise instead'), h('button', { type: 'button', onclick: () => done(null) }, 'Not now')));
+            h('p', {}, a.bytes ? `It is not on this Mac yet. The download is ${MB(a.bytes)}.` : 'It is not on this Mac yet.', ' ', h('span', {}, 'After that it opens without internet and saves your files on this Mac.')), go, h('button', { type: 'button', onclick: () => done(null) }, 'Not now')));
         document.body.append(shade); go.focus();
     });
 }
@@ -1103,9 +1096,8 @@ function drawNotice() {
     document.getElementById('view-apps').append(el); notice = { key, el };
 }
 window.updateAegisApps = () => macApps().filter(a => isAegis(a) && a.updateAvailable && !a.busy).forEach(a => window.getMacApp(a.mac));
-// Courier (MailCraft), and the other Aegis apps when they are not on this Mac, are part of Talio Enterprise, so they need internet
+// An Aegis app that is not on this Mac yet needs internet to be installed
 async function lookForInternet() { const online = navigator.onLine && !!(await native.call('account'))?.online; if (aegisState.online !== online) { aegisState.online = online; window.renderAegis(); } return online; }
-native.on('suite-lost', (name) => showToast(`Go to Talio Hub to open ${appTitle(name)}. It opens by itself there.`));
 window.showMacApp = (name) => native.call('show-mac-app', { name });
 window.removeMacApp = async (name) => {
     if (!await ask({ title: `Remove ${appTitle(name)} from this Mac?`, text: 'The app goes to the Trash. Its settings stay on this Mac, so they are back if you get it again.', ok: 'Remove', cancel: 'Cancel' })) return;

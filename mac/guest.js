@@ -73,19 +73,6 @@ if (location.origin === 'https://talioenterprisesuite.cloud' && window === windo
         if (x.action === 'forgot') { clearInterval(watching); (async () => { for (let i = 0; i < 60 && !q('#forgotPw'); i++) await pause(250); q('#forgotPw')?.click(); })(); }
         if (x.action === 'stop') { tryNow = null; clearInterval(watching); }
     });
-    let wanted = 0;
-    ipcRenderer.on('suite-open', (_event, name) => {
-        clearInterval(wanted); if (!/^[A-Za-z]+$/.test(name)) return;
-        const end = Date.now() + 5 * 60000; let entered = false, home = false, told = false; const start = Date.now();
-        wanted = setInterval(() => {
-            const tile = document.querySelector(`#secureOffice [data-open="${name}"]`), office = document.querySelector('#talioHub [data-system="secureoffice"]');
-            if (tile) { clearInterval(wanted); tile.click(); }
-            else if (office && !entered) { entered = true; office.click(); }
-            else if (!home && !document.querySelector('#talioHub, #secureOffice') && document.querySelector('#toHub')) { home = true; document.querySelector('#toHub').click(); }
-            else if (Date.now() > end) clearInterval(wanted);
-            else if (!told && Date.now() - start > 5000 && sessionStorage.getItem('talio_session_v1')) { told = true; ipcRenderer.send('guest-suite-lost', name); }
-        }, 400);
-    });
     // The modules this person may open, read from Talio's own start page (its roles and licences decide what is there),
     // and one opened by pressing that page's own buttons. Nothing here can open more than the person could by hand.
     const lists = {}; let modulesTold = '', title = '', staff, surveyed = 0, working = false, wantedModule = null;

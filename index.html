@@ -109,7 +109,7 @@
         .ag-tile > .ag-done { position: absolute; left: 0; right: 0; bottom: 0; display: block; height: 8px; margin: 0; background: #fff; } .ag-bar-in { display: block; height: 8px; background: #c43d17; transition: width .3s; }
         .ag-tile > svg { flex: none; align-self: center; max-width: 100%; margin-bottom: -12px; transition: transform .22s cubic-bezier(.2, .8, .3, 1); }
         .ag-tile:hover > svg, .ag-tile:has(.ag-open:focus-visible) > svg { transform: translateY(-10px); }
-        .ag-word { --ag-bg: #dbe7fb; grid-column: span 2; } .ag-grid { --ag-bg: #d5efdf; } .ag-deck { --ag-bg: #ffe0c7; } .ag-mail { --ag-bg: #d3ebf9; } .ag-pdf { --ag-bg: #fbdcd8; } .ag-dia { --ag-bg: #d2eef2; --ag-line: #0e7490; } .ag-net-app { --ag-bg: #d3eee8; --ag-line: #0f766e; }
+        .ag-word { --ag-bg: #dbe7fb; grid-column: span 2; } .ag-net-app:nth-child(6) { grid-column: span 2; } .ag-grid { --ag-bg: #d5efdf; } .ag-deck { --ag-bg: #ffe0c7; } .ag-mail { --ag-bg: #d3ebf9; } .ag-pdf { --ag-bg: #fbdcd8; } .ag-dia { --ag-bg: #d2eef2; --ag-line: #0e7490; } .ag-net-app { --ag-bg: #d3eee8; --ag-line: #0f766e; }
         .ag-tile.off { --ag-bg: #efe7e1; } .ag-tile.off svg { filter: grayscale(1); opacity: .5; } .ag-tile.off:hover svg { transform: none; }
         .ag button:focus-visible { outline: 3px solid #c43d17; outline-offset: 2px; }
         @media (max-width: 600px) {
@@ -237,7 +237,7 @@
                         <div class="ag-text"><h1>Aegis</h1><p id="aegis-intro"></p></div>
                     </div>
                     <div class="ag-bar"><h2 id="aegis-count"></h2><button type="button" id="aegis-update-all" class="ap-btn new" onclick="window.updateAegisApps?.()" hidden></button>
-                        <label class="ap-find"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7a2e12" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg><input id="aegis-search" type="text" oninput="renderAegis()" placeholder="Try slides, letter or mail" aria-label="Find an Aegis app"/></label></div>
+                        <label class="ap-find"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7a2e12" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg><input id="aegis-search" type="text" oninput="renderAegis()" placeholder="Try slides, letter or budget" aria-label="Find an Aegis app"/></label></div>
                     <div id="aegis-tiles" class="ag-tiles"></div>
                     <p id="aegis-none" class="ap-none" hidden>No Aegis app matches that. Try what you want to make, like a letter or a chart.</p>
                 </div>
@@ -874,7 +874,6 @@
                     { key: 'WordCraft', name: 'Quill', look: 'word', desc: 'Letters, reports and documents', words: 'writing word text' },
                     { key: 'GridCraft', name: 'Sumbook', look: 'grid', desc: 'Spreadsheets and data', words: 'excel tables sheets numbers budget' },
                     { key: 'DeckCraft', name: 'Stage', look: 'deck', desc: 'Presentations and slide shows', words: 'slides powerpoint chart' },
-                    { key: 'MailCraft', name: 'Courier', look: 'mail', desc: 'Mail, calendar and contacts', words: 'email meetings' },
                     { key: 'PdfCraft', name: 'PDF', look: 'pdf', desc: 'Read, organize and protect PDFs', words: 'sign merge' },
                     { key: 'DiagramCraft', name: 'Blueprint', look: 'dia', desc: 'Flowcharts and org charts', words: 'diagrams' },
                     { key: 'NetCraft', name: 'Netprint', look: 'net', desc: 'Plan and simulate networks', words: 'network diagrams routers' }
@@ -2081,9 +2080,7 @@
         }
         function openOfficeApp(key) {
             const name = aegisApps().find(a => a.key === key)?.name || key;
-            if (!navigator.onLine) return showToast(`${name} needs internet`);
-            showToast(`Sign in, then open Aegis and choose ${name}`);
-            window.open('https://talioenterprisesuite.cloud/', '_blank', 'noopener');
+            showToast(`${name} is installed with Horizon Browser for Mac`);
         }
 
         // ================= AEGIS =================
@@ -2092,7 +2089,6 @@
             word: '<svg class="art" aria-hidden="true" width="300" height="104" viewBox="0 0 300 104"><path d="M2 10a8 8 0 0 1 8-8h136v102H2Z" fill="#fff"/><path d="M154 2h136a8 8 0 0 1 8 8v94H154Z" fill="#fff"/><path d="M22 24H84" stroke="#1d4ed8" stroke-width="8" stroke-linecap="round"/><path d="M21 44H126M21 56H126M21 68H108M21 80H126M174 24H279M174 36H279M174 48H232" stroke="#9db8ea" stroke-width="4" stroke-linecap="round"/><path d="M243 40V57M239 40H247M239 57H247" stroke="#1d4ed8" stroke-width="2.6" stroke-linecap="round"/><rect x="172" y="64" width="109" height="40" rx="5" fill="#dbe7fb"/><path d="M180 104L206 76L226 96L240 84L262 104Z" fill="#5b86e5"/></svg>',
             grid: '<svg class="art" aria-hidden="true" width="170" height="104" viewBox="0 0 170 104"><path d="M4 10a8 8 0 0 1 8-8h146a8 8 0 0 1 8 8v94H4Z" fill="#fff"/><path d="M4 10a8 8 0 0 1 8-8h146a8 8 0 0 1 8 8v14H4Z" fill="#047857"/><path d="M4 44H166M4 64H166M4 84H166M44 24V104M85 24V104M126 24V104" stroke="#a7dcc3" stroke-width="2"/><rect x="85" y="44" width="41" height="20" fill="#d5efdf" stroke="#047857" stroke-width="3"/><path d="M14 34H32M14 54H28M14 74H34M54 34H74M54 54H70M96 34H114M97 54H113M136 34H154M136 74H150" stroke="#5fb38e" stroke-width="4" stroke-linecap="round"/></svg>',
             deck: '<svg class="art" aria-hidden="true" width="170" height="104" viewBox="0 0 170 104"><rect x="22" y="2" width="126" height="90" rx="8" fill="#f3a56e"/><rect x="4" y="13" width="162" height="100" rx="8" fill="#fff"/><path d="M20 33H70" stroke="#c2410c" stroke-width="8" stroke-linecap="round"/><path d="M19 52H62M19 64H54" stroke="#f3bd97" stroke-width="4" stroke-linecap="round"/><circle cx="121" cy="59" r="28" fill="#fbd3b4"/><path d="M121 59V31A28 28 0 0 1 145.200 73Z" fill="#c2410c"/></svg>',
-            mail: '<svg class="art" aria-hidden="true" width="160" height="104" viewBox="0 0 160 104"><path d="M6 42 L80 0 L154 42 V104 H6Z" fill="#0369a1"/><rect x="24" y="12" width="112" height="90" rx="6" fill="#fff"/><path d="M38 28H84M38 40H122" stroke="#8cc5e6" stroke-width="4" stroke-linecap="round"/><path d="M6 44 L80 86 L154 44 V104 H6Z" fill="#38a3d8"/></svg>',
             pdf: '<svg class="art" aria-hidden="true" width="150" height="104" viewBox="0 0 150 104"><path d="M44 10a8 8 0 0 1 8-8h82a8 8 0 0 1 8 8v94H44Z" fill="#eb9a92"/><path d="M10 20a8 8 0 0 1 8-8h64l24 24v68H10Z" fill="#fff"/><path d="M82 12L106 36H88a6 6 0 0 1-6-6Z" fill="#b91c1c"/><path d="M25 32H60M25 46H70" stroke="#efb3ad" stroke-width="4" stroke-linecap="round"/><rect x="40" y="70" width="36" height="28" rx="6" fill="#b91c1c"/><path d="M48 70V64a10 10 0 0 1 20 0V70" fill="none" stroke="#b91c1c" stroke-width="5"/></svg>',
             dia: '<svg class="art" aria-hidden="true" width="170" height="104" viewBox="0 0 170 104"><path d="M85 30V50M29 68V50H141V68M85 50V68" fill="none" stroke="var(--ag-line)" stroke-width="4" stroke-linejoin="round"/><rect x="55" y="2" width="60" height="30" rx="8" fill="#0e7490"/><rect x="4" y="66" width="50" height="50" rx="8" fill="#fff"/><rect x="116" y="66" width="50" height="50" rx="8" fill="#fff"/><path d="M85 60L107 82L85 104L63 82Z" fill="#5fb9cb"/><path d="M70 17H100" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M15 80H43M127 80H155" stroke="#8fcbd6" stroke-width="4" stroke-linecap="round"/></svg>',
             net: '<svg class="art" aria-hidden="true" width="170" height="104" viewBox="0 0 170 104"><path d="M85 44L28 20M85 44L142 20M85 44L36 88M85 44L134 88" stroke="var(--ag-line)" stroke-width="4"/><rect x="47" y="28" width="76" height="34" rx="9" fill="#0f766e"/><circle cx="62" cy="45" r="4" fill="#fff"/><circle cx="76" cy="45" r="4" fill="#fff"/><path d="M92 45H110" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="26" cy="19" r="16" fill="#fff"/><circle cx="144" cy="19" r="16" fill="#fff"/><circle cx="34" cy="90" r="16" fill="#fff"/><circle cx="136" cy="90" r="16" fill="#fff"/><g fill="#4fae9f"><circle cx="26" cy="19" r="6"/><circle cx="144" cy="19" r="6"/><circle cx="34" cy="90" r="6"/><circle cx="136" cy="90" r="6"/></g></svg>'
@@ -2106,14 +2102,14 @@
             const list = aegisApps().filter(a => !query || `${a.name} ${a.key} ${a.desc} ${a.words} ${inWords(a.desc)}`.toLowerCase().includes(query));
             id('aegis-page').classList.toggle('night', !online);
             id('aegis-net').textContent = online ? 'Online' : 'No internet';
-            id('aegis-intro').textContent = online ? window.getMacApp ? 'Your secure office. Installed apps open without internet.' : 'Your secure office. Pick an app and it opens in Talio Enterprise.'
+            id('aegis-intro').textContent = online ? window.getMacApp ? 'Your secure office. Installed apps open without internet.' : 'Your secure office. These apps are installed with Horizon Browser for Mac.'
                 : aegisApps().some(a => a.installed) ? 'No internet right now. The apps on this Mac still open.' : 'No internet right now. The apps open again when you are back online.';
             id('aegis-count').textContent = list.length === 1 ? '1 app' : `${list.length} apps`;
             id('aegis-none').hidden = list.length > 0;
 const mac = !!window.getMacApp, fresh = aegisApps().filter(a => a.updateAvailable && !a.busy).length, all = id('aegis-update-all');
             all.hidden = !fresh; all.textContent = fresh === 1 ? 'Update 1 app' : `Update ${fresh} apps`;
             // Only the Mac app can install apps, so the web version shows the tiles without these
-            const chip = (a) => !mac ? '' : !a.mac ? (online ? '<span class="ag-chip">Opens in Talio</span>' : '')
+            const chip = (a) => !mac ? ''
                 : a.busy ? `<button type="button" class="ag-chip busy" data-app="${a.key}" title="Cancel" onclick="cancelMacApp('${a.key}')">${a.busy.percent}%</button>`
                 : a.updateAvailable ? `<button type="button" class="ag-chip new" onclick="getMacApp('${a.key}')" aria-label="Update ${a.name}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.300 6M20 5V11H14"/></svg><span>Update</span></button>`
                 : a.installed ? '<span class="ag-chip on"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500L10 17.500L19 7"/></svg><span>On this Mac</span></span>'

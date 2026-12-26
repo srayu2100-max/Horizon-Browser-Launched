@@ -17,6 +17,7 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
         ba: ['#9333EA', 'M4 20H20M7 20V12M12 20V5M17 20V9', 'Charts', 'Business Analytics', 'Sales and money at a glance'],
         pm: ['#EA580C', 'M3 4H21V20H3ZM8 8V16M12 8V13M16 8V11', 'Projects', 'Project Manager', 'Tasks and timeline'],
         paperless: ['#4F46E5', 'M4 20H20M5 16L15.500 5.500L18.500 8.500L8 19L4.500 16.500', 'Sign documents', 'Paperless', 'Forms and signatures'],
+        myfiles: ['#0284C7', 'M3 7a2 2 0 0 1 2-2H9L11.500 7.500H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z', 'My files', '', 'Your own files in Talio'],
         ekyc: ['#0891B2', 'M4 8V4H8M16 4H20V8M20 16V20H16M8 20H4V16M9 10V10.500M15 10V10.500M9 15a4 4 0 0 0 6 0', 'Identity check', 'eKYC', 'Check who a person is'],
         tplay: ['#EA7A12', 'M9 18V5L19 3V16M9 18a2.600 2.600 0 1 1-5.200 0a2.600 2.600 0 0 1 5.200 0M19 16a2.600 2.600 0 1 1-5.200 0a2.600 2.600 0 0 1 5.200 0', 'Music', 'Pulse Controller', 'Zones and playlists'],
         tassist: ['#0E7490', 'M3 5H21V16H3ZM8 20H16M12 16V20M9 10.500L11 12.500L15 8.500', 'Remote help', 'T-Assistance', 'Help staff on their computers'],
@@ -27,7 +28,7 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
     };
     const TILL = 'M5 11H19L21 20H3ZM7 11V7H13V11M10 7V4M7 4H13M8 14.500H8.100M12 14.500H12.100M16 14.500H16.100M9 17.500H15';
     const ORDER = { hotel: ['pms', 'pos', 'erp', 'osem', 'hrm', 'lms', 'paperless'], business: ['pos', 'procurement', 'equote', 'finance', 'payroll', 'hrm', 'erp', 'pm', 'ba', 'lms'] };
-    const GROUPS = [['Hotel work', 'Daily work', ['pms', 'pos', 'erp', 'osem', 'paperless', 'equote', 'pm']], ['People', 'People', ['hrm', 'lms', 'careers', 'ekyc', 'tplay']], ['Money and supply', 'Money and supply', ['finance', 'payroll', 'tax', 'procurement', 'ba']]];
+    const GROUPS = [['Hotel work', 'Daily work', ['pms', 'pos', 'erp', 'osem', 'paperless', 'myfiles', 'equote', 'pm']], ['People', 'People', ['hrm', 'lms', 'careers', 'ekyc', 'tplay']], ['Money and supply', 'Money and supply', ['finance', 'payroll', 'tax', 'procurement', 'ba']]];
     const HIDDEN = ['secureoffice']; // Aegis has its own place under Other apps
     const NS = 'http://www.w3.org/2000/svg';
     const draw = (d, size, box) => { // box: the color of the square behind the drawing
@@ -61,7 +62,7 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
     };
     const words = (x) => [x.name, x.talio, x.what, x.raw ? '' : tr(x.name), x.raw ? '' : tr(x.what)].join(' ').toLowerCase();
     const has = (d, key) => [d.lists.hotel, d.lists.business].some(l => l?.tiles.some(t => t.key === key));
-    const otherApps = (d) => apps.filter(a => a.id !== 'talio-suite' && (a.id === 'aegis' ? has(d, 'secureoffice') || a.children.some(c => c.installed) : a.id === 'nova' ? has(d, 'tassist')
+    const otherApps = (d) => apps.filter(a => a.id !== 'talio-suite' && (a.id === 'aegis' ? true : a.id === 'nova' ? has(d, 'tassist')
         : a.mac === 'T-Play' ? d.central || a.installed || has(d, 'tplay') : d.central || a.installed));
     const start = (x, d) => open({ key: x.key, name: x.raw ? x.name : tr(x.name), color: x.color, icon: draw(x.d, 104, x.color), kind: listOf(d), place: d.central ? place : undefined });
 
