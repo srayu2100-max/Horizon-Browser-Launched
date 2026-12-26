@@ -4,14 +4,15 @@ const apps = require('../apps.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'horizon-')), dir = path.join(tmp, 'Downloads'); fs.mkdirSync(dir);
 apps.setup({ home: os.homedir(), book: path.join(tmp, 'apps.json') });
 const fetcher = (url, o = {}) => fetch(url, { ...o, headers: { ...o.headers, ...(url.startsWith('https://api.github.com/') && process.env.TOKEN ? { authorization: `Bearer ${process.env.TOKEN}` } : {}) } });
+const m1 = process.arch === 'arm64'; // T-Play is only for Apple silicon
 const sh = (c, ...a) => execFileSync(c, a, { encoding: 'utf8' }), wait = (ms) => new Promise(r => setTimeout(r, ms));
-const get = (name) => { let last = ''; return apps.get(name, { fetcher, dir, tmp: path.join(tmp, 'get'), appleSilicon: true, report: (p) => { if (p.state !== last) console.log('  ', name, last = p.state); } }); };
+const get = (name) => { let last = ''; return apps.get(name, { fetcher, dir, tmp: path.join(tmp, 'get'), appleSilicon: m1, report: (p) => { if (p.state !== last) console.log('  ', name, last = p.state); } }); };
 (async () => {
-    let l = await apps.list(true); assert(!l.LinkCore.installed && !l['T-Play'].installed, 'nothing is installed at the start');
+    let l = await apps.list(m1); assert(!l.LinkCore.installed && !l['T-Play'].installed, 'nothing is installed at the start');
     assert(await apps.look(fetcher), 'the newest versions are found'); 
-    for (const name of ['LinkCore', 'T-Play']) {
+    for (const name of m1 ? ['LinkCore', 'T-Play'] : ['LinkCore']) {
         const r = await get(name); console.log(name, r); assert(r.ok && r.installed, `${name} was not installed`);
-        l = await apps.list(true); console.log(l[name]); assert(l[name].installed && !l[name].update && l[name].version === l[name].latest);
+        l = await apps.list(m1); console.log(l[name]); assert(l[name].installed && !l[name].update && l[name].version === l[name].latest);
         sh('codesign', '--verify', '--deep', r.file);
         const p = spawn(path.join(r.file, 'Contents/MacOS', path.basename(r.file, '.app')), { stdio: 'ignore' }); let code = null; p.on('exit', c => { code = c; }); await wait(12000);
         assert.equal(code, null, `${name} does not stay open`); sh('screencapture', '-x', path.join('dist', `${name}.png`));
@@ -21,8 +22,8 @@ const get = (name) => { let last = ''; return apps.get(name, { fetcher, dir, tmp
     // An old copy that still has its old name, in a folder inside Applications
     fs.mkdirSync('/Applications/Network'); const old = '/Applications/Network/NetConfig.app'; fs.renameSync('/Applications/LinkCore.app', old);
     sh('plutil', '-replace', 'CFBundleShortVersionString', '-string', '1.0.31', `${old}/Contents/Info.plist`); sh('codesign', '--force', '--deep', '--sign', '-', old);
-    l = await apps.list(true); console.log('old copy', l.LinkCore); assert(l.LinkCore.update && l.LinkCore.version === '1.0.31');
-    const r = await get('LinkCore'); assert(r.installed); l = await apps.list(true); console.log('updated', r.file, l.LinkCore);
+    l = await apps.list(m1); console.log('old copy', l.LinkCore); assert(l.LinkCore.update && l.LinkCore.version === '1.0.31');
+    const r = await get('LinkCore'); assert(r.installed); l = await apps.list(m1); console.log('updated', r.file, l.LinkCore);
     assert(!l.LinkCore.update && !fs.existsSync(old) && r.file === '/Applications/Network/LinkCore.app'); assert.equal((await apps.find('LinkCore')).path, r.file);
     assert.deepEqual(fs.readdirSync(dir), []); console.log('ALL GOOD');
 })().catch(e => { console.error(e); process.exit(1); });
