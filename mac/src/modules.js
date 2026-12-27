@@ -40,6 +40,7 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
     const scene = (box) => { const s = document.querySelector('.ap-suite > svg').cloneNode(true); s.setAttribute('viewBox', box); return s; };
 
     let data = null, waiting = 0, kind = 'hotel', place = '', query = '';
+    let all = false; // every page of every module is shown
     const own = (x) => !!x && x.user === person()?.user;
     // What is known about this person: from this sign-in, or else from the last one (kept on this Mac)
     const known = () => own(data) ? data : own(load('modules')) ? load('modules') : null;
@@ -72,8 +73,23 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
         const names = d.central ? d.lists[kind]?.places || [] : [], at = d.central && place ? [place] : names.length ? names : Object.keys(d.desk); return at.some(n => (d.desk[n] || []).includes(key));
     };
     const otherApps = (d) => apps.filter(a => a.id !== 'talio-suite' && licensed(a, d));
-    const start = (x, d) => open({ key: x.key, name: x.raw ? x.name : tr(x.name), color: x.color, icon: draw(x.d, 104, x.color), kind: listOf(d), place: d.central ? place : undefined });
+    const start = (x, d, page) => open({ page, key: x.key, name: x.raw ? x.name : tr(x.name), color: x.color, icon: draw(x.d, 104, x.color), kind: listOf(d), place: d.central ? place : undefined });
 
+    // Every page of every module, as Talio itself lists them for this person (null: this Talio does not tell yet)
+    const pagesOf = (d) => {
+        const at = d?.lists[listOf(d)], book = at?.pages; if (!book) return [];
+        const keys = [...tilesOf(d).map(x => x.key), ...(d.central ? d.lists.admin || [] : [])].filter((k, i, all) => all.indexOf(k) === i);
+        return keys.map(k => info(k, d, at.tiles.find(t => t.key === k))).filter(x => book[x.key]?.length).map(x => ({ x, pages: book[x.key].map(([key, name, part, what, en]) => ({ key, name, part, what, en })) }));
+    };
+    const findPages = (d, q, max) => { // names first, then what a page is for
+        const w = q.toLowerCase().split(/\s+/).filter(Boolean), out = []; if (!w.length || q.trim().length < 2) return out;
+        for (const { x, pages } of pagesOf(d)) for (const p of pages) {
+            const name = `${p.name} ${p.en}`.toLowerCase(), all = `${name} ${p.part} ${p.what} ${words(x)}`.toLowerCase(); if (!w.every(t => all.includes(t))) continue;
+            out.push({ x, p, n: name.startsWith(w[0]) ? 0 : w.every(t => name.includes(t)) ? 1 : 2 });
+        }
+        return out.sort((a, b) => a.n - b.n).slice(0, max);
+    };
+    const pageLine = ({ x, p }, d) => h('button', { type: 'button', class: 'mo-line', 'data-page': `${x.key}:${p.key}`, title: p.what, raw: true, onclick: () => start(x, d, p) }, draw(x.d, 36, x.color), h('span', {}, h('span', { class: 'mo-name', raw: true }, p.name), h('small', { raw: true }, [x.raw ? x.name : tr(x.name), p.part].filter(Boolean).join(' \u203a '))));
     const text = (x, cls, v) => h('span', { class: cls, raw: x.raw }, v);
     const tile = (x, d) => h('button', { type: 'button', class: 'mo-tile', 'data-module': x.key, onclick: () => start(x, d) }, h('span', { class: 'mo-row' }, draw(x.d, 50, x.color), h('small', { raw: true }, x.talio)), h('span', {}, text(x, 'mo-name', x.name), text(x, 'mo-what', x.what)));
     const big = (x, d, last) => h('button', { type: 'button', class: 'mo-first', 'data-module': x.key, style: { background: x.color }, onclick: () => start(x, d) }, h('span', { class: 'mo-ghost' }, draw(x.d, 300)), h('span', { class: 'mo-row' }, draw(x.d, 58), h('span', {}, last ? 'You used this last' : 'Start here')),
@@ -87,11 +103,16 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
     const others = (d, q) => { const list = otherApps(d).filter(a => !q || `${a.prefix}${a.suffix} ${a.description} ${(a.children || []).map(c => `${c.name} ${c.key}`).join(' ')}`.toLowerCase().includes(q)), notes = list.filter(a => a.note);
         return [(list.length > 0 || !q) && h('div', { class: 'mo-others' }, h('h2', {}, 'Other apps'), list.map(pill), !q && h('button', { type: 'button', class: 'mo-app plain', onclick: home }, 'Talio start page')), notes.map(a => h('p', { class: 'ap-note', role: 'status' }, a.note))]; };
 
+    const everything = (d) => h('div', { class: 'mo-all' }, pagesOf(d).map(({ x, pages }) => h('section', { class: 'mo-group', 'data-all': x.key },
+        h('button', { type: 'button', class: 'mo-line head', onclick: () => start(x, d) }, draw(x.d, 42, x.color), h('span', {}, text(x, 'mo-name', x.name), h('small', {}, pages.length === 1 ? '1 page' : `${pages.length} pages`))),
+        h('div', { class: 'mo-links' }, pages.map((p, i) => [p.part && p.part !== pages[i - 1]?.part && h('h3', { raw: true }, p.part), h('button', { type: 'button', 'data-page': `${x.key}:${p.key}`, title: p.what, raw: true, onclick: () => start(x, d, p) }, p.name)])))));
+
     const body = (d) => {
+        if (all && !query.trim()) return [everything(d)];
         const q = query.trim().toLowerCase(), tiles = tilesOf(d), admin = d.central ? (d.lists.admin || []).map(k => info(k, d)) : [];
         if (q) {
-            const hit = [...admin, ...tiles].filter((x, i, all) => words(x).includes(q) && all.findIndex(y => y.key === x.key) === i), rest = others(d, q);
-            return [hit.length > 0 && h('div', { class: 'mo-grid' }, hit.map(x => tile(x, d))), ...rest, !hit.length && !rest[0] && h('p', { class: 'mo-none' }, 'Nothing here has that name.')];
+            const hit = [...admin, ...tiles].filter((x, i, all) => words(x).includes(q) && all.findIndex(y => y.key === x.key) === i), rest = others(d, q), found = findPages(d, q, 24);
+            return [hit.length > 0 && h('div', { class: 'mo-grid' }, hit.map(x => tile(x, d))), found.length > 0 && h('section', { class: 'mo-group mo-found' }, h('h2', {}, 'Pages'), h('div', { class: 'mo-pages' }, found.map(f => pageLine(f, d)))), ...rest, !hit.length && !found.length && !rest[0] && h('p', { class: 'mo-none' }, 'Nothing here has that name.')];
         }
         if (d.central) {
             const left = tiles.filter(x => !GROUPS.some(g => g[2].includes(x.key))), help = admin.find(x => x.key === 'devsupport');
@@ -119,23 +140,27 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
         if (wait) { page.replaceChildren(h('div', { class: 'mo-band' }, scene('0 262 1280 330')), h('div', { class: 'mo-top' }, h('div', {}, h('h1', {}, hello), h('p', { role: 'status' }, 'Getting your modules...')))); return; }
         if (d.central && !d.lists[kind]) kind = kind === 'hotel' ? 'business' : 'hotel';
         const names = d.lists[kind]?.places || []; if (place && !names.includes(place)) place = '';
-        input = h('input', { id: 'module-search', type: 'search', placeholder: 'Find a module or app', 'aria-label': 'Find a module or app', oninput: (e) => { query = e.target.value; redrawBody(d); }, onkeydown: (e) => { if (e.key === 'Enter') box.querySelector('[data-module], [data-app]')?.click(); if (e.key === 'Escape') { query = input.value = ''; redrawBody(d); } } }); input.value = query;
+        input = h('input', { id: 'module-search', type: 'search', placeholder: 'Find a module, page or app', 'aria-label': 'Find a module, page or app', oninput: (e) => { query = e.target.value; redrawBody(d); }, onkeydown: (e) => { if (e.key === 'Enter') box.querySelector('[data-module], [data-page], [data-app]')?.click(); if (e.key === 'Escape') { query = input.value = ''; redrawBody(d); } } }); input.value = query;
         const find = h('label', { class: 'ap-find' }, draw('M11 18a7 7 0 1 0 0-14a7 7 0 0 0 0 14M16.500 16.500L21 21', 18), input);
+        const total = pagesOf(d).reduce((n, m) => n + m.pages.length, 0); if (!total) all = false;
+        const every = total > 0 && h('button', { type: 'button', id: 'module-all', class: 'mo-every', 'aria-pressed': String(all), onclick: () => { all = !all; query = ''; render(); } }, all ? 'My modules' : 'All pages');
         const to = (k) => { kind = k; place = ''; save('moduleKind', k); render(); };
         const where = d.central && h('div', { class: 'mo-where' }, h('div', { class: 'mo-switch', role: 'group', 'aria-label': 'Show' }, [['hotel', 'Hotels'], ['business', 'Businesses']].map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(kind === k), onclick: () => to(k) }, n))),
             names.length > 0 && h('select', { id: 'module-place', 'aria-label': 'Property', onchange: (e) => { place = e.target.value; redrawBody(d); } }, h('option', { value: '' }, kind === 'business' ? 'All businesses' : 'All hotels'), names.map(n => h('option', { value: n, raw: true, selected: n === place }, n))));
-        page.replaceChildren(h('div', { class: 'mo-band' }, scene('0 262 1280 330')), h('div', { class: 'mo-top' }, h('div', {}, h('h1', {}, hello), chief(d) ? h('p', {}, 'All hotels and businesses \u00b7 Central admin') : h('p', { raw: true }, d.title)), h('div', { class: 'mo-tools' }, where, find)),
+        page.replaceChildren(h('div', { class: 'mo-band' }, scene('0 262 1280 330')), h('div', { class: 'mo-top' }, h('div', {}, h('h1', {}, hello), chief(d) ? h('p', {}, 'All hotels and businesses \u00b7 Central admin') : h('p', { raw: true }, d.title)), h('div', { class: 'mo-tools' }, where, every, find)),
             ...(p.online ? [] : [h('p', { class: 'mo-offline', role: 'status' }, 'There is no internet. The modules open again when it is back.')]), box);
         redrawBody(d);
         if (typing) { input.focus(); input.setSelectionRange(...typing); }
     }
     return {
         render, info, mayShow: (a) => licensed(a, person() && known()),
-        signedIn() { data = own(data) ? data : null; kind = load('moduleKind') === 'business' ? 'business' : 'hotel'; place = query = ''; waiting = Date.now() + 8000; setTimeout(render, 8100); if (own(data)) save('modules', data); render(); },
+        signedIn() { data = own(data) ? data : null; kind = load('moduleKind') === 'business' ? 'business' : 'hotel'; place = query = ''; all = false; waiting = Date.now() + 8000; setTimeout(render, 8100); if (own(data)) save('modules', data); render(); },
         update(m) {
             const before = JSON.stringify(data && { ...data, at: '' }); data = m;
             if (own(m)) { if (m.at && !['security', 'mail', 'licence'].includes(m.at) && load('lastModule') !== m.at) { save('lastModule', m.at); if (!m.central) render(); } if (JSON.stringify({ ...m, at: '' }) !== before) { save('modules', m); render(); } }
         },
+        waiting: () => own(data) ? data.waiting || 0 : 0,
+        pages: (q, max) => { const d = person()?.online && known(); return d ? findPages(d, q, max).map(f => ({ title: f.p.name, where: [f.x.raw ? f.x.name : tr(f.x.name), f.p.part].filter(Boolean).join(' \u203a '), open: () => start(f.x, d, f.p) })) : []; },
         title: () => { const d = known(); return !d ? '' : chief(d) ? tr('All hotels and businesses \u00b7 Central admin') : d.title; }, ready: () => !!known(), at: () => own(data) ? data.at : '',
         cover: (m) => h('div', { class: 'mo-open' }, scene('0 60 1280 800'), h('div', { role: 'status' }, m.icon, h('h1', {}, `Opening ${m.name}`), h('p', {}, `You are already signed in, ${person()?.name.trim().split(/\s+/)[0] || ''}.`), h('i', { style: { color: m.color } })))
     };

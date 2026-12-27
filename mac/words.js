@@ -70,7 +70,13 @@ Nothing here has that name.|ບໍ່ມີຊື່ນັ້ນຢູ່ທີ�
 There is no company here yet. Add the first one in Users and security.|ຍັງບໍ່ມີບໍລິສັດ. ເພີ່ມອັນທຳອິດໃນ ຜູ້ໃຊ້ ແລະ ຄວາມປອດໄພ.|ยังไม่มีบริษัท เพิ่มบริษัทแรกในผู้ใช้และความปลอดภัย|Aucune entreprise pour l'instant. Ajoutez la première dans Utilisateurs et sécurité.|还没有公司。请在“用户与安全”中添加第一家。
 Your role does not open any module yet. Ask your administrator.|ສິດຂອງທ່ານຍັງເປີດໂມດູນບໍ່ໄດ້. ກະລຸນາຖາມຜູ້ດູແລ.|สิทธิ์ของคุณยังเปิดโมดูลไม่ได้ กรุณาถามผู้ดูแล|Votre rôle n'ouvre encore aucun module. Demandez à votre administrateur.|您的角色尚不能打开任何模块。请联系管理员。
 Getting your modules...|ກຳລັງໂຫຼດໂມດູນຂອງທ່ານ...|กำลังโหลดโมดูลของคุณ...|Chargement de vos modules...|正在获取您的模块...
-Find a module or app|ຊອກຫາໂມດູນ ຫຼື ແອັບ|ค้นหาโมดูลหรือแอป|Chercher un module ou une appli|查找模块或应用
+Find a module, page or app|ຊອກຫາໂມດູນ, ໜ້າ ຫຼື ແອັບ|ค้นหาโมดูล หน้า หรือแอป|Chercher un module, une page ou une appli|查找模块、页面或应用
+All pages|ທຸກໜ້າ|ทุกหน้า|Toutes les pages|所有页面
+Pages|ໜ້າ|หน้า|Pages|页面
+1 page|1 ໜ້າ|1 หน้า|1 page|1 个页面
+{0} pages|{0} ໜ້າ|{0} หน้า|{0} pages|{0} 个页面
+{0} waiting in Talio|{0} ລາຍການລໍຖ້າໃນ Talio|{0} รายการรออยู่ใน Talio|{0} en attente dans Talio|Talio 中有 {0} 项待处理
+That page did not open. Your role may have changed, or another page is open full screen.|ໜ້ານັ້ນບໍ່ເປີດ. ສິດຂອງທ່ານອາດປ່ຽນແລ້ວ ຫຼື ມີໜ້າອື່ນເປີດເຕັມຈໍ.|หน้านั้นไม่เปิด สิทธิ์ของคุณอาจเปลี่ยนไป หรือมีหน้าอื่นเปิดเต็มจออยู่|Cette page ne s'est pas ouverte. Votre rôle a peut-être changé, ou une autre page est en plein écran.|该页面未打开。您的角色可能已更改，或有其他页面正全屏显示。
 Hotels|ໂຮງແຮມ|โรงแรม|Hôtels|酒店
 Businesses|ທຸລະກິດ|ธุรกิจ|Entreprises|企业
 All hotels|ທຸກໂຮງແຮມ|ทุกโรงแรม|Tous les hôtels|所有酒店

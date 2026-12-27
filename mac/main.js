@@ -634,16 +634,19 @@ ipcMain.on('guest-suite-take', (event) => {
     const from = suiteEvent(event), t = ticket, ok = !!(from && t && t.entry === from.entry && Date.now() < t.until && person?.online);
     if (ok) ticket = null; event.returnValue = ok ? t.data : null; // the first value set is the answer
 });
+const PAGE_KEY = /^[a-z0-9][a-z0-9/_-]{0,119}$/i;
 ipcMain.on('guest-suite-modules', (event, m) => { // what Talio's start page lists for this person; for show only, like the name
     const from = suiteEvent(event); if (!from || from.entry.isPrivate) return;
     const text = (v, n) => String(v || '').slice(0, n), list = (v, n) => Array.isArray(v) ? v.slice(0, n) : [], key = (k) => /^[a-z]{2,20}$/.test(k);
-    const set = (l) => l && typeof l === 'object' ? { tiles: list(l.tiles, 60).filter(t => key(t?.key)).map(t => ({ key: t.key, name: text(t.name, 60), what: text(t.what, 120) })), places: list(l.places, 400).map(p => text(p, 120)) } : null;
-    sendTo(from.entry, 'suite-modules', { guest: from.guest, user: text(m?.user, 200).toLowerCase(), central: m?.central === true, staff: typeof m?.staff === 'boolean' ? m.staff : null, title: text(m?.title, 120), at: key(m?.at) ? m.at : '',
+    const pageKey = (k) => typeof k === 'string' && PAGE_KEY.test(k);
+    const book = (b) => b && typeof b === 'object' ? Object.fromEntries(Object.entries(b).filter(([k, l]) => key(k) && Array.isArray(l)).slice(0, 60).map(([k, l]) => [k, l.slice(0, 200).filter(p => Array.isArray(p) && pageKey(p[0])).map(p => [p[0], text(p[1], 100), text(p[2], 80), text(p[3], 200), text(p[4], 100)])])) : null;
+    const set = (l) => l && typeof l === 'object' ? { tiles: list(l.tiles, 60).filter(t => key(t?.key)).map(t => ({ key: t.key, name: text(t.name, 60), what: text(t.what, 120) })), places: list(l.places, 400).map(p => text(p, 120)), pages: book(l.pages) } : null;
+    sendTo(from.entry, 'suite-modules', { guest: from.guest, user: text(m?.user, 200).toLowerCase(), central: m?.central === true, staff: typeof m?.staff === 'boolean' ? m.staff : null, title: text(m?.title, 120), at: key(m?.at) ? m.at : '', waiting: Math.min(999, Math.max(0, Math.floor(Number(m?.waiting)) || 0)),
         desk: m?.desk && typeof m.desk === 'object' ? Object.fromEntries(Object.entries(m.desk).slice(0, 400).map(([n, l]) => [text(n, 120), list(l, 10).filter(key)])) : null,
         lists: { hotel: set(m?.lists?.hotel), business: set(m?.lists?.business), admin: list(m?.lists?.admin, 10).filter(key) } });
 });
 ipcMain.on('guest-suite-account', (event, a) => { const from = suiteEvent(event); if (from && !from.entry.isPrivate && (a?.busy || typeof a?.changed === 'boolean')) log.line('NOTE', a.busy ? 'Talio Enterprise could not open its menu (an app is full screen, or it was not ready)' : `Role ${a.changed ? 'changed' : 'did not change'}`); if (from) sendTo(from.entry, 'suite-account', { guest: from.guest, busy: a?.busy === true, password: a?.password === true, passkeys: a?.passkeys === true, sso: a?.sso === true, role: String(a?.role || '').slice(0, 40), ...(Array.isArray(a?.roles) ? { roles: a.roles.slice(0, 12).map(r => ({ name: String(r?.name || '').slice(0, 60), what: String(r?.what || '').slice(0, 120), on: r?.on === true })) } : {}), ...(typeof a?.changed === 'boolean' ? { changed: a.changed, why: String(a.why || '').slice(0, 160) } : {}) }); });
-ipcMain.on('guest-suite-opened', (event, r) => { const from = suiteEvent(event); if (from && !from.entry.isPrivate) log.line('NOTE', `Module ${String(r?.key || '').replace(/[^a-z]/g, '').slice(0, 20)} ${r?.ok === true ? 'opened' : 'did not open'}`); if (from) sendTo(from.entry, 'suite-opened', { guest: from.guest, key: String(r?.key || '').slice(0, 20), ok: r?.ok === true, why: r?.why === 'till' ? 'till' : '' }); });
+ipcMain.on('guest-suite-opened', (event, r) => { const from = suiteEvent(event); if (from && !from.entry.isPrivate) log.line('NOTE', `Module ${String(r?.key || '').replace(/[^a-z]/g, '').slice(0, 20)} ${r?.ok === true ? 'opened' : 'did not open'}`); if (from) sendTo(from.entry, 'suite-opened', { guest: from.guest, key: String(r?.key || '').slice(0, 20), ok: r?.ok === true, why: ['till', 'page'].includes(r?.why) ? r.why : '' }); });
 ipcMain.on('guest-suite-forget', (event) => offline.forget(event.sender.id));
 // Nothing in the launcher can be used until somebody signs in with a Talio account, each time Horizon is opened.
 let person = null; // { name, user, online }; kept in memory only
@@ -729,10 +732,15 @@ handle('suite-prepare', (entry, { guest, role }) => { // the Talio page that wai
     const contents = guestOf(entry, guest); if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE) return false;
     contents.setBackgroundThrottling(false); contents.mainFrame.send('suite-prepare', { role: typeof role === 'string' ? role.slice(0, 60) : undefined }); return true;
 });
-handle('suite-open-module', (entry, { guest, key, kind, place, role }) => {
+handle('suite-open-page', (entry, { guest, key, page }) => { // another page in a module that is already open in its tab
+    const contents = guestOf(entry, guest);
+    if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE || !/^[a-z]{2,20}$/.test(key) || !PAGE_KEY.test(String(page))) return false;
+    contents.mainFrame.send('suite-open-page', { key, page }); return true;
+});
+handle('suite-open-module', (entry, { guest, key, kind, place, role, page }) => {
     const contents = guestOf(entry, guest);
     if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE || !/^[a-z]{2,20}$/.test(key)) return false;
-    contents.mainFrame.send('suite-open-module', { key, kind: kind === 'business' ? 'business' : 'hotel', place: typeof place === 'string' ? place.slice(0, 120) : undefined, role: typeof role === 'string' ? role.slice(0, 60) : undefined });
+    contents.mainFrame.send('suite-open-module', { key, kind: kind === 'business' ? 'business' : 'hotel', place: typeof place === 'string' ? place.slice(0, 120) : undefined, role: typeof role === 'string' ? role.slice(0, 60) : undefined, page: PAGE_KEY.test(String(page || '')) ? page : undefined });
     return true;
 });
 handle('suite-account', (entry, { guest, what, lang, name }) => {
