@@ -5,6 +5,9 @@ updates:
     schedule:
       interval: daily # Electron brings Chromium's security fixes
     open-pull-requests-limit: 5
+    ignore: # version 4 is another product: the pages would have to be rewritten for it
+      - dependency-name: tailwindcss
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
