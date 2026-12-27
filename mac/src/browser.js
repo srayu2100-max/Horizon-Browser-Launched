@@ -914,7 +914,9 @@ function run(name, arg = {}) {
     const t = active(); if (t) COMMANDS[name]?.(t, arg);
 }
 native.on('command', (c) => run(c.name, c));
-native.on('open-tab', ({ url, background, split: inSplit }) => { if (shut()) return; if (!isWeb(url) && !/^file:.*\.(html?|pdf)$/i.test(url)) return; showBrowser(); if (inSplit) { const t = newTab(url, { link: true, background: true }), p = pairOf(activeId); if (p) unsplit(p); split(t.id); } else newTab(url, { background, link: true }); });
+// Talio's own first page goes to the Talio tab that is already there, not to a second one
+const fromOutside = (url) => { if (url === HOME) return window.openInBrowser(url); showBrowser(); newTab(url); };
+native.on('open-tab', ({ url, background, split: inSplit }) => { if (shut()) return; if (!isWeb(url) && !/^file:.*\.(html?|pdf)$/i.test(url)) return; showBrowser(); if (inSplit) { const t = newTab(url, { link: true, background: true }), p = pairOf(activeId); if (p) unsplit(p); split(t.id); } else if (url === HOME && !background) fromOutside(url); else newTab(url, { background, link: true }); });
 
 // ---------- connecting to the launcher ----------
 function showBrowser() { if (shut()) return; if (!browserOpen()) switchTab('browser'); }
@@ -1084,7 +1086,7 @@ async function closeGate() {
     native.call('update-state').then(u => { if (u) { update = u; drawUpdate(); } });
     modules?.signedIn(); drawModulesButton(); window.switchTab('apps'); if (!tabs.length) firstTab(); else if (!person.online && byId(before)) select(before); showToast(`Welcome, ${person.name}`); findMacApps();
     downloads = await native.call('downloads') || []; draw();
-    for (const url of await native.call('ready') || []) { showBrowser(); newTab(url); }
+    for (const url of await native.call('ready') || []) fromOutside(url);
 }
 native.on('person', (p) => { person = p; drawAccount(); if (p) closeGate(); else openGate(); });
 
@@ -1299,7 +1301,7 @@ window.switchTab = (name) => { if (gate) return; baseSwitch(name); if (name === 
         else firstTab();
     }
     if (person) document.body.classList.remove('signed-out'); else openGate();
-    for (const url of await native.call('ready') || []) { showBrowser(); newTab(url); }
+    for (const url of await native.call('ready') || []) fromOutside(url);
     if (person) findMacApps();
     window.talioBrowserReady = true;
 })();

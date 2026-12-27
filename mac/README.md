@@ -103,6 +103,7 @@ For a signature by Apple, put the name of a Developer ID certificate in `HORIZON
 | --- | --- |
 | `main.js` | Windows, menus, downloads, permissions and security rules |
 | `preload.js` | The fixed list of requests the launcher page can make. Websites never get it |
+| `links.js` | `taliohorizon://`, the address Talio's website uses to open Horizon. It opens Talio Enterprise and nothing else |
 | `guest.js` | Finds and fills login fields. Websites cannot see or call it |
 | `vault.js` | Saved passwords |
 | `identity.js` | Asks Talio's server who signed in |

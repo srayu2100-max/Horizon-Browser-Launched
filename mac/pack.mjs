@@ -14,7 +14,7 @@ const folders = await packager({
     electronVersion: version, overwrite: true, asar: true,
     icon: 'build/icon.icns', appCopyright: `\u00a9 ${new Date().getFullYear()} Talio Enterprise Suite. All rights reserved.`, appBundleId: 'com.talio.launcher',
     appCategoryType: 'public.app-category.business', darwinDarkModeSupport: true,
-    protocols: [{ name: 'Web address', schemes: ['http', 'https'] }],
+    protocols: [{ name: 'Web address', schemes: ['http', 'https'] }, { name: 'Talio Horizon link', schemes: ['taliohorizon'] }], // links.js
     extendInfo: {
         LSFileQuarantineEnabled: true, // macOS checks downloaded files before they are opened
         NSCameraUsageDescription: 'Websites you allow can use the camera.',
