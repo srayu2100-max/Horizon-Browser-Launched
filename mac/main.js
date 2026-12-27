@@ -17,6 +17,7 @@ const tunnel = require('./tunnel.js');
 
 // Another program may not start Horizon with a debugger or with its protection off
 const badStart = app.isPackaged ? require('./switches.js').refused((name) => app.commandLine.hasSwitch(name)) : [];
+const { toSuite } = require('./links.js');
 if (badStart.length) { console.error(`Horizon does not start with: ${badStart.join(', ')}`); process.exit(1); }
 
 const PARTITION = 'persist:orbit';
@@ -915,7 +916,8 @@ function openFromOutside(url) {
     const entry = focusedEntry() || [...windows.values()].find(w => !w.isPrivate);
     if (!app.isReady() || !person || !entry || entry.isPrivate || !entry.ready) {
         pendingUrls.push(url);
-        if (app.isReady() && ![...windows.values()].some(w => !w.isPrivate)) createWindow();
+        const main = [...windows.values()].find(w => !w.isPrivate);
+        if (main) main.win.show(); else if (app.isReady()) createWindow(); // the sign-in page is what the person needs next
         return;
     }
     sendTo(entry, 'open-tab', { url }); entry.win.show();
@@ -926,7 +928,7 @@ handle('ready', (entry) => {
     const urls = pendingUrls; pendingUrls = [];
     return urls;
 });
-app.on('open-url', (event, url) => { event.preventDefault(); if (isWeb(url)) openFromOutside(url); });
+app.on('open-url', (event, url) => { event.preventDefault(); const to = isWeb(url) ? url : toSuite(url); if (to) openFromOutside(to); });
 app.on('open-file', (event, file) => { event.preventDefault(); if (/\.(html?|pdf)$/i.test(file)) openFromOutside(require('url').pathToFileURL(file).href); });
 
 // Only the launcher's own windows may hold website views

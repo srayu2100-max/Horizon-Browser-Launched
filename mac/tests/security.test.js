@@ -70,3 +70,10 @@ test('every text has its five languages, and every call of the page is on the li
     for (const l of require('../words.js').LINES.split('\n').filter(Boolean)) assert.equal(l.split('|').length, 5, l);
     const calls = text('preload.js'); for (const m of text('main.js').matchAll(/^handle\('([\w-]+)'/gm)) assert(calls.includes(`'${m[1]}'`), m[1]);
 });
+test('a website can open Horizon only on Talio itself', () => {
+    const { SCHEME, toSuite } = require('../links.js'), S = 'https://talioenterprisesuite.cloud', link = (u) => `taliohorizon://open?u=${encodeURIComponent(u)}`;
+    assert(text('pack.mjs').includes(`schemes: ['${SCHEME}']`));
+    assert.equal(toSuite('taliohorizon://open'), `${S}/`); assert.equal(toSuite(link(`${S}/`)), `${S}/`); assert.equal(toSuite(link(`${S}/?a=1#job=x`)), `${S}/?a=1#job=x`);
+    for (const bad of ['https://evil.com/', `${S}.evil.com/`, `https://evil.com@talioenterprisesuite.cloud/`, `${S}@evil.com/`, 'http://talioenterprisesuite.cloud/', 'https://sign.talioenterprisesuite.cloud/', 'javascript:alert(1)', 'file:///etc/passwd', 'x', `${S}/${'a'.repeat(5000)}`]) assert.equal(toSuite(link(bad)), null, bad);
+    for (const bad of ['taliohorizon://other', 'talio-app://launcher/', '', undefined]) assert.equal(toSuite(bad), null);
+});
