@@ -2,6 +2,7 @@
 import { packager } from '@electron/packager';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 import { harden } from './harden.mjs';
 if (process.platform !== 'darwin') {
     console.error('Run this on a Mac: universal apps can only be built there.');
@@ -25,11 +26,18 @@ const folders = await packager({
             { CFBundleTypeName: 'PDF', CFBundleTypeRole: 'Viewer', LSHandlerRank: 'Alternate', LSItemContentTypes: ['com.adobe.pdf'] }
         ]
     },
-    ignore: [/^\/(src|build|dist|installer|node_modules)($|\/)/, /^\/(pack\.mjs|harden\.mjs|build-page\.js|package-lock\.json|README\.md|\.gitignore)$/]
+    ignore: [/^\/(src|build|dist|installer|node_modules|tests|tools)($|\/)/, /^\/(pack\.mjs|harden\.mjs|build-page\.js|build-web\.js|build-lists\.mjs|package-lock\.json|README\.md|\.gitignore)$/]
 });
 for (const folder of folders) {
     await harden(`${folder}/Horizon Browser.app`);
-    // Local signature only. Sharing without a macOS warning needs an Apple Developer ID.
-    execFileSync('codesign', ['--force', '--deep', '--sign', '-', `${folder}/Horizon Browser.app`], { stdio: 'inherit' });
+    // The hardened runtime keeps other programs from putting their code into Horizon. What Chromium needs, and the camera, microphone and
+    // location that a person may allow a website, are named here. HORIZON_SIGN_ID is the name of an Apple Developer ID certificate; without
+    // it the signature is local only: then macOS cannot tell that the parts belong together, so that one check has to be off.
+    const id = process.env.HORIZON_SIGN_ID || '-', app = `${folder}/Horizon Browser.app`, rights = 'dist/rights.plist';
+    const names = ['cs.allow-jit', 'cs.allow-unsigned-executable-memory', 'device.camera', 'device.audio-input', 'personal-information.location', ...(id === '-' ? ['cs.disable-library-validation'] : [])];
+    fs.writeFileSync(rights, `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>${names.map(n => `<key>com.apple.security.${n}</key><true/>`).join('')}</dict></plist>\n`);
+    execFileSync('codesign', ['--force', '--deep', '--options', 'runtime', ...(id === '-' ? [] : ['--timestamp']), '--entitlements', rights, '--sign', id, app], { stdio: 'inherit' });
+    if (id === '-') console.warn('NOTE: signed without an Apple Developer ID, so macOS warns people the first time.');
+    if (!fs.existsSync('update-key.pem')) console.warn('NOTE: no update-key.pem, so this version trusts any release on GitHub. See "Signing updates" in README.md.');
     console.log(`Built ${folder}/Horizon Browser.app`);
 }

@@ -1,11 +1,12 @@
 // Horizon updates itself from the newest GitHub release. It downloads in the background, checks the file against the
-// checksum GitHub publishes, and changes over when Horizon closes. Apple's own updater needs a Developer ID signature, so
+// checksum GitHub publishes and against the owner's own signature (signature.js), and changes over when Horizon closes. Apple's own updater needs a Developer ID signature, so
 // this does what a person would do by hand (the same way as NetConfig's electron/macupdate.js).
 const fs = require('fs');
 const path = require('path');
 const { execFile, spawn } = require('child_process');
 const { app } = require('electron');
 const talioApps = require('./apps.js');
+const signature = require('./signature.js');
 const REPO = 'srayu2100-max/Horizon-Browser-Launched', FILE = 'Horizon-Browser-Mac.dmg', ID = 'com.talio.launcher';
 const parts = (v) => (/^v?(\d+)\.(\d+)\.(\d+)$/.exec(v) || []).slice(1).map(Number);
 const newer = (a, b) => { const x = parts(a), y = parts(b); if (x.length < 3 || y.length < 3) return false; for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
@@ -21,12 +22,19 @@ function canReplace() { // not from the installer window, not from a copy that m
     if (process.platform !== 'darwin' || !app.isPackaged || !b.endsWith('.app') || b.startsWith('/Volumes/') || b.includes('/AppTranslocation/')) return false;
     try { fs.accessSync(path.dirname(b), fs.constants.W_OK); fs.accessSync(b, fs.constants.W_OK); return true; } catch { return false; }
 }
-async function newest() {
-    const res = await fetcher(`https://api.github.com/repos/${REPO}/releases?per_page=30`, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store', signal: AbortSignal.timeout(20000) });
+async function newest(get = fetcher) {
+    const res = await get(`https://api.github.com/repos/${REPO}/releases?per_page=30`, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store', signal: AbortSignal.timeout(20000) });
     if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+    const signed = !!signature.publicKey(); // from the first version that has the owner's key, only releases signed with it count
     let best = null; // pre-releases count too; a release without the finished installer does not
-    for (const r of await res.json()) { const asset = !r.draft && parts(r.tag_name).length === 3 && (r.assets || []).find(a => a.name === FILE && a.state === 'uploaded'); if (asset && newer(r.tag_name, best?.version || app.getVersion())) best = { version: r.tag_name.replace(/^v/, ''), asset }; }
+    for (const r of await res.json()) { const asset = !r.draft && parts(r.tag_name).length === 3 && (r.assets || []).find(a => a.name === FILE && a.state === 'uploaded'); const sig = asset && signed && r.assets.find(a => a.name === `${FILE}.sig` && a.state === 'uploaded'); if (asset && (sig || !signed) && newer(r.tag_name, best?.version || app.getVersion())) best = { version: r.tag_name.replace(/^v/, ''), asset, sig }; }
     return best;
+}
+async function checkSignature(next) { // the download already matched this checksum; now the owner's signature must be on it
+    const key = signature.publicKey(); if (!key) return;
+    if (!talioApps.trusted(next.sig?.browser_download_url)) throw new Error('The update is not signed');
+    const res = await fetcher(next.sig.browser_download_url, { cache: 'no-store', signal: AbortSignal.timeout(20000) }), text = res.ok && (!res.url || talioApps.trusted(res.url)) ? (await res.text()).slice(0, 500) : '';
+    if (!signature.verify(next.version, String(next.asset.digest).replace(/^sha256:/, ''), text, key)) throw new Error('The signature on the update is not right');
 }
 const team = async (file) => /TeamIdentifier=([A-Z0-9]{10})\b/.exec(await run('/usr/bin/codesign', ['-dv', file]).catch(() => ''))?.[1] || '';
 const read = async (file, key) => (await run('/usr/bin/plutil', ['-extract', key, 'raw', path.join(file, 'Contents/Info.plist')])).trim();
@@ -55,6 +63,7 @@ async function check(byHand) {
         const got = await talioApps.download(next.asset, { key: 'Horizon Browser', fetcher, dir: dir(), report: (p) => { const percent = p.state === 'downloading' ? Math.floor(p.received / p.total * 100) : 100; if (percent !== last) set({ percent: last = percent }); } });
         if (!got.ok) throw new Error(got.message || 'cancelled');
         set({ state: 'preparing' });
+        try { await checkSignature(next); } catch (error) { fs.rmSync(got.file, { force: true }); throw error; }
         const fresh = await unpack(got.file, next.version); fs.rmSync(got.file, { force: true });
         pending = { version: next.version, app: fresh }; fs.writeFileSync(path.join(dir(), 'ready'), next.version);
         set({ state: 'ready' });
@@ -91,4 +100,4 @@ function start(options) {
     setInterval(() => { if (missed) auto(); }, 20 * 60000); // GitHub was busy or there was no internet: again soon, not in 3 hours
     return last;
 }
-module.exports = { start, check, install, status, newer };
+module.exports = { start, check, install, status, newer, newest };

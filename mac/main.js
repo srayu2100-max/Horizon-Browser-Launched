@@ -11,6 +11,13 @@ const fast = require('./fast.js');
 const talioApps = require('./apps.js');
 const updates = require('./updates.js');
 const log = require('./log.js');
+const { isLocal } = require('./near.js');
+const { whoIs } = require('./identity.js');
+const tunnel = require('./tunnel.js');
+
+// Another program may not start Horizon with a debugger or with its protection off
+const badStart = app.isPackaged ? require('./switches.js').refused((name) => app.commandLine.hasSwitch(name)) : [];
+if (badStart.length) { console.error(`Horizon does not start with: ${badStart.join(', ')}`); process.exit(1); }
 
 const PARTITION = 'persist:orbit';
 const LAUNCHER = 'talio-app://launcher/';
@@ -138,8 +145,16 @@ function createWindow({ kind = 'main', url = '' } = {}) {
 }
 
 // ---------- websites ----------
+// A page may open a few windows or tabs at a time, not a flood of them
+const opened = new WeakMap(), MOST = 4, WITHIN = 10000, POPUPS = 8;
+function mayOpen(contents, popup) {
+    const now = Date.now(), before = (opened.get(contents) || []).filter(t => now - t < WITHIN);
+    if (before.length >= MOST || (popup && popups.size >= POPUPS)) return false;
+    opened.set(contents, [...before, now]); return true;
+}
 function setupGuest(contents, entry) {
     contents.setWindowOpenHandler(({ url, disposition }) => {
+        if (!mayOpen(contents, disposition === 'new-window')) return { action: 'deny' };
         if (disposition === 'new-window' && (isWeb(url) || url === 'about:blank')) {
             // Real popups (sign-in windows and similar) keep their link to the page that opened them
             return { action: 'allow', overrideBrowserWindowOptions: { width: 560, height: 680, autoHideMenuBar: true, webPreferences: { preload: undefined, nodeIntegration: false, contextIsolation: true, sandbox: true } } };
@@ -149,12 +164,12 @@ function setupGuest(contents, entry) {
     });
     contents.on('did-create-window', (child) => {
         popups.add(child); child.once('closed', () => popups.delete(child));
-        child.webContents.on('page-title-updated', () => {
-            let host = ''; try { host = new URL(child.webContents.getURL()).host; } catch { /* blank */ }
-            child.setTitle(host ? `${host} - ${child.webContents.getTitle()}` : 'Horizon Browser');
-        });
+        // The title always starts with the real address, because a small window has no address bar
+        const name = () => { if (child.isDestroyed()) return; const url = child.webContents.getURL(), host = hostName(url) && new URL(url).host; child.setTitle(host ? `${url.startsWith('https:') ? '' : `${tr('Not secure')} \u00b7 `}${host} - ${child.webContents.getTitle().slice(0, 80)}` : 'Horizon Browser'); };
+        child.on('page-title-updated', (event) => { event.preventDefault(); name(); });
+        child.webContents.on('did-navigate', name); child.webContents.on('did-navigate-in-page', name); name();
         child.webContents.setWindowOpenHandler(({ url }) => {
-            if (isWeb(url)) sendTo(entry, 'open-tab', { url });
+            if (isWeb(url) && mayOpen(child.webContents)) sendTo(entry, 'open-tab', { url });
             return { action: 'deny' };
         });
         child.webContents.on('will-navigate', blockOddSchemes);
@@ -222,7 +237,7 @@ function showPageMenu(contents, entry, p) {
     Menu.buildFromTemplate(inWords(items)).popup({ window: entry.win });
 }
 
-const RISKY = /\.(app|dmg|pkg|mpkg|command|sh|zsh|bash|tool|scpt|scptd|applescript|workflow|action|terminal|jar|js|py|rb|pl|mobileconfig|exe|msi|bat|cmd|ps1|vbs|iso|docm|xlsm|pptm|xlam|webloc|inetloc|fileloc)$/i;
+const RISKY = /\.(app|dmg|pkg|mpkg|command|sh|zsh|bash|tool|scpt|scptd|applescript|workflow|action|terminal|jar|js|py|rb|pl|mobileconfig|exe|msi|bat|cmd|ps1|vbs|iso|docm|xlsm|pptm|xlam|webloc|inetloc|fileloc|prefPane|saver|osax|csh|ksh|fish|tcsh|zshrc|bashrc|profile|php|pyw|pyc|rbw|kext|plugin|bundle|qlgenerator|mdimporter|wflow|xip|appex|dylib|so|plist|scr|hta|lnk|cpl|wsf|jse|vbe|reg|dotm|xltm|xlsb|potm|ppsm|ppam|ipa|crx|xpi)$/i;
 const askPathFor = new Set();
 function saveAs(contents, url) { askPathFor.add(url); contents.downloadURL(url); }
 
@@ -296,17 +311,11 @@ const hostName = (url) => { try { return new URL(url).hostname; } catch { return
 const topUrl = (details) => { try { return details.frame?.top?.url || ''; } catch { return ''; } }; // the frame may already be gone
 const siteOf = (host) => host.split('.').slice(-2).join('.');
 const allowedPlain = new Map(); // partition -> sites opened without encryption on request
-const isLocal = (host) => /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/.test(host) || /\.(local|test|internal)$/.test(host) || !host.includes('.');
 // A router or switch makes its own certificate. On the own network the person may open it anyway, until Horizon is closed;
 // if the device then shows another certificate, it is blocked again. On the internet a bad certificate is always blocked.
 const allowedCert = new Map(), seenCert = new Map(); // host:port -> fingerprint
 const hostPort = (url) => { try { const u = new URL(url); return `${u.hostname}:${u.port || 443}`; } catch { return ''; } };
-const nearIp = (ip) => /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd][0-9a-f]{2}:|fe80:)/i.test(ip);
-async function isNear(url) {
-    const host = hostName(url).replace(/^\[|\]$/g, ''); if (nearIp(host) || host === 'localhost') return true;
-    if (/^[\d.]+$/.test(host) || host.includes(':')) return false;
-    try { const { endpoints } = await session.fromPartition(PARTITION).resolveHost(host); return endpoints.length > 0 && endpoints.every(e => nearIp(e.address)); } catch { return false; }
-}
+const isNear = (url) => isLocal(hostName(url)); // the address itself says so; DNS is never asked (near.js)
 app.on('certificate-error', (event, _contents, url, _error, certificate, done) => {
     const at = hostPort(url); seenCert.set(at, certificate.fingerprint);
     if (allowedCert.get(at) === certificate.fingerprint) { event.preventDefault(); done(true); }
@@ -432,7 +441,7 @@ function handle(name, fn) {
     ipcMain.handle(name, (event, arg) => {
         const entry = windows.get(event.sender.id);
         if (!entry || event.senderFrame !== event.sender.mainFrame || !event.senderFrame.url.startsWith(LAUNCHER)) return null;
-        if (locked && !['lock-state', 'unlock-app', 'set-prefs', 'ready', 'downloads', 'close-window'].includes(name)) return null;
+        if (locked && !['lock-state', 'unlock-app', 'set-prefs', 'ready', 'downloads', 'close-window', 'password-answer'].includes(name)) return null;
         if (!person && !BEFORE_SIGN_IN.has(name)) return null;
         const work = () => fn(entry, arg ?? {}, event); return entry.isPrivate ? work() : log.call(name, arg, work);
     });
@@ -565,27 +574,42 @@ handle('allow-danger', (entry, { url }) => {
 // ---------- passwords ----------
 // The launcher page only ever gets site names and usernames, unless the person asks to see one password.
 let unlockedUntil = 0;
+const hasTouch = () => isMac && systemPreferences.canPromptTouchID();
+// On a Mac without Touch ID: the Talio password of the person who is signed in, asked by the launcher and checked here
+const askedPassword = new Map(); let nextAsk = 1;
+async function askPassword(entry, reason, who) {
+    for (let error = ''; ;) {
+        const id = nextAsk++, password = await new Promise((ok) => { askedPassword.set(id, { ok, entry }); entry.win.once('closed', () => ok(null)); sendTo(entry, 'ask-password', { id, reason, error }); });
+        askedPassword.delete(id); if (typeof password !== 'string' || person?.user !== who) return false;
+        const r = await offline.confirm(who, password); if (r.ok) return true;
+        error = r.minutes ? `Too many tries. Wait ${r.minutes} minutes.` : 'That password is not right.';
+    }
+}
+handle('password-answer', (entry, { id, password }) => { const a = askedPassword.get(id); if (a?.entry === entry) a.ok(typeof password === 'string' ? password.slice(0, 2000) : null); });
 async function unlock(entry, reason) {
     if (Date.now() < unlockedUntil) return true;
-    if (isMac && systemPreferences.canPromptTouchID()) {
-        try { await systemPreferences.promptTouchID(reason); } catch { return false; }
-    } else {
-        const { response } = await dialog.showMessageBox(entry.win, { type: 'question', message: tr(`Allow Horizon to ${tr(reason)}?`), detail: tr('Touch ID is not available on this Mac.'), buttons: [tr('Allow'), tr('Cancel')], defaultId: 1, cancelId: 1 });
-        if (response !== 0) return false;
+    const who = person?.user;
+    if (!hasTouch() && offline.knows(who)) { if (!await askPassword(entry, reason, who)) return false; }
+    else try { if (!isMac) throw new Error('Only on a Mac'); await systemPreferences.promptTouchID(reason); } // it ends well only when macOS itself has recognised the person
+    catch {
+        if (!hasTouch() && !entry.win.isDestroyed()) await dialog.showMessageBox(entry.win, { type: 'info', message: tr('Horizon has to know that it is you'), detail: tr('This Mac has no Touch ID. Sign out, then sign in with your Talio password. After that Horizon can ask for it here.'), buttons: [tr('OK')] });
+        return false;
     }
+    if (person?.user !== who) return false; // somebody else signed in meanwhile
     unlockedUntil = Date.now() + 60000;
     return true;
 }
 // Locks the launcher when the Mac has not been used for a while, or is locked or put to sleep
 let locked = false;
+const canLock = () => hasTouch() || offline.knows(person?.user);
 function lockAll() {
-    if (locked || !prefs.lock || !(isMac && systemPreferences.canPromptTouchID())) return;
+    if (locked || !prefs.lock || !canLock()) return;
     locked = true; unlockedUntil = 0;
     writeJson('locked.json', true); // quitting and opening again does not unlock
     for (const entry of windows.values()) sendTo(entry, 'locked', true);
 }
 setInterval(() => { if (prefs.lock && powerMonitor.getSystemIdleTime() >= prefs.lock * 60) lockAll(); }, 15000);
-handle('lock-state', () => ({ locked, available: isMac && systemPreferences.canPromptTouchID() }));
+handle('lock-state', () => ({ locked, touch: hasTouch(), available: canLock() }));
 handle('unlock-app', async (entry) => {
     if (locked) { if (!await unlock(entry, 'unlock Horizon')) return false; locked = false; writeJson('locked.json', false); }
     for (const e of windows.values()) sendTo(e, 'locked', false);
@@ -607,18 +631,26 @@ ipcMain.on('guest-field', (event, field) => {
     if (accounts.length || fresh) sendTo(from.entry, 'login-field', { guest: from.guest, accounts, fresh, x: Number(field.x) || 0, y: Number(field.y) || 0 });
 });
 const suiteEvent = (event) => { const from = guestEvent(event); return from?.origin === SUITE ? from : null; };
-ipcMain.on('guest-suite-user', (event, user) => { // for show only: Talio Enterprise's server decides what anyone may open
+const claims = new Map(); let claimed = 0, signOuts = 0; // guest id -> its newest claim; an older one that is answered later does not count
+ipcMain.on('guest-suite-user', async (event, user) => { // what the page shows is a claim; who it really is, the server says (identity.js)
     const from = suiteEvent(event), name = String(user?.name || '').slice(0, 80);
     if (!from) return;
     if (name) event.sender.setBackgroundThrottling(false); // Horizon works in this page while it is out of sight: it must not be slowed down
     sendTo(from.entry, 'suite-user', { guest: from.guest, name, door: user?.door === 'central' ? 'central' : '' });
-    if (!name) { if (user?.out === true && person?.online) setPerson(null); return; }
-    setPerson({ name, user: String(user.username || name).toLowerCase().slice(0, 200), online: true });
-    if (prefs.offline && !from.entry.isPrivate) offline.signedIn(from.guest, name, user.username).catch(() => {});
+    if (!name) { claims.delete(from.guest); if (user?.out === true && person?.online) setPerson(null); return; }
+    const page = event.sender, claim = ++claimed, outs = signOuts; claims.set(from.guest, claim);
+    const again = (ms) => setTimeout(() => { if (claims.get(from.guest) === claim && outs === signOuts && !page.isDestroyed() && normalOrigin(page.getURL()) === SUITE) page.mainFrame.send('suite-tell-again'); }, ms);
+    if (!user.token) return again(700); // the page has not stored its key yet
+    let who = ''; try { who = await whoIs(user.token, plainFetch); } catch (error) { log.line('NOTE', `Who signed in could not be checked: ${log.clean(error?.message || error, 160)}`); return again(4000); }
+    if (claims.get(from.guest) !== claim || outs !== signOuts || page.isDestroyed()) return;
+    if (!who) { log.line('NOTE', 'Talio did not confirm this sign-in'); return again(8000); }
+    const same = who === String(user.username || '').trim().toLowerCase(); if (!same) log.line('WARNING', 'The page showed another name than the one that signed in');
+    await setPerson({ name: same ? name : who, user: who, online: true });
+    if (!from.entry.isPrivate) offline.signedIn(from.guest, name, who, prefs.offline).catch(() => {});
 });
 ipcMain.on('guest-suite-login', (event, login) => {
     const from = suiteEvent(event);
-    if (from && prefs.offline && !from.entry.isPrivate && typeof login?.password === 'string' && login.password && login.password.length <= 2000) offline.prepare(from.guest, login.username, login.password);
+    if (from && !from.entry.isPrivate && typeof login?.password === 'string' && login.password && login.password.length <= 2000) offline.prepare(from.guest, login.username, login.password);
 });
 // A module opens in a tab of its own. Talio keeps its sign-in in each tab, so the new tab gets it from the one that is signed in: once,
 // within 20 seconds, only for Talio's own page in the same window, and only through this process's memory.
@@ -652,6 +684,7 @@ ipcMain.on('guest-suite-forget', (event) => offline.forget(event.sender.id));
 let person = null; // { name, user, online }; kept in memory only
 let wanted = null; const popups = new Set();
 async function setPerson(next) {
+    if (!next) { signOuts++; offline.forgetConfirm(); unlockedUntil = 0; for (const a of askedPassword.values()) a.ok(null); }
     if (next && wanted?.user === next.user && wanted.online === next.online && wanted.name === next.name) return; // already busy with it
     wanted = next;
     if (person?.user === next?.user && person?.online === next?.online && person?.name === next?.name) return;
@@ -661,6 +694,7 @@ async function setPerson(next) {
     log.step('NOTE', !next ? 'Signed out' : next.online ? 'Signed in with Talio Enterprise' : 'Signed in without internet'); // who it is, is not written
     person = next;
     for (const entry of windows.values()) sendTo(entry, 'person', person);
+    if (!next && locked && !hasTouch()) { locked = false; writeJson('locked.json', false); tellAll('locked', false); } // the sign-in page is in front now, and it asks for the password
 }
 // Nobody at the Mac for 15 minutes: sign out, with a warning one minute before. Time asleep counts too.
 const tellAll = (event, data) => { for (const entry of windows.values()) sendTo(entry, event, data); };
@@ -827,6 +861,11 @@ handle('import-passwords', async (entry) => {
     return { count, name: path.basename(filePaths[0]) };
 });
 handle('trash-import', async () => { if (importedFile) await shell.trashItem(importedFile); importedFile = null; return true; });
+handle('tunnel', (entry, { action, team }) => { // Cloudflare's secure tunnel (tunnel.js)
+    if (!isMac) return { state: 'missing' };
+    if (action === 'open') return shell.openPath(tunnel.APP).then(() => tunnel.status(plainFetch));
+    return action === 'connect' ? tunnel.connect(String(team || '').trim().toLowerCase(), plainFetch) : action === 'disconnect' ? tunnel.disconnect(plainFetch) : tunnel.status(plainFetch);
+});
 handle('about', () => ({ copyright: COPYRIGHT, version: app.getVersion(), chromium: process.versions.chrome }));
 
 // ---------- menu bar and keyboard shortcuts ----------

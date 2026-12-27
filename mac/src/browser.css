@@ -215,3 +215,6 @@ body:has(#view-apps:not(.hidden) > #modules:not([hidden])) { background:#fdf3e7;
 }
 
 .st-dot { flex:none; width:16px; height:16px; margin:0 16px; border-radius:50%; }
+.shade.confirm { z-index:210; } body.locked > .shade.confirm { visibility:visible !important; }
+#full-note:popover-open { position:fixed; inset:18px auto auto 50%; margin:0; border:0; transform:translateX(-50%); z-index:150; display:flex; gap:6px; max-width:90vw; padding:12px 20px; border-radius:24px; background:#0f172a; color:#fff; font-size:15px; box-shadow:0 8px 28px #0008; pointer-events:none; } #full-note b { overflow:hidden; text-overflow:ellipsis; }
+.st-text { width:190px; padding:8px 12px; border:1px solid #c9a48d; border-radius:10px; background:transparent; color:inherit; font-size:14px; }

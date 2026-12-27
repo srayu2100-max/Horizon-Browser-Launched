@@ -10,7 +10,9 @@
   "scripts": {
     "page": "node build-page.js ../index.html && tailwindcss -i src/in.css -o app/tw.css --minify --content app/index.html",
     "start": "npm run page && electron .",
-    "build": "npm run page && node pack.mjs"
+    "web": "node build-web.js",
+    "test": "node build-web.js --check && node --test tests/security.test.js",
+    "build": "npm run page && node build-lists.mjs && node pack.mjs"
   },
   "devDependencies": {
     "@electron/fuses": "2.1.3",

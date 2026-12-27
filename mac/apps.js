@@ -80,6 +80,7 @@ async function fetchFile(asset, { fetcher, dir, report, stop, alive }) {
 const mac = process.platform === 'darwin';
 const run = (cmd, args, timeout = 5000) => new Promise((ok, no) => execFile(cmd, args, { timeout, maxBuffer: 4e6 }, (error, out) => error ? no(error) : ok(String(out))));
 const plist = (bundle, key) => run('/usr/bin/plutil', ['-extract', key, 'raw', path.join(bundle, 'Contents/Info.plist')]).then(t => t.trim().slice(0, 100), () => '');
+const teamOf = (bundle) => new Promise((ok) => execFile('/usr/bin/codesign', ['-dv', bundle], { timeout: 20000 }, (_e, out, err) => ok(/TeamIdentifier=([A-Z0-9]{10})\b/.exec(`${out}${err}`)?.[1] || ''))); // Apple's name for who made it, if it has one
 const parts = (v) => (/^v?(\d+(?:\.\d+){1,3})$/.exec(String(v || '').trim())?.[1] || '').split('.').filter(Boolean).map(Number);
 const newer = (a, b) => { const x = parts(a), y = parts(b); if (!x.length || !y.length) return false; for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 let home = '', book = '', share = () => false; // book: which version Horizon put where, for an app that does not carry its own number (T-Play)
@@ -146,6 +147,7 @@ async function place(name, file, version, tmp) {
         if (!from) throw new Error('The app is not in the file');
         await run('/usr/bin/codesign', ['--verify', '--deep', from], 180000);
         const have = await find(name); if (have && await isOpen(have.path)) throw isOpenNow(name);
+        const maker = have && await teamOf(have.path); if (maker && maker !== await teamOf(from)) throw fail(`The new ${titleOf(name)} is signed by somebody else, so it was not installed.`);
         const can = (d) => { try { fs.accessSync(d, fs.constants.W_OK); return true; } catch { return false; } };
         const old = have?.inApplications ? have.path : '', dir = old ? path.dirname(old) : folders().find(can) || folders()[1];
         fs.mkdirSync(dir, { recursive: true });
@@ -200,4 +202,4 @@ async function remove(name, trash) {
     try { await trash(f.path); return { ok: true }; } catch { return { ok: false, message: `${titleOf(name)} could not be removed. In Finder, open Applications and drag it to the Trash.` }; }
 }
 const cancel = (name) => { running.get(name)?.abort(Object.assign(new Error('cancelled'), { cancelled: true })); };
-module.exports = { APPS, setup, find, look, list, get, close, remove, download, cancel, newer };
+module.exports = { APPS, trusted, setup, find, look, list, get, close, remove, download, cancel, newer };
