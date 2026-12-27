@@ -7,7 +7,7 @@ const { toSuite } = require('./links.js');
 const win = path.win32;
 const run = (cmd, args, { timeout = 30000, env } = {}) => new Promise((ok, no) => execFile(cmd, args, { timeout, windowsHide: true, maxBuffer: 1e6, env: { ...process.env, ...env } }, (error, out) => error ? no(error) : ok(String(out))));
 const POWERSHELL = win.join(process.env.SystemRoot || 'C:\\Windows', 'System32\\WindowsPowerShell\\v1.0\\powershell.exe');
-const shell = (script, env, timeout) => run(POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { env, timeout }); // names and paths go in as variables, never as part of the script
+const shell = (script, env, timeout) => run(POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { env: { ...env, PSModulePath: undefined }, timeout }); // without a newer PowerShell's own modules, which this one cannot use. Names and paths go in as variables, never as part of the script
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
 // The version a program carries (its VS_FIXEDFILEINFO), read from its resources. '' if it has none.
@@ -47,7 +47,7 @@ async function unpack(app, zip) {
     const name = app.names[0], to = path.join(mine(), name), fresh = `${to}.new`, old = `${to}.old`, has = (dir) => fs.existsSync(path.join(dir, `${name}.exe`)), drop = (dir) => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
     drop(fresh); if (fs.existsSync(to)) drop(old); fs.mkdirSync(fresh, { recursive: true });
     try {
-        await shell('$ErrorActionPreference = "Stop"; $ProgressPreference = "SilentlyContinue"; Expand-Archive -LiteralPath $env:HORIZON_ZIP -DestinationPath $env:HORIZON_TO -Force', { HORIZON_ZIP: zip, HORIZON_TO: fresh }, 10 * 60000);
+        await shell('$ErrorActionPreference = "Stop"; [void][Reflection.Assembly]::LoadWithPartialName("System.IO.Compression.FileSystem"); [IO.Compression.ZipFile]::ExtractToDirectory($env:HORIZON_ZIP, $env:HORIZON_TO)', { HORIZON_ZIP: zip, HORIZON_TO: fresh }, 10 * 60000);
         const from = [fresh, ...fs.readdirSync(fresh, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => path.join(fresh, e.name))].find(has); if (!from) throw new Error('The app is not in the file');
         if (fs.existsSync(to)) fs.renameSync(to, old);
         try { fs.renameSync(from, to); } catch (error) { if (fs.existsSync(old)) fs.renameSync(old, to); throw error; }
