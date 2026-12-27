@@ -83,5 +83,7 @@ window.horizonSignIn = ({ h, language, native, load, save, reveal, recheck }) =>
         if (s.state === 'form' && sent && !s.busy && s.error) { clearTimeout(timer); sent = busy = false; mode = 'signin'; typed.pass = typed.code = ''; error = s.error; draw('#hz-pass'); }
     }
     draw(); check();
+    // The internet can come back by itself, and Horizon can be ready before the Wi-Fi is
+    const again = setInterval(() => { if (!page.isConnected) return void (page.wasThere && clearInterval(again)); page.wasThere = true; if ((mode === 'offline' || mode === 'first') && !busy) recheck(); }, 4000);
     return { page, state, check, redraw: () => draw() };
 };

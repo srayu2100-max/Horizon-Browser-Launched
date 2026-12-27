@@ -25,10 +25,10 @@ The source for the Mac version is in [`mac`](mac), with build steps in its [READ
 | Card | Opens |
 | --- | --- |
 | Enterprise Suite | Talio Enterprise |
-| Mesh | LinkCore (was NetConfig): the Mac app if it is installed, or its download page |
+| LinkCore | Was NetConfig: the Mac app if it is installed, or its download page |
 | Nova | The T-Assistance console |
 | Aegis | Talio Secure Office. The Mac app installs and updates its six apps, which then open without internet |
-| Pulse | T-Play: the Mac app if it is installed, or its download page |
+| Pulse | Was T-Play: the Mac app if it is installed, or its download page |
 | Chrono | Talio Time Interface, on the computer where it runs (port 8765) |
 
 ## What is simulated

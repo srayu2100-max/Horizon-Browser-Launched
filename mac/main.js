@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ClipboardItem, Menu, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, protocol, session, shell, systemPreferences, webContents } = require('electron');
+const { app, BrowserWindow, ClipboardItem, Menu, clipboard, dialog, ipcMain, nativeTheme, net, powerMonitor, protocol, session, shell, systemPreferences, webContents } = require('electron');
 const crypto = require('crypto');
 const words = require('./words.js'), { tr } = words;
 const fs = require('fs');
@@ -10,14 +10,16 @@ const offline = require('./offline.js');
 const fast = require('./fast.js');
 const talioApps = require('./apps.js');
 const updates = require('./updates.js');
+const log = require('./log.js');
 
 const PARTITION = 'persist:orbit';
 const LAUNCHER = 'talio-app://launcher/';
 const isMac = process.platform === 'darwin';
 const isWeb = (url) => /^https?:\/\//i.test(url);
 const windows = new Map(); // webContents id -> { win, partition, isPrivate }
-const prefs = { theme: 'system', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true, autoUpdate: true, shareSpeed: false };
+const prefs = { theme: 'system', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true, autoUpdate: true, shareSpeed: false, log: true };
 const SUITE = 'https://talioenterprisesuite.cloud';
+const COPYRIGHT = `\u00a9 ${Math.max(2026, new Date().getFullYear())} Talio Enterprise Suite. All rights reserved.`; // as on its website
 let privateCount = 0;
 let pendingUrls = [];
 
@@ -425,14 +427,14 @@ async function askPermission(contents, permission, done, details, isPrivate) {
 }
 
 // ---------- requests from the launcher page ----------
-const BEFORE_SIGN_IN = new Set(['lock-state', 'unlock-app', 'set-prefs', 'ready', 'close-window', 'favicon', 'permission-answer', 'last-person', 'set-language', 'language', 'account', 'person', 'offline-sign-in', 'show-main', 'suite-do']);
+const BEFORE_SIGN_IN = new Set(['lock-state', 'unlock-app', 'set-prefs', 'ready', 'close-window', 'favicon', 'permission-answer', 'last-person', 'set-language', 'language', 'account', 'person', 'offline-sign-in', 'show-main', 'suite-do', 'log']);
 function handle(name, fn) {
     ipcMain.handle(name, (event, arg) => {
         const entry = windows.get(event.sender.id);
         if (!entry || event.senderFrame !== event.sender.mainFrame || !event.senderFrame.url.startsWith(LAUNCHER)) return null;
         if (locked && !['lock-state', 'unlock-app', 'set-prefs', 'ready', 'downloads', 'close-window'].includes(name)) return null;
         if (!person && !BEFORE_SIGN_IN.has(name)) return null;
-        return fn(entry, arg ?? {}, event);
+        const work = () => fn(entry, arg ?? {}, event); return entry.isPrivate ? work() : log.call(name, arg, work);
     });
 }
 function guestOf(entry, id) {
@@ -447,10 +449,17 @@ async function saveFile(entry, name, data, filters) {
 }
 const cleanName = (s) => (String(s || 'page').replace(/[\\/:*?"<>|\n\r]+/g, ' ').trim().slice(0, 80) || 'page');
 
+async function saveReport() {
+    const { canceled, filePath } = await dialog.showSaveDialog({ defaultPath: path.join(app.getPath('downloads'), `Horizon problem report ${new Date().toISOString().slice(0, 10)}.txt`), filters: [{ name: 'Text', extensions: ['txt'] }] });
+    if (canceled || !filePath) return false; await fs.promises.writeFile(filePath, log.report(), { mode: 0o600 }); return true;
+}
+handle('log', (entry, x) => { if (!entry.isPrivate) log.fromPage(x); return true; });
+handle('problem-log', async (_e, { action }) => action === 'folder' ? !await shell.openPath(log.open()) : action === 'save' ? saveReport() : log.state());
 handle('new-window', (_e, { kind, url }) => { createWindow({ kind: kind === 'private' ? 'private' : 'window', url: isWeb(url || '') ? url : '' }); });
 handle('close-window', (entry) => entry.win.close());
 handle('set-prefs', (_e, next) => {
-    for (const key of ['trackers', 'ads', 'secure', 'safe', 'passwords', 'gpc', 'askDownload', 'offline', 'autoUpdate', 'shareSpeed']) if (typeof next[key] === 'boolean') prefs[key] = next[key];
+    for (const key of ['trackers', 'ads', 'secure', 'safe', 'passwords', 'gpc', 'askDownload', 'offline', 'autoUpdate', 'shareSpeed', 'log']) if (typeof next[key] === 'boolean') prefs[key] = next[key];
+    if (typeof next.log === 'boolean') { log.setOn(prefs.log); writeJson('log.json', { on: prefs.log }); }
     if (!prefs.offline) { offline.clear(); if (person && !person.online) setPerson(null); }
     if ([0, 5, 15, 30].includes(next.lock)) prefs.lock = next.lock;
     if (['system', 'light', 'dark'].includes(next.theme)) nativeTheme.themeSource = prefs.theme = next.theme;
@@ -617,8 +626,8 @@ ipcMain.on('guest-suite-modules', (event, m) => { // what Talio's start page lis
     sendTo(from.entry, 'suite-modules', { guest: from.guest, user: text(m?.user, 200).toLowerCase(), central: m?.central === true, staff: typeof m?.staff === 'boolean' ? m.staff : null, title: text(m?.title, 120), at: key(m?.at) ? m.at : '',
         lists: { hotel: set(m?.lists?.hotel), business: set(m?.lists?.business), admin: list(m?.lists?.admin, 10).filter(key) } });
 });
-ipcMain.on('guest-suite-account', (event, a) => { const from = suiteEvent(event); if (from) sendTo(from.entry, 'suite-account', { guest: from.guest, busy: a?.busy === true, password: a?.password === true, passkeys: a?.passkeys === true, sso: a?.sso === true, role: String(a?.role || '').slice(0, 40) }); });
-ipcMain.on('guest-suite-opened', (event, r) => { const from = suiteEvent(event); if (from) sendTo(from.entry, 'suite-opened', { guest: from.guest, key: String(r?.key || '').slice(0, 20), ok: r?.ok === true, why: r?.why === 'till' ? 'till' : '' }); });
+ipcMain.on('guest-suite-account', (event, a) => { const from = suiteEvent(event); if (from && !from.entry.isPrivate && (a?.busy || typeof a?.changed === 'boolean')) log.line('NOTE', a.busy ? 'Talio Enterprise could not open its menu (an app is full screen, or it was not ready)' : `Role ${a.changed ? 'changed' : 'did not change'}`); if (from) sendTo(from.entry, 'suite-account', { guest: from.guest, busy: a?.busy === true, password: a?.password === true, passkeys: a?.passkeys === true, sso: a?.sso === true, role: String(a?.role || '').slice(0, 40), ...(Array.isArray(a?.roles) ? { roles: a.roles.slice(0, 12).map(r => ({ name: String(r?.name || '').slice(0, 60), what: String(r?.what || '').slice(0, 120), on: r?.on === true })) } : {}), ...(typeof a?.changed === 'boolean' ? { changed: a.changed, why: String(a.why || '').slice(0, 160) } : {}) }); });
+ipcMain.on('guest-suite-opened', (event, r) => { const from = suiteEvent(event); if (from && !from.entry.isPrivate) log.line('NOTE', `Module ${String(r?.key || '').replace(/[^a-z]/g, '').slice(0, 20)} ${r?.ok === true ? 'opened' : 'did not open'}`); if (from) sendTo(from.entry, 'suite-opened', { guest: from.guest, key: String(r?.key || '').slice(0, 20), ok: r?.ok === true, why: r?.why === 'till' ? 'till' : '' }); });
 ipcMain.on('guest-suite-forget', (event) => offline.forget(event.sender.id));
 // Nothing in the launcher can be used until somebody signs in with a Talio account, each time Horizon is opened.
 let person = null; // { name, user, online }; kept in memory only
@@ -630,6 +639,7 @@ async function setPerson(next) {
     if (next && !people.last) { people = { last: next.user, owner: people.owner || next.user }; writeJson('people.json', people); }
     if (next && people.last !== next.user) { person = null; await switchPerson(next.user); if (wanted !== next) return; }
     if (!next) for (const win of popups) win.destroy(); // windows that websites opened
+    log.step('NOTE', !next ? 'Signed out' : next.online ? 'Signed in with Talio Enterprise' : 'Signed in without internet'); // who it is, is not written
     person = next;
     for (const entry of windows.values()) sendTo(entry, 'person', person);
 }
@@ -644,9 +654,20 @@ setInterval(() => {
     if ((idle >= IDLE - 60) !== warned) { warned = !warned; tellAll('idle', { warn: warned }); }
 }, 10000);
 handle('last-person', (_e, { user }) => { if (!people.last && typeof user === 'string' && user) { people = { last: user.slice(0, 200), owner: user.slice(0, 200) }; writeJson('people.json', people); } });
-handle('account', async () => { // is Talio Enterprise reachable? If not, who can sign in here?
-    let online = false; // any answer counts: the encrypted connection proves it came from Talio Enterprise, not from a Wi-Fi sign-in page
-    try { await session.fromPartition(PARTITION).fetch(`${SUITE}/`, { method: 'HEAD', cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(4000) }); online = true; } catch (error) { online = /redirect/i.test(String(error)); }
+// Is Talio Enterprise reachable? Any answer counts: the encrypted connection proves it came from Talio Enterprise, not from a Wi-Fi
+// sign-in page. Asked again before saying no: the first question after Horizon or the Mac starts can fail or be slow.
+let asking = null;
+const reachable = () => asking ||= (async () => {
+    for (const ms of [6000, 10000]) {
+        const t = Date.now(), says = (x) => log.line('NET', `Talio Enterprise ${x} after ${Date.now() - t} ms (macOS says ${net.isOnline() ? 'online' : 'offline'})`);
+        try { await session.fromPartition(PARTITION).fetch(`${SUITE}/`, { method: 'HEAD', cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(ms) }); says('answers'); return true; } catch (error) { if (/redirect/i.test(String(error))) { says('answers'); return true; } says(`did not answer: ${log.clean(error?.message || error, 160)}`); }
+        if (!net.isOnline()) return false;
+        await new Promise(r => setTimeout(r, 700));
+    }
+    return false;
+})().finally(() => { asking = null; });
+handle('account', async () => { // if Talio Enterprise cannot be reached, who can sign in here?
+    const online = await reachable();
     return { online, ready: prefs.offline ? offline.count() : 0 };
 });
 // Other Talio apps (apps.js). Only these can be started, found by their bundle id.
@@ -668,8 +689,10 @@ handle('remove-mac-app', async (_e, { name }) => talioApps.remove(String(name), 
 handle('show-mac-app', async (_e, { name }) => { const f = await talioApps.find(String(name)); if (f) shell.showItemInFolder(f.path); return !!f; });
 handle('open-mac-app', async (_e, { name }) => { const f = await talioApps.find(String(name)); return f ? !(await shell.openPath(f.path)) : false; });
 handle('get-mac-app', async (_e, { name }) => {
-    const r = await talioApps.get(String(name), { fetcher: plainFetch, dir: app.getPath('downloads'), tmp: path.join(app.getPath('userData'), 'get'), appleSilicon: appleSilicon(), report: (p) => everywhere('app-progress', { name, ...p }) });
+    let stage = '';
+    const r = await talioApps.get(String(name), { fetcher: plainFetch, dir: app.getPath('downloads'), tmp: path.join(app.getPath('userData'), 'get'), appleSilicon: appleSilicon(), report: (p) => { if (p.state !== stage) log.line('NOTE', `${name}: ${stage = p.state}`); everywhere('app-progress', { name, ...p }); } });
     const opened = r.ok && !r.installed && !(await shell.openPath(r.file)); // not installed by Horizon: show the disk image
+    if (r.ok) log.line('NOTE', `${name}: ${r.installed ? 'installed' : 'downloaded, not installed'}`); else if (!r.cancelled) log.problem(`Installing ${name}`, r.message || 'It did not work', r.open ? 'warning' : 'error');
     everywhere('app-progress', { name, state: 'done', ok: r.ok, installed: !!r.installed, opened, cancelled: !!r.cancelled, message: r.message, open: !!r.open });
     return r.open ? 'open' : r.ok;
 });
@@ -692,10 +715,10 @@ handle('suite-open-module', (entry, { guest, key, kind, place }) => {
     contents.mainFrame.send('suite-open-module', { key, kind: kind === 'business' ? 'business' : 'hotel', place: typeof place === 'string' ? place.slice(0, 120) : undefined });
     return true;
 });
-handle('suite-account', (entry, { guest, what, lang }) => {
+handle('suite-account', (entry, { guest, what, lang, name }) => {
     const contents = guestOf(entry, guest);
-    if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE || !['read', 'home', 'password', 'passkeys', 'sso', 'lang', 'role'].includes(what)) return false;
-    contents.mainFrame.send('suite-account', { what, lang: /^(en|la|th|fr|zh)$/.test(lang) ? lang : undefined });
+    if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE || !['read', 'home', 'password', 'passkeys', 'sso', 'lang', 'role', 'roles', 'set-role'].includes(what)) return false;
+    contents.mainFrame.send('suite-account', { what, lang: /^(en|la|th|fr|zh)$/.test(lang) ? lang : undefined, name: typeof name === 'string' ? name.slice(0, 60) : undefined });
     return true;
 });
 ipcMain.on('guest-signin', (event, s) => {
@@ -776,7 +799,7 @@ handle('import-passwords', async (entry) => {
     return { count, name: path.basename(filePaths[0]) };
 });
 handle('trash-import', async () => { if (importedFile) await shell.trashItem(importedFile); importedFile = null; return true; });
-handle('about', () => ({ version: app.getVersion(), chromium: process.versions.chrome }));
+handle('about', () => ({ copyright: COPYRIGHT, version: app.getVersion(), chromium: process.versions.chrome }));
 
 // ---------- menu bar and keyboard shortcuts ----------
 // Menus in the person's language. A spelling suggestion is marked raw: it is not Horizon's own word.
@@ -815,6 +838,7 @@ function buildMenu() {
         { label: 'Favorites', submenu: [cmd('Add This Page to Favorites', 'bookmark', 'CmdOrCtrl+D'), cmd('Open Favorites Page', 'bookmarks', 'CmdOrCtrl+Alt+B'), cmd('Downloads', 'downloads', 'CmdOrCtrl+Shift+J'), cmd('Passwords', 'passwords')] },
         { label: 'Tab', submenu: [cmd('Next Tab', 'next-tab', 'Ctrl+Tab'), cmd('Previous Tab', 'previous-tab', 'Ctrl+Shift+Tab'), cmd('Search Tabs...', 'tab-search', 'CmdOrCtrl+Shift+A'), cmd('Open Location...', 'location', 'CmdOrCtrl+L'), { type: 'separator' }, cmd('Apps Launcher', 'launcher', 'CmdOrCtrl+Shift+L'),
             ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => hidden(cmd(`Tab ${n}`, 'tab-number', `CmdOrCtrl+${n}`, { n })))] },
+        { label: 'Help', role: 'help', submenu: [{ label: 'Open the Horizon Log Folder', click: () => shell.openPath(log.open()) }, { label: 'Save a Problem Report...', click: saveReport }] },
         { role: 'window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }] }
     ])));
 }
@@ -840,10 +864,13 @@ app.on('open-file', (event, file) => { event.preventDefault(); if (/\.(html?|pdf
 
 // Only the launcher's own windows may hold website views
 app.on('web-contents-created', (_event, contents) => {
+    log.watch(contents, contents.getType() !== 'webview', () => !!(windows.get(contents.id) || ownerOf(contents))?.isPrivate);
     contents.on('will-attach-webview', (event) => { if (!windows.has(contents.id)) event.preventDefault(); });
 });
 
+let updateWas = '';
 app.whenReady().then(() => {
+    log.start({ dir: path.join(app.getPath('home'), 'Horizon Log'), data: app.getPath('userData'), enabled: prefs.log = readJson('log.json', {}).on !== false });
     session.defaultSession.protocol.handle('talio-app', serveLauncher);
     people = { ...people, ...readJson('people.json', {}) }; openFilesOf(people.last);
     session.defaultSession.setPermissionRequestHandler((_c, permission, done) => done(AUTO_ALLOW.has(permission)));
@@ -855,8 +882,9 @@ app.whenReady().then(() => {
     fs.rm(dataFile('office'), { recursive: true, force: true }, () => {}); // copies of Aegis apps that 2.6 kept on the Mac
     safety.start({ dir: app.getPath('userData'), fetcher: (url, options) => session.defaultSession.fetch(url, options), onChange: () => { for (const entry of windows.values()) sendTo(entry, 'safety', safety.status()); } });
     talioApps.setup({ home: app.getPath('home'), book: path.join(app.getPath('userData'), 'apps.json'), share: () => prefs.shareSpeed });
-    const last = updates.start({ fetcher: (url, options) => session.defaultSession.fetch(url, options), auto: () => prefs.autoUpdate, tell: (s) => { for (const entry of windows.values()) sendTo(entry, 'update', s); } });
+    const last = updates.start({ fetcher: (url, options) => session.defaultSession.fetch(url, options), auto: () => prefs.autoUpdate, tell: (s) => { if (s.state !== updateWas) { updateWas = s.state; if (s.state === 'error' || (s.state === 'idle' && s.message)) log.problem('Updating Horizon', s.message); else log.line('NOTE', `Update of Horizon: ${s.state}${s.version ? ` ${s.version}` : ''}`); } for (const entry of windows.values()) sendTo(entry, 'update', s); } });
     if (last === 'ok') console.log(`Updated to ${app.getVersion()}`);
+    app.setAboutPanelOptions({ applicationName: 'Horizon Browser', applicationVersion: app.getVersion(), version: '', copyright: `${COPYRIGHT}\nMade by Talio Enterprise`, credits: 'Based on Chromium and Electron. Open-source parts belong to their authors.' });
     buildMenu();
     createWindow();
     app.on('activate', () => { if (!windows.size) createWindow(); });

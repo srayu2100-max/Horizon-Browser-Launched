@@ -4,10 +4,10 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const fast = require('./fast.js');
-// An app is known by its bundle id, which stays the same when the app gets another name (LinkCore was NetConfig, Chrono was Talio Time).
+// An app is known by its bundle id, which stays the same when the app gets another name (LinkCore was NetConfig, Pulse was T-Play, Chrono was Talio Time).
 const APPS = {
     LinkCore: { id: 'app.netconfig.desktop', names: ['LinkCore', 'NetConfig'], repo: 'srayu2100-max/LinkCore', file: () => /-mac\.dmg$/ },
-    'T-Play': { id: 'com.tplay.player', names: ['T-Play'], repo: 'srayu2100-max/Pulse', file: () => /^T-Play-macOS\.dmg$/, appleSiliconOnly: true },
+    'T-Play': { title: 'Pulse', id: 'com.tplay.player', names: ['Pulse', 'T-Play'], repo: 'srayu2100-max/Pulse', file: () => /^(?:Pulse|T-Play)-macOS\.dmg$/, appleSiliconOnly: true },
     Chrono: { id: 'com.talio.time', names: ['Chrono', 'Talio Time'], repo: 'srayu2100-max/Chrono', file: (arm) => arm ? /-macOS-arm64\.dmg$/ : /-macOS-x86_64\.dmg$/ }
 };
 // The Aegis apps that work without internet. They share one project, so its releases are read once for all of them, and an app's

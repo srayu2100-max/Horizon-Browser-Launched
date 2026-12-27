@@ -154,10 +154,10 @@ The till is open. Press Exit in the till first.|ເຄື່ອງຂາຍເ�
 Find an app|ຊອກຫາແອັບ|ค้นหาแอป|Chercher une appli|查找应用
 No app has that name.|ບໍ່ມີແອັບຊື່ນີ້.|ไม่มีแอปชื่อนี้|Aucune appli ne porte ce nom.|没有这个名称的应用。
 People, payroll, attendance and your company tools.|ພະນັກງານ, ເງິນເດືອນ, ການເຂົ້າວຽກ ແລະ ເຄື່ອງມືຂອງບໍລິສັດ.|พนักงาน เงินเดือน การลงเวลา และเครื่องมือของบริษัท|Personnel, paie, présences et outils de votre entreprise.|员工、薪资、考勤和公司工具。
-LinkCore. Switches, routers, firewalls and Wi-Fi.|LinkCore. ສະວິດ, ເຣົາເຕີ, ໄຟວໍ ແລະ Wi-Fi.|LinkCore สวิตช์ เราเตอร์ ไฟร์วอลล์ และ Wi-Fi|LinkCore. Commutateurs, routeurs, pare-feu et Wi-Fi.|LinkCore。交换机、路由器、防火墙和 Wi-Fi。
+Switches, routers, firewalls and Wi-Fi.|ສະວິດ, ເຣົາເຕີ, ໄຟວໍ ແລະ Wi-Fi.|สวิตช์ เราเตอร์ ไฟร์วอลล์ และ Wi-Fi|Commutateurs, routeurs, pare-feu et Wi-Fi.|交换机、路由器、防火墙和 Wi-Fi。
 T-Assistance. Help staff on their computers.|T-Assistance. ຊ່ວຍພະນັກງານໃນຄອມພິວເຕີຂອງເຂົາ.|T-Assistance ช่วยพนักงานบนคอมพิวเตอร์ของเขา|T-Assistance. Aider le personnel sur son ordinateur.|T-Assistance。远程协助员工的电脑。
-Secure Office. Documents, sheets, slides, mail.|Secure Office. ເອກະສານ, ຕາຕະລາງ, ສະໄລ້, ອີເມວ.|Secure Office เอกสาร ตาราง สไลด์ อีเมล|Secure Office. Documents, tableurs, présentations, e-mail.|Secure Office。文档、表格、幻灯片、邮件。
-T-Play. Music all day, also without internet.|T-Play. ເພງຕະຫຼອດມື້, ບໍ່ມີອິນເຕີເນັດກໍໄດ້.|T-Play เพลงทั้งวัน แม้ไม่มีอินเทอร์เน็ต|T-Play. De la musique toute la journée, même sans internet.|T-Play。全天音乐，无网络也能播放。
+Secure Office. Documents, sheets, slides, PDF.|Secure Office. ເອກະສານ, ຕາຕະລາງ, ສະໄລ້, PDF.|Secure Office เอกสาร ตาราง สไลด์ PDF|Secure Office. Documents, tableurs, présentations, PDF.|Secure Office。文档、表格、幻灯片、PDF。
+Music all day, also without internet.|ເພງຕະຫຼອດມື້, ບໍ່ມີອິນເຕີເນັດກໍໄດ້.|เพลงทั้งวัน แม้ไม่มีอินเทอร์เน็ต|De la musique toute la journée, même sans internet.|。全天音乐，无网络也能播放。
 Fingerprint and face scanners. For the scanner computer.|ເຄື່ອງສະແກນລາຍນິ້ວມື ແລະ ໃບໜ້າ. ສຳລັບຄອມທີ່ຕໍ່ເຄື່ອງສະແກນ.|เครื่องสแกนลายนิ้วมือและใบหน้า สำหรับคอมที่ต่อเครื่องสแกน|Lecteurs d'empreintes et de visages. Pour l'ordinateur relié aux lecteurs.|指纹和人脸扫描仪。用于连接扫描仪的电脑。
 Open|ເປີດ|เปิด|Ouvrir|打开
 Get|ຕິດຕັ້ງ|ติดตั้ง|Installer|获取
@@ -219,6 +219,26 @@ Remove {0}|ລຶບ {0}|ลบ {0}|Supprimer {0}|移除 {0}
 Remove {0} from this Mac?|ລຶບ {0} ອອກຈາກ Mac ນີ້ບໍ?|ลบ {0} ออกจาก Mac นี้ไหม|Supprimer {0} de ce Mac ?|从此 Mac 移除 {0}？
 The app goes to the Trash. Its settings stay on this Mac, so they are back if you get it again.|ແອັບຈະໄປຖັງຂີ້ເຫຍື້ອ. ການຕັ້ງຄ່າຍັງຢູ່ໃນ Mac ນີ້, ຕິດຕັ້ງໃໝ່ກໍໄດ້ຄືນ.|แอปจะไปที่ถังขยะ การตั้งค่ายังอยู่ใน Mac นี้ ติดตั้งใหม่ก็ได้คืน|L'appli va à la corbeille. Ses réglages restent sur ce Mac et reviennent si vous la réinstallez.|应用将移到废纸篓。其设置保留在此 Mac 上，重新安装后即可恢复。
 {0} is in the Trash|{0} ຢູ່ໃນຖັງຂີ້ເຫຍື້ອແລ້ວ|{0} อยู่ในถังขยะแล้ว|{0} est dans la corbeille|{0} 已移到废纸篓
+Changing your role...|ກຳລັງປ່ຽນບົດບາດ...|กำลังเปลี่ยนบทบาท...|Changement de rôle...|正在切换角色…
+Getting your roles...|ກຳລັງໂຫຼດບົດບາດ...|กำลังโหลดบทบาท...|Chargement de vos rôles...|正在获取您的角色…
+Your role is now {0}|ບົດບາດຂອງທ່ານຕອນນີ້ແມ່ນ {0}|บทบาทของคุณตอนนี้คือ {0}|Votre rôle est maintenant {0}|您现在的角色是 {0}
+Your role did not change. Try again.|ບົດບາດບໍ່ໄດ້ປ່ຽນ. ລອງໃໝ່.|บทบาทไม่ได้เปลี่ยน ลองใหม่|Votre rôle n'a pas changé. Réessayez.|角色未更改。请重试。
+Talio Enterprise did not answer. Try again.|Talio Enterprise ບໍ່ຕອບ. ລອງໃໝ່.|Talio Enterprise ไม่ตอบ ลองใหม่|Talio Enterprise n'a pas répondu. Réessayez.|Talio Enterprise 没有响应。请重试。
+See the staff portal as another person...|ເບິ່ງໜ້າພະນັກງານໃນນາມຄົນອື່ນ...|ดูหน้าพนักงานในฐานะคนอื่น...|Voir le portail du personnel comme une autre personne...|以其他人的身份查看员工门户…
+Problem log|ບັນທຶກບັນຫາ|บันทึกปัญหา|Journal des problèmes|问题日志
+Keep a log|ເກັບບັນທຶກ|เก็บบันทึก|Tenir un journal|保留日志
+What was pressed, what Horizon did and what went wrong, in a text file for each day. It is kept on this Mac for 30 days and is not sent anywhere. Websites, searches, typed text, names and passwords are never in it.|ສິ່ງທີ່ກົດ, ສິ່ງທີ່ Horizon ເຮັດ ແລະ ສິ່ງທີ່ຜິດພາດ, ໃນໄຟລ໌ຂໍ້ຄວາມແຕ່ລະມື້. ເກັບໄວ້ໃນ Mac ນີ້ 30 ມື້ ແລະ ບໍ່ຖືກສົ່ງໄປໃສ. ບໍ່ມີເວັບໄຊ, ການຄົ້ນຫາ, ຂໍ້ຄວາມທີ່ພິມ, ຊື່ ຫຼື ລະຫັດຜ່ານ.|สิ่งที่กด สิ่งที่ Horizon ทำ และสิ่งที่ผิดพลาด ในไฟล์ข้อความของแต่ละวัน เก็บไว้ใน Mac เครื่องนี้ 30 วันและไม่ส่งไปที่ใด ไม่มีเว็บไซต์ การค้นหา ข้อความที่พิมพ์ ชื่อ หรือรหัสผ่าน|Ce qui a été pressé, ce que Horizon a fait et ce qui a échoué, dans un fichier texte par jour. Il reste 30 jours sur ce Mac et n'est envoyé nulle part. Il ne contient jamais de sites, de recherches, de texte saisi, de noms ni de mots de passe.|每天一个文本文件，记录按下的内容、Horizon 的操作和出错情况。在此 Mac 上保留 30 天，不会发送到任何地方。其中绝不包含网站、搜索、输入的文字、姓名或密码。
+Log files|ໄຟລ໌ບັນທຶກ|ไฟล์บันทึก|Fichiers du journal|日志文件
+Open folder|ເປີດໂຟນເດີ|เปิดโฟลเดอร์|Ouvrir le dossier|打开文件夹
+Problem report|ລາຍງານບັນຫາ|รายงานปัญหา|Rapport de problème|问题报告
+One file with the last 3 days, to send to whoever fixes Horizon|ໄຟລ໌ດຽວຂອງ 3 ມື້ຫຼ້າສຸດ, ສຳລັບສົ່ງໃຫ້ຜູ້ແກ້ໄຂ Horizon|ไฟล์เดียวของ 3 วันล่าสุด สำหรับส่งให้ผู้แก้ไข Horizon|Un fichier avec les 3 derniers jours, à envoyer à la personne qui répare Horizon|包含最近 3 天的一个文件，可发送给修复 Horizon 的人
+Save report...|ບັນທຶກລາຍງານ...|บันทึกรายงาน...|Enregistrer le rapport...|保存报告…
+The problem report is saved|ບັນທຶກລາຍງານແລ້ວ|บันทึกรายงานแล้ว|Le rapport est enregistré|问题报告已保存
+Problems since Horizon started|ບັນຫາຕັ້ງແຕ່ເປີດ Horizon|ปัญหาตั้งแต่เปิด Horizon|Problèmes depuis le démarrage de Horizon|Horizon 启动以来的问题
+No problems since Horizon started|ບໍ່ມີບັນຫາຕັ້ງແຕ່ເປີດ Horizon|ไม่มีปัญหาตั้งแต่เปิด Horizon|Aucun problème depuis le démarrage de Horizon|Horizon 启动以来没有问题
+Open the Horizon Log Folder|ເປີດໂຟນເດີບັນທຶກ Horizon|เปิดโฟลเดอร์บันทึก Horizon|Ouvrir le dossier du journal Horizon|打开 Horizon 日志文件夹
+Save a Problem Report...|ບັນທຶກລາຍງານບັນຫາ...|บันทึกรายงานปัญหา...|Enregistrer un rapport de problème...|保存问题报告…
+Help|ຊ່ວຍເຫຼືອ|ช่วยเหลือ|Aide|帮助
 Close {0} and update it?|ປິດ {0} ແລ້ວອັບເດດບໍ?|ปิด {0} แล้วอัปเดตไหม|Fermer {0} et le mettre à jour ?|关闭 {0} 并更新？
 {0} is still open. It can have its old name, {1}. If something is not saved, it asks you first.|{0} ຍັງເປີດຢູ່. ມັນອາດໃຊ້ຊື່ເກົ່າ {1}. ຖ້າມີວຽກທີ່ຍັງບໍ່ໄດ້ບັນທຶກ, ແອັບຈະຖາມທ່ານກ່ອນ.|{0} ยังเปิดอยู่ อาจใช้ชื่อเดิมคือ {1} หากมีงานที่ยังไม่ได้บันทึก แอปจะถามคุณก่อน|{0} est encore ouvert, peut-être sous son ancien nom, {1}. Si un travail n'est pas enregistré, l'app vous le demande d'abord.|{0} 仍在运行，可能显示旧名称 {1}。如有未保存的内容，应用会先询问您。
 Close and update|ປິດ ແລະ ອັບເດດ|ปิดแล้วอัปเดต|Fermer et mettre à jour|关闭并更新
@@ -504,6 +524,12 @@ Downloading for the first time...|ກຳລັງດາວໂຫຼດຄັ້�
 Not downloaded yet. You are not protected from dangerous sites until this is done.|ຍັງບໍ່ໄດ້ດາວໂຫຼດ. ທ່ານຍັງບໍ່ຖືກປ້ອງກັນຈາກເວັບອັນຕະລາຍຈົນກວ່າຈະແລ້ວ.|ยังไม่ได้ดาวน์โหลด คุณยังไม่ได้รับการป้องกันจากเว็บอันตรายจนกว่าจะเสร็จ|Pas encore téléchargé. Vous n'êtes pas protégé des sites dangereux d'ici là.|尚未下载。完成之前您不受危险网站防护。
 {0} suspected dangerous sites, {1} ad services and {2} trackers. Updated {3}. Ads and trackers from EasyList and EasyPrivacy by the EasyList authors (easylist.to).|ເວັບອັນຕະລາຍ {0}, ບໍລິການໂຄສະນາ {1} ແລະ ຕົວຕິດຕາມ {2}. ອັບເດດ {3}. ໂຄສະນາ ແລະ ຕົວຕິດຕາມຈາກ EasyList ແລະ EasyPrivacy ໂດຍຜູ້ຂຽນ EasyList (easylist.to).|เว็บอันตราย {0} บริการโฆษณา {1} และตัวติดตาม {2} อัปเดต {3} โฆษณาและตัวติดตามจาก EasyList และ EasyPrivacy โดยผู้เขียน EasyList (easylist.to)|{0} sites suspects, {1} services de publicité et {2} traqueurs. Mis à jour : {3}. Publicités et traqueurs : EasyList et EasyPrivacy, par les auteurs d'EasyList (easylist.to).|{0} 个疑似危险网站、{1} 个广告服务和 {2} 个跟踪器。更新于 {3}。广告和跟踪器数据来自 EasyList 作者的 EasyList 和 EasyPrivacy (easylist.to)。
 Needs a Mac with Touch ID|ຕ້ອງໃຊ້ Mac ທີ່ມີ Touch ID|ต้องใช้ Mac ที่มี Touch ID|Nécessite un Mac avec Touch ID|需要带触控 ID 的 Mac
+Horizon Browser is made by Talio Enterprise, for its hotels and businesses.|Horizon Browser ສ້າງໂດຍ Talio Enterprise ສຳລັບໂຮງແຮມ ແລະ ທຸລະກິດຂອງຕົນ.|Horizon Browser สร้างโดย Talio Enterprise สำหรับโรงแรมและธุรกิจในเครือ|Horizon Browser est créé par Talio Enterprise pour ses hôtels et entreprises.|Horizon Browser 由 Talio Enterprise 为其酒店和企业开发。
+Open website|ເປີດເວັບໄຊ|เปิดเว็บไซต์|Ouvrir le site|打开网站
+Copyright|ລິຂະສິດ|ลิขสิทธิ์|Droits d'auteur|版权
+© {0} Talio Enterprise Suite. All rights reserved.|© {0} Talio Enterprise Suite. ສະຫງວນລິຂະສິດ.|© {0} Talio Enterprise Suite สงวนลิขสิทธิ์|© {0} Talio Enterprise Suite. Tous droits réservés.|© {0} Talio Enterprise Suite。保留所有权利。
+Open-source parts|ສ່ວນໂອເພັນຊອດ|ส่วนโอเพนซอร์ส|Composants open source|开源组件
+Horizon is built with Chromium, Electron and other open-source software. Those parts belong to their authors and keep their own licences.|Horizon ສ້າງດ້ວຍ Chromium, Electron ແລະ ຊອບແວໂອເພັນຊອດອື່ນ. ສ່ວນເຫຼົ່ານັ້ນເປັນຂອງຜູ້ສ້າງ ແລະ ໃຊ້ໃບອະນຸຍາດຂອງຕົນ.|Horizon สร้างด้วย Chromium, Electron และซอฟต์แวร์โอเพนซอร์สอื่น ๆ ส่วนเหล่านั้นเป็นของผู้สร้างและใช้สัญญาอนุญาตของตน|Horizon est construit avec Chromium, Electron et d'autres logiciels open source. Ces éléments appartiennent à leurs auteurs et gardent leurs licences.|Horizon 使用 Chromium、Electron 和其他开源软件构建。这些组件归其作者所有，并保留各自的许可证。
 Horizon {0}, based on Chromium {1}|Horizon {0}, ໃຊ້ Chromium {1}|Horizon {0} ใช้ Chromium {1}|Horizon {0}, basé sur Chromium {1}|Horizon {0}，基于 Chromium {1}
 Changes made in a private window are not kept.|ການປ່ຽນແປງໃນໜ້າຕ່າງສ່ວນຕົວຈະບໍ່ຖືກເກັບ.|การเปลี่ยนแปลงในหน้าต่างส่วนตัวจะไม่ถูกเก็บ|Les changements faits en fenêtre privée ne sont pas gardés.|在隐私窗口中所做的更改不会保留。
 Appearance|ຮູບແບບ|รูปแบบ|Apparence|外观

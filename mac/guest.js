@@ -118,23 +118,44 @@ if (location.origin === 'https://talioenterprisesuite.cloud' && window === windo
     };
     let accountTold = false, asking = false;
     window.addEventListener('DOMContentLoaded', () => setInterval(() => { tellModules(); if (modulesTold && !accountTold && !working && !asking) { asking = true; readAccount().finally(() => { asking = false; }); } if (!inside()) accountTold = false; }, 700));
-    ipcRenderer.on('suite-account', async (_event, { what, lang }) => {
+    // The roles in Talio's own Switch Role window. Horizon shows them in its menu and presses the one that is chosen
+    const roleBox = () => q('[role="dialog"]:not(#talioHub)'), roleButtons = () => [...roleBox()?.querySelectorAll('.space-y-2 > button') || []];
+    const roleOf = (b) => { const t = b.firstElementChild; return { name: short(t?.children[0], 60), what: short(t?.children[1]), on: b.children.length > 1 }; };
+    const openRoles = async () => { if (!nameBtn() || !await openMenu()) return false; const chip = chips()[1]; if (!chip) { nameBtn().click(); return false; } chip.click(); return until(() => roleButtons().length, 3000); };
+    const newRole = async () => { // another role may open other modules: look again on the start page
+        delete lists.hotel; delete lists.business; delete lists.admin; surveyed = 0; staff = undefined; title = '';
+        if (!q('#talioHub')) { q('#toHub')?.click(); await until(() => q('#talioHub')); }
+        q('#suiteHome')?.click(); // hotels and businesses are both read again
+    };
+    ipcRenderer.on('suite-account', async (_event, { what, lang, name }) => {
         if (!inside()) return;
         await until(() => !asking && !working, 4000);
         if (what === 'read') return void readAccount();
         if (what === 'home') { if (q('#posTill')) return void ipcRenderer.send('guest-suite-opened', { key: 'hrm', ok: false, why: 'till' }); if (!q('#talioHub')) q('#toHub')?.click(); return; }
+        if (what === 'roles' || what === 'set-role') {
+            const close = () => roleBox()?.querySelector('button[aria-label="Close"], header button, button')?.click();
+            if (asking) return; asking = true;
+            try {
+                if (!await openRoles()) return void ipcRenderer.send('guest-suite-account', { busy: true });
+                if (what === 'roles') { const roles = roleButtons().map(roleOf).filter(x => x.name), box = roleBox(); (box.querySelector('[aria-label="Close"]') || box.querySelector('button')).click(); await until(() => !roleBox(), 2000); asking = false; const now = await readAccount(); if (now) ipcRenderer.send('guest-suite-account', { ...now, roles }); return; }
+                const button = roleButtons().find(b => roleOf(b).name === name); if (!button) { close(); return void ipcRenderer.send('guest-suite-account', { busy: true }); }
+                const problem = () => q('[role="dialog"]:not(#talioHub) p.text-rose-600');
+                button.click(); await until(() => !inside() || !roleBox() || problem(), 20000);
+                const why = short(problem(), 160), changed = !roleBox(); if (!changed) close();
+                await pause(300); const now = inside() && await readAccount(); if (now) ipcRenderer.send('guest-suite-account', { ...now, changed, why }); if (changed && inside()) await newRole();
+            } finally { asking = false; }
+            return;
+        }
         if (!nameBtn() || !await openMenu()) { if (what !== 'lang') ipcRenderer.send('guest-suite-account', { busy: true }); return; }
         const role = what === 'role' && chips()[1], before = role ? short(role.lastElementChild, 40) : '';
         const button = { password: q('#menuPassword'), passkeys: q('#menuPasskeys'), sso: q('#menuSso'), lang: chips()[0], role }[what];
         if (!button) { nameBtn().click(); return void readAccount(); }
         button.click();
         if (what === 'lang') { const at = ['en', 'la', 'th', 'fr', 'zh'].indexOf(lang); await until(() => q('[role="dialog"] .space-y-2 > button'), 1500); [...document.querySelectorAll('[role="dialog"]:not(#talioHub) .space-y-2 > button')].slice(0, 5)[at]?.click(); }
-        if (what === 'role') { // another role may open other modules: look again on the start page
+        if (what === 'role') {
             await pause(600); await until(() => !inside() || !q('[role="dialog"]:not(#talioHub)'), 5 * 60000); await pause(300);
             const now = inside() && await readAccount(); if (!now || now.role === before) return;
-            delete lists.hotel; delete lists.business; delete lists.admin; surveyed = 0; staff = undefined; title = '';
-            if (!q('#talioHub')) { q('#toHub')?.click(); await until(() => q('#talioHub')); }
-            q('#suiteHome')?.click(); // hotels and businesses are both read again
+            await newRole();
         }
     });
     ipcRenderer.on('suite-open-module', async (_event, x) => {

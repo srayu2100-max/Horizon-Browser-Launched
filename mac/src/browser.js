@@ -55,7 +55,7 @@ const bytes = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n > 1e6 ? (n / 1e6
 // ---------- saved data (shared between windows; private windows only read it) ----------
 const KEY = 'talio_browser_';
 const DEFAULTS = {
-    settings: { theme: 'system', vertical: false, narrow: false, bar: 'always', favButton: true, home: true, engine: 'Google', startup: 'restore', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true, autoUpdate: true, shareSpeed: false, sleep: 120, language: 'en' },
+    settings: { theme: 'system', vertical: false, narrow: false, bar: 'always', favButton: true, home: true, engine: 'Google', startup: 'restore', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true, autoUpdate: true, shareSpeed: false, log: true, sleep: 120, language: 'en' },
     bookmarks: [{ id: 'talio', title: 'Talio Enterprise', url: HOME, folder: '' }, { id: 'github', title: 'GitHub', url: 'https://github.com/', folder: '' }],
     history: [], zoom: {}, session: null, shortcuts: []
 };
@@ -728,15 +728,15 @@ const settingsAt = { group: 'General', query: '' }, info = {};
 const GROUP_ICONS = {
     General: 'M4 7H14M18 7H20M4 17H6M10 17H20M16 9.5a2.5 2.500 0 1 0 0-5a2.500 2.500 0 0 0 0 5M8 19.500a2.500 2.500 0 1 0 0-5a2.500 2.500 0 0 0 0 5', Look: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 3V21M12 8H20M12 13H21',
     'Updates and apps': 'M20 11a8 8 0 1 0-2.300 6M20 5V11H14', 'Safety and privacy': 'M12 3L20 6V11.500C20 16.500 16.600 19.800 12 21.500C7.400 19.800 4 16.500 4 11.500V6Z', Passwords: 'M8 15a4 4 0 1 0 0-8a4 4 0 0 0 0 8M12 11H21V15M17 11V14',
-    Downloads: 'M12 4V15M7 10.500L12 15.500L17 10.500M5 20H19', About: 'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18M12 11V16M12 8V8.100'
+    Downloads: 'M12 4V15M7 10.500L12 15.500L17 10.500M5 20H19', 'Problem log': 'M6 3H14L19 8V21H6ZM14 3V8H19M9 12H16M9 16H13', About: 'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18M12 11V16M12 8V8.100'
 };
 function openSettings(group) {
     if (shut()) return; Object.assign(settingsAt, { group: group || settingsAt.group, query: '' });
     if (KIND === 'main') { window.closeFullBrowser(); switchTab('settings'); } else openPage('settings');
 }
 async function settingsInfo() { // what the app knows and the page shows
-    const [def, about, safety, perms, lock] = await Promise.all(['default-browser', 'about', 'safety', 'permissions', 'lock-state'].map(c => native.call(c).catch(() => null)));
-    Object.assign(info, { def, about, safety, perms, lock }); drawSettings();
+    const [def, about, safety, perms, lock, log] = await Promise.all(['default-browser', 'about', 'safety', 'permissions', 'lock-state', 'problem-log'].map(c => native.call(c).catch(() => null)));
+    Object.assign(info, { def, about, safety, perms, lock, log }); drawSettings();
 }
 function appSays(a) {
     if (a.note) return a.note; if (a.busy) return `${tr(a.busy.text)}${a.busy.percent ? ` \u00b7 ${a.busy.percent}%` : ''}`; if (lookingForApps) return 'Checking...'; if (!a.looked) return '';
@@ -770,7 +770,7 @@ function settingsGroups() {
             set('Update by itself', 'Horizon gets new versions and puts them in place when it closes', toggle('autoUpdate', { id: 'auto-update-toggle' })),
             set('Horizon', u ? `Version ${u.current}${horizonSays(u) ? ` \u00b7 ${horizonSays(u)}` : ''}` : '', u && ['ready', 'manual'].includes(u.state) && b(u.state === 'ready' ? 'Restart now' : 'Get', () => pill.click(), 'new'), { head: 'On this Mac', raw: true, picture: h('span', { class: 'logo st-pic' }), id: 'horizon-version' }),
             ...macApps().map(a => { const name = a.prefix + a.suffix, act = a.busy ? 'Cancel' : a.updateAvailable ? 'Update' : a.installed ? '' : 'Get';
-                return set(name === a.mac || isAegis(a) ? name : `${name} (${a.mac})`, appSays(a), [a.busy?.percent > 0 && h('progress', { max: '100', value: String(a.busy.percent), 'aria-label': a.busy.text }), a.installed && !a.running && !a.busy && b('Remove', () => window.removeMacApp(a.mac), 'line', { 'aria-label': `Remove ${name}` }), act && !lookingForApps && a.looked && b(act, () => act === 'Cancel' ? window.cancelMacApp(a.mac) : window.getMacApp(a.mac), act === 'Update' ? 'new' : 'line', { 'aria-label': `${act} ${name}` })], { raw: true, picture: picture(a.artType), fresh: a.updateAvailable, app: a.mac }); }),
+                return set(name, appSays(a), [a.busy?.percent > 0 && h('progress', { max: '100', value: String(a.busy.percent), 'aria-label': a.busy.text }), a.installed && !a.running && !a.busy && b('Remove', () => window.removeMacApp(a.mac), 'line', { 'aria-label': `Remove ${name}` }), act && !lookingForApps && a.looked && b(act, () => act === 'Cancel' ? window.cancelMacApp(a.mac) : window.getMacApp(a.mac), act === 'Update' ? 'new' : 'line', { 'aria-label': `${act} ${name}` })], { raw: true, picture: picture(a.artType), fresh: a.updateAvailable, app: a.mac }); }),
             set('Talio Enterprise and Nova', 'Always the newest version', null, { head: 'From the web', picture: picture('talio') })] },
         { name: 'Safety and privacy', rows: [
             set('Warn about dangerous sites', 'Checked on this Mac. The addresses you visit are not sent anywhere.', toggle('safe')), set('Always use encrypted connections', 'Asks before opening a site that has none', toggle('secure')),
@@ -783,7 +783,14 @@ function settingsGroups() {
             !Object.keys(info.perms || {}).length && set('Site permissions', 'No sites have saved permissions.', null)] },
         { name: 'Passwords', rows: [set('Offer to save passwords', null, toggle('passwords')), set('Saved passwords', 'View, add, import and delete', b('Manage...', () => openPage('passwords')))] },
         { name: 'Downloads', rows: [set('Ask where to save each file', 'Otherwise files go to your Downloads folder', toggle('askDownload')), set('Leave room for others', 'Downloads use less of the internet, so calls and the till stay quick', toggle('shareSpeed')), set('Downloads', null, b('See all downloads', () => openPage('downloads'))), set('Put inactive tabs to sleep', 'Saves memory. Sleeping tabs reload when you return to them.', pick('sleep', [[0, 'Never'], [30, 'After 30 minutes'], [120, 'After 2 hours'], [360, 'After 6 hours']], true))] },
-        { name: 'About', rows: [set('Horizon Browser', info.about ? `Horizon ${info.about.version}, based on Chromium ${info.about.chromium}` : '', null, { picture: h('span', { class: 'logo st-pic' }) }), set('Updates and apps', 'Not included: extensions and sync. Horizon updates itself from its GitHub releases, so install new versions to get security fixes.', null)] }
+        { name: 'Problem log', rows: [
+            set('Keep a log', 'What was pressed, what Horizon did and what went wrong, in a text file for each day. It is kept on this Mac for 30 days and is not sent anywhere. Websites, searches, typed text, names and passwords are never in it.', toggle('log')),
+            set('Log files', info.log?.folder || '', b('Open folder', () => native.call('problem-log', { action: 'folder' }), 'line'), { raw: true }),
+            set('Problem report', 'One file with the last 3 days, to send to whoever fixes Horizon', b('Save report...', async () => { if (await native.call('problem-log', { action: 'save' })) showToast('The problem report is saved'); }, 'new')),
+            ...(info.log?.recent || []).map((p, i) => set(`${new Date(p.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })} \u00b7 ${p.area}`, [p.text, p.fix].filter(Boolean).join(' '), null, { raw: true, head: i ? null : 'Problems since Horizon started' })),
+            info.log && !info.log.recent.length && set('No problems since Horizon started', null, null)] },
+        { name: 'About', rows: [set('Horizon Browser', info.about ? `Horizon ${info.about.version}, based on Chromium ${info.about.chromium}` : '', null, { picture: h('span', { class: 'logo st-pic' }) }), set('Talio Enterprise', 'Horizon Browser is made by Talio Enterprise, for its hotels and businesses.', b('Open website', () => window.openInBrowser(HOME), 'line'), { picture: picture('talio') }),
+            set('Copyright', info.about?.copyright || '', null), set('Open-source parts', 'Horizon is built with Chromium, Electron and other open-source software. Those parts belong to their authors and keep their own licences.', null), set('Updates and apps', 'Not included: extensions and sync. Horizon updates itself from its GitHub releases, so install new versions to get security fixes.', null)] }
     ];
     for (const g of groups) g.rows = g.rows.filter(Boolean);
     return groups;
@@ -887,7 +894,7 @@ native.on('open-tab', ({ url, background, split: inSplit }) => { if (shut()) ret
 function showBrowser() { if (shut()) return; if (!browserOpen()) switchTab('browser'); }
 function applySettings() {
     const s = S(); root.classList.toggle('vertical', s.vertical); root.classList.toggle('narrow', s.vertical && s.narrow); homeBtn.hidden = !s.home;
-    native.call('set-prefs', { theme: s.theme, trackers: s.trackers, ads: s.ads, secure: s.secure, lock: s.lock, safe: s.safe, passwords: s.passwords, gpc: s.gpc, askDownload: s.askDownload, offline: s.offline, autoUpdate: s.autoUpdate, shareSpeed: s.shareSpeed }); drawBar(); draw(); syncBar(); drawSettings(); refreshPages('newtab');
+    native.call('set-prefs', { theme: s.theme, trackers: s.trackers, ads: s.ads, secure: s.secure, lock: s.lock, safe: s.safe, passwords: s.passwords, gpc: s.gpc, askDownload: s.askDownload, offline: s.offline, autoUpdate: s.autoUpdate, shareSpeed: s.shareSpeed, ...(PRIVATE ? {} : { log: s.log }) }); drawBar(); draw(); syncBar(); drawSettings(); refreshPages('newtab');
 }
 // Sign-in belongs to Talio Enterprise and lives in its tab, so the launcher always goes back to that tab.
 function isSuite(url) { try { return new URL(url).origin === new URL(HOME).origin; } catch { return false; } }
@@ -916,25 +923,35 @@ const ACCOUNT_ICONS = { password: ['#c2620c', ...KEY_ICON], passkeys: ['#0b7a50'
     settings: ['#7a5a4c', 'M4 7H13M19 7H20M4 17H5M11 17H20M16 7m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M8 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0'],
     role: ['#c2620c', 'M12 3L20 6V11.500C20 16.500 16.600 19.800 12 21.500C7.400 19.800 4 16.500 4 11.500V6ZM12 8.500V12.500M12 16h.01'], out: ['#a12e0c', 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'] };
 const accountIcon = (what) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); for (const [k, v] of [['viewBox', '0 0 24 24'], ['width', 22], ['height', 22], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', 2], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true']]) s.setAttribute(k, v); s.style.color = ACCOUNT_ICONS[what][0]; p.setAttribute('d', ACCOUNT_ICONS[what].slice(1).join('')); s.append(p); return s; };
-let accountMenu = null, accountHas = null, langOpen = false; // accountHas: what Talio's own menu offers this person
+let accountMenu = null, accountHas = null, langOpen = false, rolesOpen = false, roles = null, roleBusy = ''; // accountHas: what Talio's own menu offers this person
 const accountBtn = document.getElementById('account-btn');
-function closeAccount(focus) { if (!accountMenu) return; accountMenu.remove(); accountMenu = null; langOpen = false; accountBtn.setAttribute('aria-expanded', 'false'); if (focus) accountBtn.focus(); }
+function closeAccount(focus) { if (!accountMenu) return; accountMenu.remove(); accountMenu = null; langOpen = rolesOpen = false; accountBtn.setAttribute('aria-expanded', 'false'); if (focus) accountBtn.focus(); }
 function drawAccountMenu() {
     if (!accountMenu || !person) return;
     const at = [...accountMenu.querySelectorAll('button')].indexOf(document.activeElement), has = person.online ? accountHas || { password: true } : {}, lang = W.lang();
-    const row = (what, label, onclick, end) => h('button', { type: 'button', role: 'menuitem', 'data-do': what, 'aria-expanded': what === 'lang' ? String(langOpen) : null, onclick }, accountIcon(what), h('span', {}, label), end);
+    const row = (what, label, onclick, end) => h('button', { type: 'button', role: 'menuitem', 'data-do': what, 'aria-expanded': what === 'lang' ? String(langOpen) : what === 'role' ? String(rolesOpen) : null, onclick }, accountIcon(what), h('span', {}, label), end);
     const talio = (what, label, end) => row(what, label, () => { closeAccount(); doInTalio(what); }, end), title = modules?.title() || '';
     accountMenu.replaceChildren(...[
         h('div', { class: 'who' }, h('b', { raw: true }, person.name), person.online ? title && h('small', { raw: true }, title) : h('small', {}, 'No internet')),
         has.password && talio('password', 'Change my password'), has.passkeys && talio('passkeys', 'My passkeys'), has.sso && talio('sso', 'Company sign-in'),
         row('lang', 'Language', () => { langOpen = !langOpen; drawAccountMenu(); }, h('em', { class: 'blue', raw: true }, { la: 'LO' }[lang] || lang.toUpperCase())),
         langOpen && h('div', { class: 'langs', role: 'group', 'aria-label': 'Language' }, [['en', 'English'], ['la', 'ລາວ'], ['th', 'ไทย'], ['fr', 'Français'], ['zh', '中文']].map(([k, n]) => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(k === lang), 'data-lang': k, raw: true, onclick: () => { setLanguage(k); drawAccountMenu(); const t = suiteTab(); if (t?.user && t.wcId) native.call('suite-account', { guest: t.wcId, what: 'lang', lang: k }); } }, n))),
-        has.role && talio('role', 'Switch Role', h('em', { class: 'amber', raw: true }, has.role)),
+        has.role && row('role', 'Switch Role', () => { rolesOpen = !rolesOpen; drawAccountMenu(); if (rolesOpen) askRoles('roles'); }, h('em', { class: 'amber', raw: true }, has.role)),
+        has.role && rolesOpen && h('div', { class: 'roles', role: 'group', 'aria-label': 'Switch Role' }, roleBusy || !roles ? h('p', { role: 'status' }, roleBusy ? 'Changing your role...' : 'Getting your roles...')
+            : [roles.map(r => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(r.on), 'data-role': r.name, onclick: () => { if (r.on) return; roleBusy = r.name; drawAccountMenu(); askRoles('set-role', r.name); } }, h('span', {}, h('b', { raw: true }, r.name), h('small', { raw: true }, r.what)), r.on && h('i', { 'aria-hidden': 'true' }, '\u2713'))),
+                roles.some(r => /\u{1F9D1}/u.test(r.name)) && roles.length > 2 && h('button', { type: 'button', role: 'menuitem', class: 'more', onclick: () => { closeAccount(); doInTalio('role'); } }, 'See the staff portal as another person...')]),
         row('settings', 'Settings', () => { closeAccount(); openSettings(); }),
         h('hr'), !person.online && row('sso', 'Sign in with internet', async () => { closeAccount(); if ((await native.call('account'))?.online) window.openInBrowser(HOME); else showToast('There is still no internet'); }),
         row('out', 'Sign out', () => { closeAccount(); signOut(); })
     ].filter(Boolean));
     if (at >= 0) accountMenu.querySelectorAll('button')[at]?.focus();
+}
+// The roles are read and changed in the Talio page that waits out of sight, so nothing opens. Talio itself decides what is allowed
+let roleTimer = 0;
+function askRoles(what, name) {
+    const t = suiteTab(), fail = () => { if (what === 'set-role' ? !roleBusy : roles) return; roleBusy = ''; rolesOpen = false; drawAccountMenu(); showToast('Talio Enterprise did not answer. Try again.'); };
+    if (!t?.user || !t.wcId) return fail();
+    clearTimeout(roleTimer); roleTimer = setTimeout(fail, 30000); native.call('suite-account', { guest: t.wcId, what, name });
 }
 // These steps are Talio Enterprise's own windows, so a new password is typed there and never in Horizon
 async function doInTalio(what) {
@@ -943,8 +960,11 @@ async function doInTalio(what) {
 }
 native.on('suite-account', (a) => {
     if (a.guest !== suiteTab()?.wcId) return;
+    if (a.busy) roleBusy = '', rolesOpen = false, drawAccountMenu();
     if (a.busy) return showToast('An app is open full screen in Talio Enterprise. Close it there, then choose this again.');
-    accountHas = a; drawAccountMenu();
+    accountHas = a; if (a.roles) { roles = a.roles; clearTimeout(roleTimer); }
+    if (typeof a.changed === 'boolean') { const to = roleBusy; roleBusy = ''; clearTimeout(roleTimer); if (a.changed) { roles = null; showToast(`Your role is now ${to.replace(/^[^\p{L}]+/u, '')}`); closeAccount(); window.switchTab('apps'); } else { showToast(a.why || 'Your role did not change. Try again.'); } }
+    drawAccountMenu();
 });
 async function signOut() {
     const text = person.online ? 'If you sign out, Talio Enterprise closes. Save your work there first.' : 'There is no internet. You can use the other apps. Company data opens again when the internet is back.';
@@ -1097,6 +1117,10 @@ function drawNotice() {
 }
 window.updateAegisApps = () => macApps().filter(a => isAegis(a) && a.updateAvailable && !a.busy).forEach(a => window.getMacApp(a.mac));
 // An Aegis app that is not on this Mac yet needs internet to be installed
+setInterval(async () => { // signed in without internet: say when it is back
+    if (!person || person.online || gate || KIND !== 'main') return; const was = aegisState.online, back = await lookForInternet();
+    if (person && !person.online && back !== was) { modules?.draw?.(); draw(); if (back) showToast('The internet is back. Click your name to sign in to Talio Enterprise.'); }
+}, 15000);
 async function lookForInternet() { const online = navigator.onLine && !!(await native.call('account'))?.online; if (aegisState.online !== online) { aegisState.online = online; window.renderAegis(); } return online; }
 window.showMacApp = (name) => native.call('show-mac-app', { name });
 window.removeMacApp = async (name) => {
@@ -1109,7 +1133,7 @@ window.openMacApp = async (name) => showToast(await native.call('open-mac-app', 
 const MB = (n) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
 // The Aegis apps that can be on this Mac are looked after like the other apps, but shown on the Aegis page
 for (const a of aegisApps()) if (a.look !== 'mail') Object.assign(a, { mac: a.key, id: a.key, prefix: a.name, suffix: '', artType: a.look, installed: false });
-const macApps = () => [...apps.filter(a => a.mac), ...aegisApps().filter(a => a.mac)], isAegis = (a) => aegisApps().includes(a), appTitle = (key) => aegisApps().find(a => a.key === key)?.name || key;
+const macApps = () => [...apps.filter(a => a.mac), ...aegisApps().filter(a => a.mac)], isAegis = (a) => aegisApps().includes(a), appTitle = (key) => { const a = macApps().find(a => a.mac === key); return aegisApps().find(a => a.key === key)?.name || (a ? a.prefix + a.suffix : key); };
 window.getMacApp = (name) => { const a = macApps().find(x => x.mac === name); if (!a || a.busy) return; a.note = ''; a.busy = { text: 'Finding the newest version...', percent: 0 }; window.renderApps(); native.call('get-mac-app', { name }).then(r => { if (r === 'open') closing = closing.then(() => closeAndUpdate(name)); }); };
 // An app cannot be replaced while it is open. One question at a time, also after Update all
 let closing = Promise.resolve();
@@ -1198,4 +1222,16 @@ window.switchTab = (name) => { if (gate) return; baseSwitch(name); if (name === 
     if (person) findMacApps();
     window.talioBrowserReady = true;
 })();
+
+// ---------- the log (log.js): what is pressed in Horizon itself, with only Horizon's own words, never a name or a page ----------
+if (!PRIVATE) {
+    const said = (e) => { for (const w of [e.getAttribute('aria-label'), e.getAttribute('title')]) if (W.knows(w)) return w; const t = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let n = t.nextNode(); n; n = t.nextNode()) { const x = (n.en || n.data).trim(); if (W.knows(x)) return x; } return ''; };
+    document.addEventListener('click', (ev) => {
+        const e = ev.target.closest?.('button,a,select,input,summary,[role=button],[role=menuitem],[role=tab]'); if (!e || !ev.isTrusted) return;
+        const at = e.closest('[id]')?.id || '', d = e.dataset, more = [d.do, d.app, d.module, d.lang].filter(x => /^[\w-]{1,30}$/.test(x || '')).join(' ');
+        native.call('log', { kind: 'CLICK', text: `${said(e) ? `"${said(e).slice(0, 60)}"` : e.tagName.toLowerCase()}${more ? ` ${more}` : ''}${at ? ` in #${at.slice(0, 40)}` : ''}` });
+    }, true);
+    addEventListener('error', (e) => { if (e.message) native.call('log', { kind: 'PROBLEM', text: e.message, stack: e.error?.stack }); });
+    addEventListener('unhandledrejection', (e) => native.call('log', { kind: 'PROBLEM', text: e.reason?.message || String(e.reason), stack: e.reason?.stack }));
+}
 })();
