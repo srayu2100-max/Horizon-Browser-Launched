@@ -1,6 +1,6 @@
-# Horizon Browser for Mac
+# Horizon Browser for Mac and Windows
 
-Horizon Browser, the Talio app launcher and browser, as a Mac app, built with Electron. It uses the launcher page in `../index.html`, so changes made there are included the next time you build.
+Horizon Browser, the Talio app launcher and browser, as an app for Mac and Windows, built with Electron from the same source. This page speaks of the Mac; what is different on Windows is under [Windows](#windows). It uses the launcher page in `../index.html`, so changes made there are included the next time you build.
 
 ## Build it
 
@@ -19,6 +19,21 @@ The app is not registered with Apple, so other Macs block it the first time. Go 
 ## The installer
 
 Publishing a release on GitHub builds `Horizon-Browser-Mac.dmg` on a Mac, installs it there to see that the app opens, and attaches it to the release if it is not there yet (`.github/workflows/mac.yml`). The release tag must match the version in `package.json`, such as `v2.0.0`. The installer window is set in `installer/settings.py`.
+
+## Windows
+
+`npm run build:win` makes `dist/Horizon-Browser-Windows-Setup.exe`, on Linux, Windows or a Mac. It needs [NSIS 3](https://nsis.sourceforge.io) (`makensis`; on Linux `apt install nsis`, on a Mac `brew install makensis`). Publishing a release builds it too, tries it on a real Windows and attaches it to the release, next to the Mac installer (`.github/workflows/windows.yml`).
+
+- For Windows 10 and 11, 64-bit. Windows 11 on ARM runs it as well
+- It installs for one person, in `%LOCALAPPDATA%\Programs\Horizon Browser`, without an administrator. The installer is `installer/windows.nsi`
+- It is not signed with a code signing certificate, so Windows says "Windows protected your PC" the first time: **More info**, then **Run anyway**
+- **Updates** work as on the Mac: the new installer is downloaded and checked, and runs without questions after Horizon has closed. If it cannot finish, the version from before stays
+- **Default browser:** Windows lets only the person choose it, so the button opens Windows' own Settings
+- **Passwords and cookies** are encrypted with a key of the Windows account. There is no Touch ID, so Horizon asks for the Talio password
+- **Other apps:** the Aegis apps and Pulse are installed, updated and removed with their own Windows installers. Chrono is a zip file in Downloads. LinkCore has no Windows version yet
+- **Sharing the screen** shows a list of screens and windows to choose from
+- Shortcuts use Ctrl for ⌘, Alt for ⌥ and Shift for ⇧. The Alt key shows the menu
+- Texts that differ on Windows are in `WINDOWS` in `words.js`; in every other text "Mac" becomes "PC"
 
 ## The browser
 
@@ -93,7 +108,7 @@ Horizon can require the owner's signature on every update, so that a stolen GitH
 
 1. Once, on your own Mac: `node tools/update-key.mjs new`. Keep the secret key and its passphrase away from GitHub, with a copy in a safe place. If it is lost, installed Horizons cannot update any more and people have to install by hand.
 2. Commit `update-key.pem` and release that version. Copies older than it still update without a signature.
-3. For each release after that: wait until GitHub has added the installer, download it, run `node tools/update-key.mjs sign <file>`, compare the number with the build log, and add the `.sig` file to the release. Without it, Horizon does not offer the update.
+3. For each release after that: wait until GitHub has added the installer, download it, run `node tools/update-key.mjs sign <file>` (once for the Mac file and once for the Windows file), compare the number with the build log, and add the `.sig` file to the release. Without it, Horizon does not offer the update.
 
 For a signature by Apple, put the name of a Developer ID certificate in `HORIZON_SIGN_ID` before `npm run build`. Then the warning at the first start goes away after the app is also notarized by Apple.
 
@@ -108,6 +123,8 @@ For a signature by Apple, put the name of a Developer ID certificate in `HORIZON
 | `vault.js` | Saved passwords |
 | `identity.js` | Asks Talio's server who signed in |
 | `near.js`, `switches.js` | What counts as the own network, and start options that are refused |
+| `windows.js` | What only Windows needs: other apps, links and files |
+| `installer/windows.nsi` | The Windows installer |
 | `tunnel.js` | Cloudflare's secure tunnel |
 | `signature.js`, `tools/update-key.mjs` | The owner's signature on updates |
 | `updates.js` | Horizon's own updates |
@@ -124,9 +141,9 @@ For a signature by Apple, put the name of a Developer ID certificate in `HORIZON
 | `build-lists.mjs` | Puts a first list of dangerous sites into the app |
 | `tests/security.test.js` | `npm test`: the security rules |
 | `src/` | The browser (`browser.js`, `browser.css`) and the style source |
-| `pack.mjs` | Creates the universal Mac app |
+| `pack.mjs` | Creates the universal Mac app, or with `--win` the Windows installer |
 | `harden.mjs` | Turns off developer switches, turns on cookie encryption and tamper checks, and removes unused languages |
-| `build/icon.icns` | App icon |
+| `build/icon.icns`, `build/icon.ico` | App icon |
 
 ## Lists used
 

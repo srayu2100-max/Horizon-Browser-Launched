@@ -1,13 +1,15 @@
 // Horizon updates itself from the newest GitHub release. It downloads in the background, checks the file against the
 // checksum GitHub publishes and against the owner's own signature (signature.js), and changes over when Horizon closes. Apple's own updater needs a Developer ID signature, so
-// this does what a person would do by hand (the same way as NetConfig's electron/macupdate.js).
+// this does what a person would do by hand (the same way as NetConfig's electron/macupdate.js). On Windows the new installer runs without
+// questions after Horizon has closed (installer/windows.nsi); it puts the old version back if something goes wrong.
 const fs = require('fs');
 const path = require('path');
 const { execFile, spawn } = require('child_process');
 const { app } = require('electron');
 const talioApps = require('./apps.js');
 const signature = require('./signature.js');
-const REPO = 'srayu2100-max/Horizon-Browser-Launched', FILE = 'Horizon-Browser-Mac.dmg', ID = 'com.talio.launcher';
+const windows = require('./windows.js');
+const REPO = 'srayu2100-max/Horizon-Browser-Launched', win = process.platform === 'win32', FILES = { darwin: 'Horizon-Browser-Mac.dmg', win32: 'Horizon-Browser-Windows-Setup.exe' }, ID = 'com.talio.launcher';
 const parts = (v) => (/^v?(\d+)\.(\d+)\.(\d+)$/.exec(v) || []).slice(1).map(Number);
 const newer = (a, b) => { const x = parts(a), y = parts(b); if (x.length < 3 || y.length < 3) return false; for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
 const run = (cmd, args) => new Promise((ok, no) => execFile(cmd, args, { timeout: 10 * 60000 }, (error, out, err) => error ? no(error) : ok(`${out}${err}`)));
@@ -15,14 +17,16 @@ const bundle = () => path.resolve(process.execPath, '..', '..', '..');
 const dir = () => path.join(app.getPath('userData'), 'update');
 let state = { state: 'idle', version: '', percent: 0, message: '' }, pending = null, busy = false, leaving = false, missed = false, tell = () => {}, fetcher = null;
 const set = (next) => { state = { ...state, ...next }; tell(status()); };
+const CLEAR = { recursive: true, force: true, maxRetries: 10, retryDelay: 200 };
 const status = () => ({ ...state, current: app.getVersion() });
 
 function canReplace() { // not from the installer window, not from a copy that macOS moved aside, and not without the right to write there
+    if (win) return app.isPackaged && path.dirname(process.execPath).toLowerCase() === path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Horizon Browser').toLowerCase(); // where the installer puts it
     const b = bundle();
     if (process.platform !== 'darwin' || !app.isPackaged || !b.endsWith('.app') || b.startsWith('/Volumes/') || b.includes('/AppTranslocation/')) return false;
     try { fs.accessSync(path.dirname(b), fs.constants.W_OK); fs.accessSync(b, fs.constants.W_OK); return true; } catch { return false; }
 }
-async function newest(get = fetcher) {
+async function newest(get = fetcher, FILE = FILES[process.platform] || FILES.darwin) {
     const res = await get(`https://api.github.com/repos/${REPO}/releases?per_page=30`, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store', signal: AbortSignal.timeout(20000) });
     if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
     const signed = !!signature.publicKey(); // from the first version that has the owner's key, only releases signed with it count
@@ -39,6 +43,10 @@ async function checkSignature(next) { // the download already matched this check
 const team = async (file) => /TeamIdentifier=([A-Z0-9]{10})\b/.exec(await run('/usr/bin/codesign', ['-dv', file]).catch(() => ''))?.[1] || '';
 const read = async (file, key) => (await run('/usr/bin/plutil', ['-extract', key, 'raw', path.join(file, 'Contents/Info.plist')])).trim();
 async function unpack(dmg, version) {
+    if (win) { // the installer itself is what is kept. It has to be of the promised version, or Horizon would update for ever
+        if (windows.versionOf(dmg) !== version) throw new Error('This is not the expected version');
+        const fresh = path.join(dir(), 'setup.exe'); fs.renameSync(dmg, fresh); return fresh;
+    }
     const at = fs.mkdtempSync(path.join(dir(), 'disk-')), fresh = path.join(dir(), 'Horizon Browser.app');
     await run('/usr/bin/hdiutil', ['attach', dmg, '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', at]);
     try { await run('/usr/bin/ditto', [path.join(at, 'Horizon Browser.app'), fresh]); } finally { await run('/usr/bin/hdiutil', ['detach', at, '-force']).catch(() => {}); }
@@ -58,7 +66,7 @@ async function check(byHand) {
         if (!next) { set({ state: 'latest', version: '', message: '' }); return status(); }
         if (!canReplace()) { set({ state: 'manual', version: next.version }); return status(); }
         set({ state: 'downloading', version: next.version, percent: 0 });
-        fs.rmSync(dir(), { recursive: true, force: true }); fs.mkdirSync(dir(), { recursive: true });
+        fs.rmSync(dir(), CLEAR); fs.mkdirSync(dir(), { recursive: true });
         let last = -1;
         const got = await talioApps.download(next.asset, { key: 'Horizon Browser', fetcher, dir: dir(), report: (p) => { const percent = p.state === 'downloading' ? Math.floor(p.received / p.total * 100) : 100; if (percent !== last) set({ percent: last = percent }); } });
         if (!got.ok) throw new Error(got.message || 'cancelled');
@@ -85,6 +93,7 @@ function install(again) { // the change happens after Horizon has closed; if it 
     if (!pending || leaving) return false;
     leaving = true;
     const file = path.join(dir(), 'install.sh'), result = path.join(app.getPath('userData'), 'update-result');
+    if (win) { fs.rmSync(result, { force: true }); spawn(pending.app, ['/S', `/PID=${process.pid}`, ...(again ? ['/RUN'] : [])], { detached: true, stdio: 'ignore', cwd: app.getPath('temp') }).unref(); return true; }
     fs.writeFileSync(file, SCRIPT, { mode: 0o700 }); fs.rmSync(result, { force: true });
     spawn('/bin/sh', [file, String(process.pid), bundle(), pending.app, again ? 'open' : '', result], { detached: true, stdio: 'ignore' }).unref();
     return true;
@@ -93,7 +102,8 @@ function start(options) {
     ({ fetcher, tell } = options);
     const result = path.join(app.getPath('userData'), 'update-result'); let last = '';
     try { last = fs.readFileSync(result, 'utf8').trim(); fs.rmSync(result, { force: true }); } catch { /* no update before this start */ }
-    fs.rmSync(dir(), { recursive: true, force: true }); // leftovers
+    const clear = () => { try { if (!busy && !pending) fs.rmSync(dir(), { recursive: true, force: true }); } catch { /* the installer that started Horizon is still closing */ } };
+    clear(); if (win) setTimeout(clear, 8000); // leftovers
     if (last === 'failed') state.message = 'The last update could not be put in place.';
     const auto = () => { if (options.auto()) check(false); };
     setTimeout(auto, 12000); setInterval(auto, 3 * 3600000);

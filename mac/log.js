@@ -13,13 +13,13 @@ const day = (d = new Date()) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${t
 const clock = (d = new Date()) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}`;
 const file = (d) => path.join(folder, `Horizon Log ${day(d)}.txt`);
 const OURS = /^(?:[\w-]+\.)*(?:talioenterprisesuite\.cloud|github\.com|githubusercontent\.com)$/i;
-const home = os.homedir();
+const home = os.homedir(), win = process.platform === 'win32', here = (t) => win ? t.replace(/\b(Mac)\b/g, 'PC').replace('may write in Applications', 'may write in its own folder') : t;
 function clean(text, max = 600) {
     let s = String(text ?? '').slice(0, max * 3).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ');
     s = s.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s'"<>)]+/gi, (u) => { try { const x = new URL(u); return x.protocol === 'talio-app:' ? path.basename(x.pathname) : x.protocol === 'https:' && OURS.test(x.hostname) ? `https://${x.hostname}/\u2026` : '[address]'; } catch { return '[address]'; } });
     s = s.replace(/[^\s@'"<>]+@[^\s@'"<>]+\.[^\s@'"<>]+/g, '[e-mail]').replace(/\b(password|passphrase|secret|token|cookie|authorization|bearer|key)(["']?\s*[:=]\s*)\S+/gi, '$1$2[hidden]');
     s = s.replace(/\b(?:eyJ|gh[pousr]_|github_pat_|sb_)[\w.-]{8,}/g, '[hidden]');
-    if (home.length > 3) s = s.split(home).join('~'); s = s.replace(/\/Users\/[^/\s]+/g, '~').replace(/~\/(?:Downloads|Desktop|Documents)\/[^\n:]*/g, (f) => `${f.split('/').slice(0, 2).join('/')}/[file]`);
+    if (home.length > 3) s = s.split(home).join('~'); s = s.replace(/(?:[a-z]:)?[\\/]Users[\\/][^\\/\s]+/gi, '~').replace(/~[\\/](?:Downloads|Desktop|Documents)[\\/][^\n:]*/g, (f) => `${f.split(/[\\/]/).slice(0, 2).join('/')}/[file]`);
     return s.trim().slice(0, max);
 }
 function line(kind, text) {
@@ -45,7 +45,7 @@ const FIXES = [
     [/damaged|not the right file/i, 'The download did not match its checksum. Try again on another network.'],
     [/EACCES|EPERM|not permitted/i, 'This Mac did not allow it. Check that this account may write in Applications.']
 ];
-const fixFor = (t) => FIXES.find(([re]) => re.test(t))?.[1] || '';
+const fixFor = (t) => here(FIXES.find(([re]) => re.test(t))?.[1] || '');
 const recent = [], seen = new Map(); // the same problem within a minute is written once
 function problem(area, error, level = 'error') {
     const text = clean(error?.message || error, 600) || 'Something went wrong, without a message.', key = `${area}|${text}`; if (Date.now() - (seen.get(key) || 0) < SAME) return; seen.set(key, Date.now()); if (seen.size > 200) seen.clear();
@@ -70,7 +70,7 @@ function start({ dir, data, enabled = true }) {
     folder = dir; on = enabled; running = path.join(data, 'running.json');
     process.on('uncaughtExceptionMonitor', (e) => problem('Horizon', e)); process.on('unhandledRejection', (e) => { problem('Horizon', e); console.error(e); });
     line('START', machine());
-    try { const was = JSON.parse(fs.readFileSync(running, 'utf8')); problem('Horizon', `Horizon or this Mac stopped last time without closing properly. It was opened ${new Date(was.at).toLocaleString('en-GB')}, version ${was.v}.`, 'warning'); } catch { /* it closed as it should */ }
+    try { const was = JSON.parse(fs.readFileSync(running, 'utf8')); problem('Horizon', `Horizon or this ${win ? 'PC' : 'Mac'} stopped last time without closing properly. It was opened ${new Date(was.at).toLocaleString('en-GB')}, version ${was.v}.`, 'warning'); } catch { /* it closed as it should */ }
     try { fs.writeFileSync(running, JSON.stringify({ at: Date.now(), v: app.getVersion() }), { mode: 0o600 }); } catch { /* disk full */ }
     app.on('will-quit', () => { line('STOP', 'Horizon closed'); fs.rmSync(running, { force: true }); });
     app.on('child-process-gone', (_e, d) => { if (!['clean-exit', 'killed'].includes(d.reason)) problem('Horizon', `A part of Horizon stopped: ${d.name || d.type} (${d.reason}, ${d.exitCode})`); });

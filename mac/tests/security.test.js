@@ -70,6 +70,31 @@ test('every text has its five languages, and every call of the page is on the li
     for (const l of require('../words.js').LINES.split('\n').filter(Boolean)) assert.equal(l.split('|').length, 5, l);
     const calls = text('preload.js'); for (const m of text('main.js').matchAll(/^handle\('([\w-]+)'/gm)) assert(calls.includes(`'${m[1]}'`), m[1]);
 });
+test('on Windows no text speaks of a Mac, and every Windows text belongs to one that is used', () => {
+    const W = require('../words.js'), keys = new Set(W.LINES.split('\n').map(l => l.split('|')[0].toLowerCase()));
+    for (const l of W.WINDOWS.split('\n').filter(Boolean)) { assert.equal(l.split('|').length, 6, l); assert(keys.has(l.split('|')[0].toLowerCase()), l); }
+    try {
+        W.windows(true);
+        for (const lang of W.LANGS) { W.use(lang); for (const l of W.LINES.split('\n').filter(l => l && !l.startsWith('Use Touch ID'))) { const said = W.tr(l.split('|')[0].replace('{0}', 'Quill').replace('{1}', '2')); assert(!/\bMac\b|macOS|Touch ID|Keychain|Finder|Trash|\bApplications\b(?!\.$)|触控 ID|钥匙串|访达/.test(said) || (lang === 'fr' && !/Mac|Touch|Finder/.test(said)), `${lang}: ${said}`); } }
+        W.use('en'); assert.equal(W.tr('Remove Mac Tools from this Mac?'), 'Remove Mac Tools from this PC?', 'a name is left alone'); assert.equal(W.tr('A page about the Mac'), 'A page about the Mac');
+        assert.equal(W.keys('\u21e7\u2318N'), 'Ctrl+Shift+N'); assert.equal(W.keys('\u2318Y'), 'Ctrl+H');
+        W.windows(false); assert.equal(W.tr('Not on this Mac'), 'Not on this Mac'); assert.equal(W.keys('\u21e7\u2318N'), '\u21e7\u2318N');
+    } finally { W.windows(false); W.use('en'); }
+});
+test('what Windows hands over at the start: web pages, local PDFs and Talio\'s link, nothing else', () => {
+    const { asked } = require('../windows.js'), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'hz-')), S = 'https://talioenterprisesuite.cloud', start = (...a) => asked(['Horizon Browser.exe', ...a], dir);
+    fs.writeFileSync(path.join(dir, 'a b.pdf'), ''); fs.writeFileSync(path.join(dir, 'x.exe'), '');
+    assert.equal(start('--', 'https://example.com/a'), 'https://example.com/a'); assert.equal(start('--', `taliohorizon://open?u=${encodeURIComponent(`${S}/?a=1`)}`), `${S}/?a=1`); assert(start('a b.pdf').startsWith('file:///'));
+    for (const bad of [[], ['--x=https://a.com'], ['x.exe'], ['none.pdf'], ['javascript:alert(1).html'], ['\\\\evil.com\\share\\a.pdf'], ['//evil.com/a.pdf'], ['file://evil.com/a.pdf'], ['taliohorizon://open?u=https%3A%2F%2Fevil.com%2F']]) assert.equal(start(...bad), null, bad.join(' '));
+    fs.rmSync(dir, { recursive: true }); const nsi = text('installer/windows.nsi'); assert(nsi.includes('Classes\\taliohorizon"')); for (const m of nsi.matchAll(/'(.*%1.*)'/g)) assert(m[1].includes('" -- "%1"'), m[1]);
+});
+test('each computer gets its own file of a release', async () => {
+    const { APPS, fileOf } = require('../apps.js'), updates = require('../updates.js'), s = require('../signature.js'), was = s.publicKey;
+    assert.equal(fileOf(APPS.WordCraft, true, true).exec('Quill-1.1.0-Windows-Setup.exe')[1], '1.1.0'); assert(!fileOf(APPS.WordCraft, true, true).test('Quill-1.1.0-Mac-Universal.zip')); assert(fileOf(APPS.WordCraft, true, false).test('Quill-1.1.0-Mac-Universal.zip'));
+    assert(fileOf(APPS['T-Play'], false, true).test('T-Play-Windows-Setup.exe')); assert(!fileOf(APPS['T-Play'], false, true).test('T-Play-Windows-Portable.zip')); assert(!fileOf(APPS.LinkCore, false, true).test('LinkCore-1.0.35-mac.dmg'));
+    const file = (name) => ({ name, state: 'uploaded' }), fetcher = async () => ({ ok: true, json: async () => [{ tag_name: 'v3.0.0', assets: [file('Horizon-Browser-Mac.dmg')] }, { tag_name: 'v2.0.0', assets: [file('Horizon-Browser-Mac.dmg'), file('Horizon-Browser-Windows-Setup.exe')] }] });
+    try { s.publicKey = () => null; assert.equal((await updates.newest(fetcher, 'Horizon-Browser-Windows-Setup.exe')).version, '2.0.0'); assert.equal((await updates.newest(fetcher, 'Horizon-Browser-Mac.dmg')).version, '3.0.0'); } finally { s.publicKey = was; }
+});
 test('a website can open Horizon only on Talio itself', () => {
     const { SCHEME, toSuite } = require('../links.js'), S = 'https://talioenterprisesuite.cloud', link = (u) => `taliohorizon://open?u=${encodeURIComponent(u)}`;
     assert(text('pack.mjs').includes(`schemes: ['${SCHEME}']`));

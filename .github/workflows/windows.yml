@@ -1,0 +1,82 @@
+name: Build Horizon Browser for Windows
+
+# Builds the Windows installer, installs it on a real Windows, opens the app to see that it starts, and keeps the installer with the run.
+# Publishing a release on GitHub also attaches the installer to that release, next to the one for Mac (mac.yml).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  pull_request:
+    paths: ['mac/**', 'index.html', '.github/workflows/windows.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mac
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: The release and the app have the same version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: test "$TAG" = "v$(node -p "require('./package.json').version")" || { echo "::error::The tag is $TAG but the app is v$(node -p "require('./package.json').version")"; exit 1; }
+      - run: npm test
+      - run: sudo apt-get update -q && sudo apt-get install -qy nsis
+      - run: npm run build:win
+      - run: ls -l dist/*.exe; sha256sum dist/*.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Horizon-Browser-Windows
+          path: mac/dist/Horizon-Browser-Windows-Setup.exe
+          if-no-files-found: error
+
+  try:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: Horizon-Browser-Windows
+      - name: Install it, open it, open a link, update it and remove it
+        shell: pwsh
+        run: ./mac/tests/on-windows.ps1 ./Horizon-Browser-Windows-Setup.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: windows-test
+          path: '*.png'
+          if-no-files-found: ignore
+
+  attach:
+    if: github.event_name == 'release'
+    needs: try
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: Horizon-Browser-Windows
+      - name: Attach the installer to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx Horizon-Browser-Windows-Setup.exe; then echo "The release already has the installer"; else
+            gh release upload "$TAG" Horizon-Browser-Windows-Setup.exe --repo "$GITHUB_REPOSITORY"; fi

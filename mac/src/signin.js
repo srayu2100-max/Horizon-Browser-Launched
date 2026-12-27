@@ -29,7 +29,7 @@ window.horizonSignIn = ({ h, language, native, load, save, reveal, recheck }) =>
         language: ['Language', 'ພາສາ', 'ภาษา', 'Langue', '语言']
     };
     let kept = load('signin') || {}, lang = LANGS.some(l => l[0] === kept.lang) ? kept.lang : 'en';
-    const w = (key, n) => WORDS[key][LANGS.findIndex(l => l[0] === lang)].replace('{n}', n);
+    const w = (key, n) => window.horizonWords.here(WORDS[key][LANGS.findIndex(l => l[0] === lang)]).replace('{n}', n);
     const keep = (next) => save('signin', kept = { ...kept, ...next });
     let mode = 'signin', error = '', busy = false, info = {}, typed = { user: kept.user || '', pass: '', code: '' }, timer = null, sent = false;
     const page = h('div', { class: 'hz-login' });
