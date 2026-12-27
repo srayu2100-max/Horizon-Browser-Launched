@@ -20,6 +20,7 @@ const MAX = 1024 ** 3;
 const trusted = (url) => { try { const u = new URL(url); return u.protocol === 'https:' && (u.hostname === 'github.com' || u.hostname.endsWith('.githubusercontent.com')); } catch { return false; } };
 const fail = (message) => Object.assign(new Error(message), { shown: true });
 
+const isOpenNow = (name) => Object.assign(fail(`Close ${titleOf(name)} first, then try again.`), { open: !!APPS[name].many });
 async function sumOf(file) { const h = crypto.createHash('sha256'); for await (const part of fs.createReadStream(file)) h.update(part); return h.digest('hex'); }
 function freeName(dir, name) {
     const { name: base, ext } = path.parse(name);
@@ -36,7 +37,7 @@ async function guarded(name, work) { // one at a time for each app, and nothing 
     catch (error) {
         const why = error?.shown ? error : stop.signal.aborted ? stop.signal.reason : error;
         if (why?.cancelled) return { ok: false, cancelled: true };
-        return { ok: false, message: why?.shown ? why.message : why?.code === 'ENOSPC' ? 'There is not enough space on this Mac.' : 'The download did not work. Check the internet and try again.' };
+        return { ok: false, open: !!why?.open, message: why?.shown ? why.message : why?.code === 'ENOSPC' ? 'There is not enough space on this Mac.' : 'The download did not work. Check the internet and try again.' };
     } finally { clearTimeout(quiet); running.delete(name); }
 }
 async function fetchFile(asset, { fetcher, dir, report, stop, alive }) {
@@ -144,7 +145,7 @@ async function place(name, file, version, tmp) {
         let from = ''; for (const e of fs.readdirSync(at, { withFileTypes: true })) if (e.isDirectory() && e.name.endsWith('.app') && await plist(path.join(at, e.name), 'CFBundleIdentifier') === app.id) from = path.join(at, e.name);
         if (!from) throw new Error('The app is not in the file');
         await run('/usr/bin/codesign', ['--verify', '--deep', from], 180000);
-        const have = await find(name); if (have && await isOpen(have.path)) throw fail(`Close ${titleOf(name)} first, then try again.`);
+        const have = await find(name); if (have && await isOpen(have.path)) throw isOpenNow(name);
         const can = (d) => { try { fs.accessSync(d, fs.constants.W_OK); return true; } catch { return false; } };
         const old = have?.inApplications ? have.path : '', dir = old ? path.dirname(old) : folders().find(can) || folders()[1];
         fs.mkdirSync(dir, { recursive: true });
@@ -170,7 +171,7 @@ async function get(name, { fetcher, dir, tmp, appleSilicon, report }) {
     let installed = false;
     const r = await guarded(name, async (stop, alive) => {
         report({ state: 'starting' });
-        const have = await find(name); if (have && await isOpen(have.path)) throw fail(`Close ${titleOf(name)} first, then try again.`);
+        const have = await find(name); if (have && await isOpen(have.path)) throw isOpenNow(name);
         const next = await release(app, fetcher, appleSilicon, stop.signal);
         if (!mac) return fetchFile(next.asset, { fetcher, dir, report, stop, alive });
         const own = path.join(tmp, name); fs.rmSync(own, { recursive: true, force: true }); fs.mkdirSync(own, { recursive: true });
@@ -183,6 +184,15 @@ async function get(name, { fetcher, dir, tmp, appleSilicon, report }) {
     });
     return { ...r, installed };
 }
+// Asks an open Aegis app to quit, as Quit in its menu does: it asks about unsaved work itself, and it is never forced. On a Mac these
+// apps stay open after their last window is closed. Only for them: another kind of app could lose work this way.
+async function close(name, { show = () => {}, ms = 90000 } = {}) {
+    const f = APPS[name]?.many && await find(name); if (!f) return false;
+    const inside = `${f.path}/Contents/MacOS/`;
+    for (const l of (await run('/bin/ps', ['-axo', 'pid=,comm=']).catch(() => '')).split('\n')) { const m = /^\s*(\d+)\s+(.*)$/.exec(l); if (m && m[2].startsWith(inside)) try { process.kill(+m[1], 'SIGTERM'); } catch { /* it just closed */ } }
+    for (let t = 0, shown = false; t < ms; t += 300) { if (!await isOpen(f.path)) return true; if (t >= 2400 && !shown) { shown = true; show(f.path); } await new Promise(r => setTimeout(r, 300)); }
+    return !await isOpen(f.path);
+}
 // Moves an app to the Trash. Its settings stay, so it can come back as it was.
 async function remove(name, trash) {
     const f = await find(name); if (!f) return { ok: true };
@@ -190,4 +200,4 @@ async function remove(name, trash) {
     try { await trash(f.path); return { ok: true }; } catch { return { ok: false, message: `${titleOf(name)} could not be removed. In Finder, open Applications and drag it to the Trash.` }; }
 }
 const cancel = (name) => { running.get(name)?.abort(Object.assign(new Error('cancelled'), { cancelled: true })); };
-module.exports = { APPS, setup, find, look, list, get, remove, download, cancel, newer };
+module.exports = { APPS, setup, find, look, list, get, close, remove, download, cancel, newer };

@@ -1110,12 +1110,22 @@ const MB = (n) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
 // The Aegis apps that can be on this Mac are looked after like the other apps, but shown on the Aegis page
 for (const a of aegisApps()) if (a.look !== 'mail') Object.assign(a, { mac: a.key, id: a.key, prefix: a.name, suffix: '', artType: a.look, installed: false });
 const macApps = () => [...apps.filter(a => a.mac), ...aegisApps().filter(a => a.mac)], isAegis = (a) => aegisApps().includes(a), appTitle = (key) => aegisApps().find(a => a.key === key)?.name || key;
-window.getMacApp = (name) => { const a = macApps().find(x => x.mac === name); if (!a || a.busy) return; a.note = ''; a.busy = { text: 'Finding the newest version...', percent: 0 }; window.renderApps(); native.call('get-mac-app', { name }); };
+window.getMacApp = (name) => { const a = macApps().find(x => x.mac === name); if (!a || a.busy) return; a.note = ''; a.busy = { text: 'Finding the newest version...', percent: 0 }; window.renderApps(); native.call('get-mac-app', { name }).then(r => { if (r === 'open') closing = closing.then(() => closeAndUpdate(name)); }); };
+// An app cannot be replaced while it is open. One question at a time, also after Update all
+let closing = Promise.resolve();
+async function closeAndUpdate(name) {
+    const a = macApps().find(x => x.mac === name), title = appTitle(name); if (!a || a.busy) return;
+    if (!await ask({ title: `Close ${title} and update it?`, text: `${title} is still open. It can have its old name, ${name}. If something is not saved, it asks you first.`, ok: 'Close and update', cancel: 'Not now' })) return;
+    a.note = ''; a.busy = { text: 'Closing the app...', percent: 0 }; window.renderApps();
+    const closed = await native.call('close-mac-app', { name }); a.busy = null; window.renderApps();
+    if (closed) window.getMacApp(name); else showToast(`${title} is still open. Save your work, quit the app, then press Update.`);
+}
 window.cancelMacApp = (name) => native.call('cancel-mac-app', { name });
 native.on('app-progress', (p) => {
     const a = macApps().find(x => x.mac === p.name); if (!a) return;
     if (p.state === 'done') {
-        a.busy = null; a.note = p.installed ? '' : p.ok ? `Drag ${appTitle(p.name)} into Applications` : p.message || '';
+        a.busy = null; if (p.open) return window.renderApps(); // the window that asked shows a question
+        a.note = p.installed ? '' : p.ok ? `Drag ${appTitle(p.name)} into Applications` : p.message || '';
         window.renderApps(); if (p.installed) findMacApps();
         showToast(p.cancelled ? 'Download cancelled' : p.installed ? `${appTitle(p.name)} is installed and ready to open` : p.ok ? (p.opened ? `${appTitle(p.name)} downloaded. Drag it into Applications to finish.` : `${appTitle(p.name)} is in your Downloads folder`) : p.message); return;
     }

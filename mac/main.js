@@ -670,8 +670,8 @@ handle('open-mac-app', async (_e, { name }) => { const f = await talioApps.find(
 handle('get-mac-app', async (_e, { name }) => {
     const r = await talioApps.get(String(name), { fetcher: plainFetch, dir: app.getPath('downloads'), tmp: path.join(app.getPath('userData'), 'get'), appleSilicon: appleSilicon(), report: (p) => everywhere('app-progress', { name, ...p }) });
     const opened = r.ok && !r.installed && !(await shell.openPath(r.file)); // not installed by Horizon: show the disk image
-    everywhere('app-progress', { name, state: 'done', ok: r.ok, installed: !!r.installed, opened, cancelled: !!r.cancelled, message: r.message });
-    return r.ok;
+    everywhere('app-progress', { name, state: 'done', ok: r.ok, installed: !!r.installed, opened, cancelled: !!r.cancelled, message: r.message, open: !!r.open });
+    return r.open ? 'open' : r.ok;
 });
 handle('update-state', () => updates.status());
 handle('check-update', () => updates.check(true));
@@ -682,6 +682,7 @@ handle('restart-to-update', async () => {
 });
 handle('unsaved', (entry, { guest }) => { const c = guestOf(entry, guest); return c ? unsaved(c) : false; });
 app.on('will-quit', () => { if (prefs.autoUpdate) updates.install(false); });
+handle('close-mac-app', (_e, { name }) => talioApps.close(String(name), { show: (p) => shell.openPath(p) })); // show: its question about unsaved work comes to the front
 handle('cancel-mac-app', (_e, { name }) => talioApps.cancel(name));
 const localApp = async () => { try { await session.fromPartition(PARTITION).fetch('http://127.0.0.1:8765/', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(2000) }); return true; } catch { return false; } };
 handle('local-app', localApp);

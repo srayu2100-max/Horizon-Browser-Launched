@@ -20,6 +20,12 @@ const get = (name) => { let last = ''; return apps.get(name, { fetcher, dir, tmp
         const again = await get(name); assert(!again.ok && /Close/.test(again.message), 'an open app is left alone'); p.kill('SIGKILL'); await wait(2000);
         assert.deepEqual(fs.readdirSync('/Applications').filter(f => f.startsWith('.') && f.includes('.app')), [], 'no leftovers');
     }
+    // The real WordCraft 1.0.1, still open, is closed and becomes Quill in the same place
+    const zip = path.join(tmp, 'w.zip'), was = '/Applications/WordCraft.app'; fs.rmSync((await apps.find('WordCraft')).path, { recursive: true });
+    fs.writeFileSync(zip, Buffer.from(await (await fetch('https://github.com/srayu2100-max/Aegis/releases/download/offline-v1.0.1/WordCraft-1.0.1-Mac-Universal.zip')).arrayBuffer())); sh('ditto', '-x', '-k', zip, '/Applications');
+    spawn(`${was}/Contents/MacOS/WordCraft`, { stdio: 'ignore' }); await wait(12000); l = await apps.list(m1); console.log('old WordCraft', l.WordCraft); assert(l.WordCraft.update && l.WordCraft.version === '1.0.1');
+    const held = await get('WordCraft'); console.log(held); assert(!held.ok && held.open, 'open: asks first'); assert(await apps.close('WordCraft'), 'it closes when asked');
+    const quill = await get('WordCraft'); console.log(quill); assert(quill.installed && quill.file === '/Applications/Quill.app' && !fs.existsSync(was)); assert(!(await apps.list(m1)).WordCraft.update);
     // An old copy that still has its old name, in a folder inside Applications
     fs.mkdirSync('/Applications/Network'); const old = '/Applications/Network/NetConfig.app'; fs.renameSync('/Applications/LinkCore.app', old);
     sh('plutil', '-replace', 'CFBundleShortVersionString', '-string', '1.0.31', `${old}/Contents/Info.plist`); sh('codesign', '--force', '--deep', '--sign', '-', old);

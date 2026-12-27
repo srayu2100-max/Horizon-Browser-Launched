@@ -219,6 +219,11 @@ Remove {0}|ລຶບ {0}|ลบ {0}|Supprimer {0}|移除 {0}
 Remove {0} from this Mac?|ລຶບ {0} ອອກຈາກ Mac ນີ້ບໍ?|ลบ {0} ออกจาก Mac นี้ไหม|Supprimer {0} de ce Mac ?|从此 Mac 移除 {0}？
 The app goes to the Trash. Its settings stay on this Mac, so they are back if you get it again.|ແອັບຈະໄປຖັງຂີ້ເຫຍື້ອ. ການຕັ້ງຄ່າຍັງຢູ່ໃນ Mac ນີ້, ຕິດຕັ້ງໃໝ່ກໍໄດ້ຄືນ.|แอปจะไปที่ถังขยะ การตั้งค่ายังอยู่ใน Mac นี้ ติดตั้งใหม่ก็ได้คืน|L'appli va à la corbeille. Ses réglages restent sur ce Mac et reviennent si vous la réinstallez.|应用将移到废纸篓。其设置保留在此 Mac 上，重新安装后即可恢复。
 {0} is in the Trash|{0} ຢູ່ໃນຖັງຂີ້ເຫຍື້ອແລ້ວ|{0} อยู่ในถังขยะแล้ว|{0} est dans la corbeille|{0} 已移到废纸篓
+Close {0} and update it?|ປິດ {0} ແລ້ວອັບເດດບໍ?|ปิด {0} แล้วอัปเดตไหม|Fermer {0} et le mettre à jour ?|关闭 {0} 并更新？
+{0} is still open. It can have its old name, {1}. If something is not saved, it asks you first.|{0} ຍັງເປີດຢູ່. ມັນອາດໃຊ້ຊື່ເກົ່າ {1}. ຖ້າມີວຽກທີ່ຍັງບໍ່ໄດ້ບັນທຶກ, ແອັບຈະຖາມທ່ານກ່ອນ.|{0} ยังเปิดอยู่ อาจใช้ชื่อเดิมคือ {1} หากมีงานที่ยังไม่ได้บันทึก แอปจะถามคุณก่อน|{0} est encore ouvert, peut-être sous son ancien nom, {1}. Si un travail n'est pas enregistré, l'app vous le demande d'abord.|{0} 仍在运行，可能显示旧名称 {1}。如有未保存的内容，应用会先询问您。
+Close and update|ປິດ ແລະ ອັບເດດ|ปิดแล้วอัปเดต|Fermer et mettre à jour|关闭并更新
+Closing the app...|ກຳລັງປິດແອັບ...|กำลังปิดแอป...|Fermeture de l'app...|正在关闭应用…
+{0} is still open. Save your work, quit the app, then press Update.|{0} ຍັງເປີດຢູ່. ບັນທຶກວຽກ, ອອກຈາກແອັບ, ແລ້ວກົດ ອັບເດດ.|{0} ยังเปิดอยู่ บันทึกงาน ออกจากแอป แล้วกดอัปเดต|{0} est encore ouvert. Enregistrez votre travail, quittez l'app, puis appuyez sur Mettre à jour.|{0} 仍在运行。请保存工作并退出应用，然后按更新。
 Close {0} first, then try again.|ປິດ {0} ກ່ອນ, ແລ້ວລອງໃໝ່.|ปิด {0} ก่อน แล้วลองใหม่|Fermez d'abord {0}, puis réessayez.|请先关闭 {0}，然后重试。
 {0} could not be removed. In Finder, open Applications and drag it to the Trash.|ລຶບ {0} ບໍ່ໄດ້. ໃນ Finder ເປີດ Applications ແລ້ວລາກໄປຖັງຂີ້ເຫຍື້ອ.|ลบ {0} ไม่ได้ ใน Finder เปิด Applications แล้วลากไปที่ถังขยะ|{0} n'a pas pu être supprimée. Dans le Finder, ouvrez Applications et glissez-la dans la corbeille.|无法移除 {0}。请在访达中打开“应用程序”，将其拖到废纸篓。
 {0} needs a Mac with Apple silicon (M1 or newer).|{0} ຕ້ອງໃຊ້ Mac ຊິບ Apple (M1 ຂຶ້ນໄປ).|{0} ต้องใช้ Mac ชิป Apple (M1 ขึ้นไป)|{0} nécessite un Mac avec puce Apple (M1 ou plus récent).|{0} 需要配备 Apple 芯片的 Mac（M1 或更新）。
