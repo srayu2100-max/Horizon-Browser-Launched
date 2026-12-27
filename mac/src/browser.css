@@ -208,3 +208,5 @@ body:has(#view-apps:not(.hidden) > #modules:not([hidden])) { background:#fdf3e7;
     #view-browser :is(.dl-panel,.dl-page) { --ink:#fbeadb; --soft2:#d9b9a5; --fill:#e2592c; --rail:#4a3024; --btn:#3f281e; --btnink:#ffdcc4; --box:#2d1c15; } #view-browser .dl-page { background:#1c1310; } #view-browser .pop.dl { background:#2d1c15; border-color:#4a3024; } #view-browser :is(.dl-btn,.dl-round):hover { filter:brightness(1.2); }
     .shade .ask-install, #app-notice { background:#2d1c15; color:#fbeadb; } .shade .ask-install p, .shade .ask-install .ai-top p, .shade .ask-install > p, #app-notice small { color:#d9b9a5; } .ask-install button, #app-notice button { color:#ffdcc4; } .ask-install button.web, #app-notice button { background:#3f281e; } #app-notice button.go, .ask-install button.go { background:#d9481c; color:#fff; }
 }
+
+.st-dot { flex:none; width:16px; height:16px; margin:0 16px; border-radius:50%; }

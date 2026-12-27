@@ -110,14 +110,13 @@ const suggest = h('div', { class: 'suggest', hidden: true });
 const omni = h('div', { class: 'omni' }, siteBtn, input, zoomBtn, readBtn, starBtn, suggest);
 const backBtn = btn('back', 'Back', () => run('back')), fwdBtn = btn('forward', 'Forward', () => run('forward')), reloadBtn = btn('reload', 'Reload', () => run(active()?.loading ? 'stop' : 'reload')), homeBtn = btn('home', 'Home', () => { const t = active(); if (t?.url === 'talio://newtab') return; if (t?.user) newTab(); else go('talio://newtab'); });
 const splitBtn = btn('split', 'Split view', () => run('split')), favBtn = btn('star', 'Favorites', () => favoritesMenu(favBtn)), dlBtn = btn('download', 'Downloads', () => downloadsMenu()), menuBtn = btn('dots', 'Settings and more', () => mainMenu());
-const spaceBtn = h('button', { type: 'button', class: 'space', title: 'Workspaces', onclick: () => spacesMenu() });
 const sideBtn = btn('side', 'Vertical tabs', () => run('vertical')), searchTabsBtn = btn('down', 'Search tabs', () => run('tab-search')), appsBtn = btn('apps', 'Back to apps', () => run('launcher'));
 const newBtn = btn('plus', 'New tab', () => run('new-tab'));
 root.append(
-    h('div', { class: 'strip' }, appsBtn, spaceBtn, sideBtn, strip, newBtn, h('span', { class: 'grow' }), PRIVATE && h('span', { class: 'private' }, icon('mask'), 'Private'), searchTabsBtn),
+    h('div', { class: 'strip' }, appsBtn, sideBtn, strip, newBtn, h('span', { class: 'grow' }), PRIVATE && h('span', { class: 'private' }, icon('mask'), 'Private'), searchTabsBtn),
     h('div', { class: 'tools' }, backBtn, fwdBtn, reloadBtn, homeBtn, omni, splitBtn, favBtn, dlBtn, menuBtn), bar,
     h('div', { class: 'body' }, side, stage));
-if (PRIVATE) { root.classList.add('is-private'); appsBtn.hidden = spaceBtn.hidden = true; }
+if (PRIVATE) { root.classList.add('is-private'); appsBtn.hidden = true; }
 const divider = h('div', { class: 'divider', hidden: true }), progress = h('div', { class: 'progress', hidden: true });
 stage.append(divider, progress);
 
@@ -163,7 +162,7 @@ function ask({ title, text, fields = [], ok = 'Save', cancel = 'Cancel', shown }
 // ---------- tabs ----------
 function newTab(url = 'talio://newtab', opt = {}) {
     const from = opt.from ?? active();
-    const tab = { id: nextId++, url, title: opt.title || PAGES[url.slice(8)] || hostOf(url) || url, icon: opt.icon || null, pinned: !!opt.pinned, group: opt.group ?? (opt.link ? from?.group : null) ?? null, muted: false, audible: false, loading: false, used: Date.now(), wcId: null };
+    const tab = { id: nextId++, url, title: opt.title || PAGES[url.slice(8)] || hostOf(url) || url, icon: opt.icon || null, pinned: !!opt.pinned, group: opt.group ?? (opt.link ? from?.group : null) ?? null, muted: false, audible: false, loading: false, used: Date.now(), wcId: null, module: opt.module || null };
     const at = opt.link && from ? tabs.indexOf(from) + 1 : tabs.length;
     tabs.splice(at, 0, tab);
     if (opt.lazy) tab.asleep = true;
@@ -234,7 +233,7 @@ function closeTab(id, sure) {
             closeTab(id, true);
         }); return;
     }
-    if (!isPage(tab.url)) closed = [{ url: tab.url, title: tab.title, icon: tab.icon, time: Date.now() }, ...closed].slice(0, 25);
+    if (!isPage(tab.url) && !tab.module) closed = [{ url: tab.url, title: tab.title, icon: tab.icon, time: Date.now() }, ...closed].slice(0, 25);
     const partner = pairOf(id); pairs = pairs.filter(p => p !== partner);
     if (keep) park(tab); else unmount(tab); tabs.splice(at, 1);
     groups = groups.filter(g => tabs.some(t => t.group === g.id));
@@ -285,8 +284,6 @@ function drawNow() {
     side.replaceChildren(...(vertical ? [h('div', { class: 'side-top' }, btn('side', S().narrow ? 'Widen tabs' : 'Narrow tabs', () => setSetting('narrow', !S().narrow)), btn('plus', 'New tab', () => run('new-tab'))), ...parts] : []));
     box.scrollTop = scroll;
     if (shownTab !== activeId) { shownTab = activeId; box.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else strip.scrollLeft = left;
-    const space = spaces.find(s => s.id === spaceId);
-    spaceBtn.replaceChildren(h('i', { class: 'dot', style: { background: COLORS[space.color] } }), tr(space.name), icon('down'));
 }
 function groupChip(g) {
     return h('button', { type: 'button', class: 'chip', title: `${g.name || 'Group'}: click to ${g.collapsed ? 'open' : 'close'}, right-click for options`, style: { background: COLORS[g.color] }, onclick: () => {
@@ -301,7 +298,7 @@ function groupChip(g) {
     } }, g.name || '•', g.collapsed && h('small', {}, ` ${tabs.filter(t => t.group === g.id).length}`));
 }
 function tabIcon(t) { return t.loading ? h('i', { class: 'spin' }) : t.icon ? h('img', { src: t.icon, alt: '' }) : icon(isPage(t.url) ? { history: 'clock', settings: 'gear', downloads: 'download', bookmarks: 'star', passwords: 'key' }[t.url.slice(8)] || 'plus' : 'page'); }
-const titleOf = (t) => isPage(t.url) ? tr(t.title) : t.user && t === suiteTab() && modules?.at() ? tr(modules.info(modules.at()).name) : t.title;
+const titleOf = (t) => isPage(t.url) ? tr(t.title) : t.module ? t.module.key ? tr(modules.info(t.module.key).name) : 'Talio Enterprise' : t.user && t === suiteTab() && modules?.at() ? tr(modules.info(modules.at()).name) : t.title;
 function tabEl(t, g) {
     const on = t.id === activeId, inPair = pairOf(t.id);
     return h('div', { class: `tab${on ? ' on' : ''}${t.pinned ? ' pinned' : ''}${t.asleep ? ' asleep' : ''}${inPair ? ' paired' : ''}`, role: 'tab', 'aria-selected': String(on), 'data-id': String(t.id), title: `${t.title}${isPage(t.url) ? '' : `\n${t.url}`}${t.asleep ? '\nSleeping' : ''}`, draggable: true, style: g ? { boxShadow: `inset 0 -2px ${COLORS[g.color]}` } : null,
@@ -638,7 +635,7 @@ const blocked = new Map();
 native.on('blocked', ({ id, count }) => blocked.set(id, count));
 
 // ---------- workspaces and saving the session ----------
-const snapshot = () => ({ tabs: tabs.filter(t => t.url !== 'talio://newtab' && !t.url.startsWith('file:')).map(t => ({ url: t.url, title: t.title, icon: t.icon?.length < 30000 ? t.icon : null, pinned: t.pinned, group: t.group, on: t.id === activeId, key: t.id })), groups, pairs });
+const snapshot = () => ({ tabs: tabs.filter(t => t.url !== 'talio://newtab' && !t.module && !t.url.startsWith('file:')).map(t => ({ url: t.url, title: t.title, icon: t.icon?.length < 30000 ? t.icon : null, pinned: t.pinned, group: t.group, on: t.id === activeId, key: t.id })), groups, pairs });
 let saveTimer = null;
 function persist(now) {
     if (KIND !== 'main' || restoring) return;
@@ -659,20 +656,18 @@ function switchSpace(id) {
     if (id === spaceId) return;
     const now = spaces.find(s => s.id === spaceId); if (now) now.saved = snapshot();
     const keep = suiteTab(), stay = keep?.user && person?.online ? keep : null; // the sign-in is the person's, not the workspace's
-    tabs.filter(t => t !== stay).forEach(unmount); tabs = []; pairs = []; groups = []; closed = []; activeId = null; closeFind(); if (stay) park(stay);
-    spaceId = id; restore(spaces.find(s => s.id === id).saved);
-    const twin = stay && tabs.find(t => isSuite(t.url) && !isTech(t.url));
+    const open = person?.online ? tabs.filter(t => t.module) : []; for (const t of open) t.group = null; // modules stay open in every workspace
+    tabs.filter(t => t !== stay && !open.includes(t)).forEach(unmount); tabs = []; pairs = []; groups = []; closed = []; activeId = null; closeFind(); if (stay) park(stay);
+    spaceId = id; restore(spaces.find(s => s.id === id).saved); if (open.length) { tabs.push(...open); layout(); draw(); }
+    const twin = stay && tabs.find(t => isSuite(t.url) && !t.module && !isTech(t.url));
     if (twin) { const at = tabs.indexOf(twin), on = activeId === twin.id; unmount(twin); tabs.splice(at, 1); unpark(); tabs.splice(at, 0, tabs.pop()); stay.group = twin.group; pairs = pairs.filter(p => p.left !== twin.id && p.right !== twin.id); if (on) select(stay.id); else { layout(); draw(); } }
     persist(true);
 }
-function spacesMenu() {
-    const form = async (s) => { const r = await ask({ title: s ? 'Edit workspace' : 'New workspace', fields: [{ name: 'name', label: 'Name', value: s?.name }, { name: 'color', label: 'Color', value: s?.color || 'blue', options: Object.keys(COLORS).map(c => [c, c[0].toUpperCase() + c.slice(1)]) }], ok: s ? 'Save' : 'Create' }); return r?.name.trim() ? { ...r, name: r.name.trim() } : null; };
-    const now = spaces.find(s => s.id === spaceId);
-    openPopup(spaceBtn, [spaces.map(s => item(s.name, () => switchSpace(s.id), { dot: s.color, on: s.id === spaceId })), line(),
-        item('New workspace...', async () => { const r = await form(); if (r) { const s = { id: uid(), ...r, saved: null }; spaces.push(s); switchSpace(s.id); } }),
-        item(`Edit ${now.name}...`, async () => { const r = await form(now); if (r) { Object.assign(now, r); draw(); persist(); } }),
-        spaces.length > 1 && item(`Delete ${now.name}...`, async () => { if (await ask({ title: `Delete ${now.name}?`, text: 'Its tabs will be closed and cannot be reopened.', ok: 'Delete' })) { const other = spaces.find(s => s !== now); switchSpace(other.id); spaces = spaces.filter(s => s !== now); draw(); persist(true); } })]);
-}
+// Workspaces are chosen in Settings
+const spaceForm = async (s) => { const r = await ask({ title: s ? 'Edit workspace' : 'New workspace', fields: [{ name: 'name', label: 'Name', value: s?.name }, { name: 'color', label: 'Color', value: s?.color || 'blue', options: Object.keys(COLORS).map(c => [c, c[0].toUpperCase() + c.slice(1)]) }], ok: s ? 'Save' : 'Create' }); return r?.name.trim() ? { ...r, name: r.name.trim() } : null; };
+async function addSpace() { const r = await spaceForm(); if (r) { const s = { id: uid(), ...r, saved: null }; spaces.push(s); switchSpace(s.id); drawSettings(); } }
+async function editSpace(s) { const r = await spaceForm(s); if (r) { Object.assign(s, r); draw(); persist(); drawSettings(); } }
+async function deleteSpace(s) { if (spaces.length < 2 || !await ask({ title: `Delete ${s.name}?`, text: 'Its tabs will be closed and cannot be reopened.', ok: 'Delete' })) return; if (s.id === spaceId) switchSpace(spaces.find(x => x !== s).id); spaces = spaces.filter(x => x !== s); draw(); persist(true); drawSettings(); }
 
 // ---------- Talio's own pages ----------
 function openPage(name) { const have = tabs.find(t => t.url === `talio://${name}`); if (have) select(have.id); else if (active()?.url === 'talio://newtab') go(`talio://${name}`); else newTab(`talio://${name}`); showBrowser(); }
@@ -757,6 +752,8 @@ function settingsGroups() {
         { name: 'General', rows: [
             { label: 'Language', wide: h('div', { class: 'st-langs', role: 'radiogroup', 'aria-label': 'Language' }, [['en', 'English'], ['la', 'ລາວ'], ['th', 'ไทย'], ['fr', 'Français'], ['zh', '中文']].map(([id, name]) => h('button', { type: 'button', role: 'radio', raw: true, lang: { la: 'lo', zh: 'zh-CN' }[id] || id, 'aria-checked': String(W.lang() === id), onclick: () => setLanguage(id) }, name))) },
             set('When Horizon starts', null, pick('startup', [['restore', 'My earlier tabs'], ['newtab', 'A new tab'], ['home', 'Only Talio Enterprise']])),
+            KIND === 'main' && set('Workspaces', 'Each one keeps its own tabs, for example Work and Home', b('New workspace...', () => addSpace(), 'line')),
+            ...(KIND === 'main' ? spaces.map(x => set(x.name, x.id === spaceId ? 'In use now' : '', [x.id !== spaceId && b('Use', () => { switchSpace(x.id); drawSettings(); }, 'new'), b('Edit', () => editSpace(x), 'line'), spaces.length > 1 && b('Delete', () => deleteSpace(x), 'line')], { picture: h('i', { class: 'dot st-dot', style: { background: COLORS[x.color] } }) })) : []),
             set('Default browser', 'Open links from other apps in Horizon', info.def ? h('span', { class: 'st-note' }, 'Horizon is your default') : b('Make default', async () => { await native.call('default-browser', { set: true }); setTimeout(settingsInfo, 1500); })),
             set('Search engine', null, pick('engine', Object.keys(ENGINES).map(e => [e, e]), false, true)),
             set('Translate pages into', 'Uses Google Translate, which receives the page address', pick('language', Object.entries(LANGUAGES))),
@@ -899,7 +896,8 @@ function applySettings() {
 // Sign-in belongs to Talio Enterprise and lives in its tab, so the launcher always goes back to that tab.
 function isSuite(url) { try { return new URL(url).origin === new URL(HOME).origin; } catch { return false; } }
 const isTech = (url) => /[?&]app=tassist/.test(url); // T-Assistance is a separate page with its own sign-in
-const suiteTab = () => tabs.find(t => t.user && !isTech(t.url)) || parked || tabs.find(t => isSuite(t.url) && !isTech(t.url));
+// The first Talio tab: Horizon signs in there and reads the modules and roles from it. A module opens in a tab of its own (t.module)
+const suiteTab = () => tabs.find(t => t.user && !t.module && !isTech(t.url)) || parked || tabs.find(t => isSuite(t.url) && !t.module && !isTech(t.url));
 // Closing the signed-in Talio tab puts it away instead of ending the sign-in, so the next module opens without a password.
 let parked = null;
 function park(tab) { parked = tab; tab.view.classList.remove('show', 'focus'); tab.view.setAudioMuted(true); }
@@ -915,7 +913,7 @@ function drawAccount() {
 native.on('suite-user', ({ guest, name, door }) => {
     if (gate && name) entered = door;
     const tab = [...tabs, parked].find(t => { try { return t?.view?.getWebContentsId() === guest; } catch { return false; } });
-    if (tab) { tab.user = name; if (!name && tab === parked) { unmount(tab); parked = null; } drawAccount(); }
+    if (tab) { tab.user = name; if (!name && tab === parked) { unmount(tab); parked = null; } drawAccount(); if (name) for (const t of tabs.filter(t => t.module?.ready && !t.user && t.view && t !== tab)) signInAgain(t); }
 });
 // ---------- the menu under the person's name ----------
 const KEY_ICON = ['M2.6 17.400A2 2 0 0 0 2 18.800V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.2a2 2 0 0 0 1.400-.6l.8-.8a6.500 6.500 0 1 0-4-4z', 'M16.500 7.500h.01'];
@@ -947,7 +945,7 @@ function drawAccountMenu() {
     if (at >= 0) accountMenu.querySelectorAll('button')[at]?.focus();
 }
 // The roles are read and changed in the Talio page that waits out of sight, so nothing opens. Talio itself decides what is allowed
-let roleTimer = 0;
+let roleTimer = 0, roleNow = ''; // roleNow: the role chosen since signing in; '': the account's own
 function askRoles(what, name) {
     const t = suiteTab(), fail = () => { if (what === 'set-role' ? !roleBusy : roles) return; roleBusy = ''; rolesOpen = false; drawAccountMenu(); showToast('Talio Enterprise did not answer. Try again.'); };
     if (!t?.user || !t.wcId) return fail();
@@ -963,7 +961,7 @@ native.on('suite-account', (a) => {
     if (a.busy) roleBusy = '', rolesOpen = false, drawAccountMenu();
     if (a.busy) return showToast('An app is open full screen in Talio Enterprise. Close it there, then choose this again.');
     accountHas = a; if (a.roles) { roles = a.roles; clearTimeout(roleTimer); }
-    if (typeof a.changed === 'boolean') { const to = roleBusy; roleBusy = ''; clearTimeout(roleTimer); if (a.changed) { roles = null; showToast(`Your role is now ${to.replace(/^[^\p{L}]+/u, '')}`); closeAccount(); window.switchTab('apps'); } else { showToast(a.why || 'Your role did not change. Try again.'); } }
+    if (typeof a.changed === 'boolean') { const to = roleBusy; roleBusy = ''; clearTimeout(roleTimer); if (a.changed) { roleNow = to; roles = null; showToast(`Your role is now ${to.replace(/^[^\p{L}]+/u, '')}`); closeAccount(); window.switchTab('apps'); } else { showToast(a.why || 'Your role did not change. Try again.'); } }
     drawAccountMenu();
 });
 async function signOut() {
@@ -998,8 +996,9 @@ let gate = null, signingOut = false, before = null, made = null; // made: the ta
 const shut = () => !!cover || !!gate;
 function openGate() {
     if (gate) return;
-    closeAccount(); accountHas = null; closePopup(); uncover(); if (parked) unpark(); speechSynthesis.cancel(); window.closeAegisFolder(); document.querySelectorAll('.shade').forEach(x => x.remove());
+    closeAccount(); accountHas = roles = null; roleNow = ''; closePopup(); uncover(); if (parked) unpark(); speechSynthesis.cancel(); window.closeAegisFolder(); document.querySelectorAll('.shade').forEach(x => x.remove());
     document.body.classList.add('signed-out');
+    const own = tabs.filter(t => t.module); own.forEach(unmount); if (own.length) { tabs = tabs.filter(t => !own.includes(t)); pairs = pairs.filter(p => byId(p.left) && byId(p.right)); if (!byId(activeId)) activeId = tabs.at(-1)?.id ?? null; }
     if (signingOut) for (const t of tabs.filter(t => isSuite(t.url))) unmount(t); // ends its sign-in
     if (KIND !== 'main') { signingOut = false; // other windows wait for the main one
         gate = h('div', { class: 'cover' }, h('div', { class: 'logo' }), h('h2', {}, 'Sign in to Talio'), h('p', {}, 'Sign in in the main window.'), h('button', { type: 'button', class: 'b main', onclick: () => native.call('show-main') }, 'Go to sign-in'));
@@ -1046,7 +1045,7 @@ async function closeGate() {
         if (tabs.length) select((byId(before) || tabs.at(-1)).id); persist();
     }
     native.call('update-state').then(u => { if (u) { update = u; drawUpdate(); } });
-    modules?.signedIn(); window.switchTab('apps'); if (!tabs.length) firstTab(); else if (!person.online && byId(before)) select(before); showToast(`Welcome, ${person.name}`); findMacApps();
+    modules?.signedIn(); drawModulesButton(); window.switchTab('apps'); if (!tabs.length) firstTab(); else if (!person.online && byId(before)) select(before); showToast(`Welcome, ${person.name}`); findMacApps();
     downloads = await native.call('downloads') || []; draw();
     for (const url of await native.call('ready') || []) { showBrowser(); newTab(url); }
 }
@@ -1062,8 +1061,10 @@ async function startPage() { // Talio Enterprise on its own start page, also whe
 let opening = null, openedAt = null; // opening: the module on its way; openedAt: the hotel or company it was last opened for
 function uncover() { opening?.cover.remove(); clearTimeout(opening?.timer); opening = null; }
 async function openModule(m) {
+    for (let i = 0; opening && i < 100; i++) await new Promise(r => setTimeout(r, 100)); // one after the other
     if (shut() || opening) return;
-    let tab = suiteTab(); const same = `${m.kind}|${m.place ?? ''}`;
+    let tab = suiteTab(); if (tab?.user && person?.online && KIND === 'main' && await openOwnTab(m, tab)) return;
+    const same = `${m.kind}|${m.place ?? ''}`;
     if (!tab?.user) {
         const a = await native.call('account'); if (!a) return;
         if (!a.online) { await ask({ title: 'No internet', text: `${m.name} opens inside Talio Enterprise, so it needs internet.`, ok: 'OK', cancel: 'Close' }); return; }
@@ -1079,12 +1080,28 @@ async function openModule(m) {
     for (let i = 0; i < 60 && (!tab.wcId || tab.loading); i++) await new Promise(r => setTimeout(r, 250));
     if (!tab.wcId || !await native.call('suite-open-module', { guest: tab.wcId, key: m.key, kind: m.kind, place: m.place })) uncover();
 }
-native.on('suite-opened', ({ key, ok, why }) => {
+// Each module has its own tab, which stays until the person closes it
+async function openOwnTab(m, talio) {
+    const place = m.place === undefined ? undefined : `${m.kind}|${m.place}`, have = tabs.find(t => t.module?.key === m.key && t.view && t.user && !t.error && (place === undefined || t.module.place === place));
+    if (have) { showBrowser(); select(have.id); return true; } // exactly as the person left it
+    if (!talio.wcId || !await native.call('suite-share', { guest: talio.wcId })) return false;
+    showBrowser(); const empty = active()?.url === 'talio://newtab' ? active() : null, tab = newTab(HOME, { module: { key: m.key, kind: m.kind, place }, title: m.name }); if (empty) closeTab(empty.id, true);
+    const cover = modules.cover(m), mine = opening = { cover, key: m.key, timer: setTimeout(uncover, 20000) }; stage.append(cover); save('lastModule', m.key); modules.render();
+    const drop = () => { if (opening === mine) uncover(); if (byId(tab.id)) closeTab(tab.id, true); return false; };
+    for (let i = 0; i < 80 && byId(tab.id) && (!tab.wcId || !tab.user); i++) await new Promise(r => setTimeout(r, 250));
+    if (!byId(tab.id)) { if (opening === mine) uncover(); return true; } // closed while it was opening
+    if (!tab.user || !await native.call('suite-open-module', { guest: tab.wcId, key: m.key, kind: m.kind, place: m.place, role: roleNow || undefined })) return drop();
+    return true;
+}
+// Talio signed everybody out after 20 minutes without use, and somebody signed in again in one tab: the other tabs follow
+async function signInAgain(t) { const from = [...tabs, parked].find(x => x?.user && x !== t); if (!from || t.module.again) return; t.module.again = true; if (await native.call('suite-share', { guest: from.wcId })) { const { key } = t.module; t.view.reload(); for (let i = 0; i < 80 && !t.user; i++) await new Promise(r => setTimeout(r, 250)); if (t.user && key) native.call('suite-open-module', { guest: t.wcId, key, kind: t.module.kind, role: roleNow || undefined }); } t.module.again = false; }
+native.on('suite-opened', ({ guest, key, ok, why }) => {
+    const t = tabs.find(t => t.module && t.wcId === guest); if (t) { if (ok) t.module.ready = true; else if (!t.module.ready) closeTab(t.id, true); }
     const was = opening; setTimeout(() => { if (opening === was) uncover(); }, ok ? 350 : 0); if (ok) return;
     openedAt = null; const name = tr(modules?.info(key).name || key);
     showToast(why === 'till' ? 'The till is open. Press Exit in the till first.' : `${name} did not open. Your role may have changed: choose it on the Talio start page.`);
 });
-native.on('suite-modules', (m) => { if (!modules || m.guest !== suiteTab()?.wcId) return; const was = modules.at(); modules.update(m); if (modules.at() !== was) draw(); drawModulesButton(); });
+native.on('suite-modules', (m) => { const own = tabs.find(t => t.module && t.wcId === m.guest); if (own) { if (own.module.ready && own.module.key !== m.at) { own.module = { ...own.module, key: m.at, place: '?' }; if (m.at) save('lastModule', m.at); draw(); } return; } if (!modules || m.guest !== suiteTab()?.wcId) return; const was = modules.at(); modules.update(m); if (modules.at() !== was) draw(); drawModulesButton(); });
 function drawModulesButton() { const on = !!modules?.ready(); if (appsBtn.dataset.on === String(on)) return; appsBtn.dataset.on = String(on); appsBtn.classList.toggle('mine', on); if (on) appsBtn.append(h('span', {}, 'My modules')); else appsBtn.querySelector('span')?.remove(); }
 native.on('load-failed', () => { if (gate) gateCheck(); });
 window.openOfficeApp = async (name) => {

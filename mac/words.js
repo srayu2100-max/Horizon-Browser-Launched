@@ -228,6 +228,9 @@ See the staff portal as another person...|ເບິ່ງໜ້າພະນັ�
 Problem log|ບັນທຶກບັນຫາ|บันทึกปัญหา|Journal des problèmes|问题日志
 Keep a log|ເກັບບັນທຶກ|เก็บบันทึก|Tenir un journal|保留日志
 What was pressed, what Horizon did and what went wrong, in a text file for each day. It is kept on this Mac for 30 days and is not sent anywhere. Websites, searches, typed text, names and passwords are never in it.|ສິ່ງທີ່ກົດ, ສິ່ງທີ່ Horizon ເຮັດ ແລະ ສິ່ງທີ່ຜິດພາດ, ໃນໄຟລ໌ຂໍ້ຄວາມແຕ່ລະມື້. ເກັບໄວ້ໃນ Mac ນີ້ 30 ມື້ ແລະ ບໍ່ຖືກສົ່ງໄປໃສ. ບໍ່ມີເວັບໄຊ, ການຄົ້ນຫາ, ຂໍ້ຄວາມທີ່ພິມ, ຊື່ ຫຼື ລະຫັດຜ່ານ.|สิ่งที่กด สิ่งที่ Horizon ทำ และสิ่งที่ผิดพลาด ในไฟล์ข้อความของแต่ละวัน เก็บไว้ใน Mac เครื่องนี้ 30 วันและไม่ส่งไปที่ใด ไม่มีเว็บไซต์ การค้นหา ข้อความที่พิมพ์ ชื่อ หรือรหัสผ่าน|Ce qui a été pressé, ce que Horizon a fait et ce qui a échoué, dans un fichier texte par jour. Il reste 30 jours sur ce Mac et n'est envoyé nulle part. Il ne contient jamais de sites, de recherches, de texte saisi, de noms ni de mots de passe.|每天一个文本文件，记录按下的内容、Horizon 的操作和出错情况。在此 Mac 上保留 30 天，不会发送到任何地方。其中绝不包含网站、搜索、输入的文字、姓名或密码。
+Each one keeps its own tabs, for example Work and Home|ແຕ່ລະອັນເກັບແທັບຂອງຕົນ, ເຊັ່ນ ວຽກ ແລະ ເຮືອນ|แต่ละพื้นที่เก็บแท็บของตัวเอง เช่น งาน และ บ้าน|Chacun garde ses propres onglets, par exemple Travail et Maison|每个工作区保留自己的标签页，例如工作和家庭
+In use now|ກຳລັງໃຊ້|กำลังใช้อยู่|Utilisé maintenant|正在使用
+Use|ໃຊ້|ใช้|Utiliser|使用
 Log files|ໄຟລ໌ບັນທຶກ|ไฟล์บันทึก|Fichiers du journal|日志文件
 Open folder|ເປີດໂຟນເດີ|เปิดโฟลเดอร์|Ouvrir le dossier|打开文件夹
 Problem report|ລາຍງານບັນຫາ|รายงานปัญหา|Rapport de problème|问题报告

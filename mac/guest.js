@@ -22,8 +22,21 @@ document.addEventListener('input', (e) => { if (e.isTrusted && asked) { asked = 
 // Talio Enterprise only: tell the app who is signed in, so the header can show the name, and pass on the password being
 // used to sign in so that a one-way check of it can be kept for signing in without internet (see offline.js).
 if (location.origin === 'https://talioenterprisesuite.cloud' && window === window.top) {
+    // A module's own tab: it takes over the sign-in of the first Talio tab, and from then on the tabs keep each other up to date.
+    // Talio renews its key about every hour and an old key ends the sign-in, so each tab must have the newest; and work in one tab counts for all.
+    const SESSION = 'talio_session_v1', KEY = 'talio_sb', stored = (k) => { try { return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } };
+    try { if (!sessionStorage.getItem(SESSION)) { const g = ipcRenderer.sendSync('guest-suite-take'); if (g) { for (const k of [SESSION, KEY, 'talio_suite', 'tplay_biz']) if (typeof g[k] === 'string') sessionStorage.setItem(k, g[k]); sessionStorage.setItem('horizon_tab', '1'); } } } catch { /* storage is off */ }
+    const ownTab = (() => { try { return sessionStorage.getItem('horizon_tab') === '1'; } catch { return false; } })();
+    const keys = new BroadcastChannel(KEY), use = new BroadcastChannel('horizon_use'); let used = 0;
+    keys.onmessage = ({ data }) => { const s = data?.session, mine = stored(KEY); if (s?.refresh_token && mine?.user?.id && mine.user.id === s.user?.id && s.expires_at >= mine.expires_at) sessionStorage.setItem(KEY, JSON.stringify(s)); };
+    use.onmessage = ({ data }) => { const s = stored(SESSION); if (s && data?.who === String(s.username || '') && data.seen > s.seen && data.seen <= Date.now()) { s.seen = used = data.seen; sessionStorage.setItem(SESSION, JSON.stringify(s)); } };
+    ipcRenderer.on('suite-give', () => {
+        const s = stored(SESSION), ok = s && (!me || me === String(s.username || '')), out = {}; // not while an administrator looks at Talio as somebody else
+        if (ok) for (const k of [SESSION, KEY, 'talio_suite', 'tplay_biz']) { const v = sessionStorage.getItem(k); if (v !== null) out[k] = v; }
+        ipcRenderer.send('guest-suite-give', ok ? out : null);
+    });
     let door = '', told, seen = 0, me = ''; const tell = () => {
-        let s = null; try { s = JSON.parse(sessionStorage.getItem('talio_session_v1')); } catch { /* no session */ }
+        const s = stored(SESSION); if (s && s.seen > used) { used = s.seen; use.postMessage({ who: String(s.username || ''), seen: s.seen }); }
         const live = s && Date.now() - s.at < 8 * 36e5 && Date.now() - s.seen < 20 * 6e4; // the Suite's own limits
         // An administrator may look at Talio as another person. At this Mac it is still the person who signed in.
         if (!s || document.querySelector('#loginUser')) me = ''; else if (live) { if (me && String(s.username || '') !== me) return; me = String(s.username || ''); }
@@ -75,7 +88,7 @@ if (location.origin === 'https://talioenterprisesuite.cloud' && window === windo
     });
     // The modules this person may open, read from Talio's own start page (its roles and licences decide what is there),
     // and one opened by pressing that page's own buttons. Nothing here can open more than the person could by hand.
-    const lists = {}; let modulesTold = '', title = '', staff, surveyed = 0, working = false, wantedModule = null;
+    const lists = {}; let modulesTold = '', title = '', staff, surveyed = ownTab ? Date.now() : 0, working = false, wantedModule = null;
     const BIZ = /business|\u0e97\u0eb8\u0ea5\u0eb0\u0e81\u0eb4\u0e94|\u0e18\u0e38\u0e23\u0e01\u0e34\u0e08|pour l.entreprise|\u4f01\u4e1a\u7248/i, short = (e, n = 120) => said(e).slice(0, n);
     const places = () => { const s = q('#hubScope select'); return s && !s.disabled ? [...s.options].filter(o => o.value !== 'ALL').slice(0, 400).map(o => short(o)) : []; };
     const kindNow = () => q('#suiteSwitch')?.value || (BIZ.test(said(q('#pageName'))) ? 'business' : 'hotel');
@@ -116,8 +129,8 @@ if (location.origin === 'https://talioenterprisesuite.cloud' && window === windo
         if (!was) nameBtn().click();
         accountTold = true; ipcRenderer.send('guest-suite-account', out); return out;
     };
-    let accountTold = false, asking = false;
-    window.addEventListener('DOMContentLoaded', () => setInterval(() => { tellModules(); if (modulesTold && !accountTold && !working && !asking) { asking = true; readAccount().finally(() => { asking = false; }); } if (!inside()) accountTold = false; }, 700));
+    let roleSet = false, accountTold = ownTab, asking = false;
+    window.addEventListener('DOMContentLoaded', () => setInterval(() => { tellModules(); if (modulesTold && !accountTold && !working && !asking) { asking = true; readAccount().finally(() => { asking = false; }); } if (!inside()) accountTold = ownTab; }, 700));
     // The roles in Talio's own Switch Role window. Horizon shows them in its menu and presses the one that is chosen
     const roleBox = () => q('[role="dialog"]:not(#talioHub)'), roleButtons = () => [...roleBox()?.querySelectorAll('.space-y-2 > button') || []];
     const roleOf = (b) => { const t = b.firstElementChild; return { name: short(t?.children[0], 60), what: short(t?.children[1]), on: b.children.length > 1 }; };
@@ -163,6 +176,13 @@ if (location.origin === 'https://talioenterprisesuite.cloud' && window === windo
         if (!/^[a-z]{2,20}$/.test(x.key)) return;
         while (alive() && Date.now() < end && (working || !inside() || !q('#talioHub, #toHub, #shellMain, #secureOffice'))) await pause(200); // somebody still has to sign in, or the page is loading
         if (!alive()) return;
+        if (x.role && ownTab && !roleSet) { // a new tab starts in the account's own role: take the one the person switched to
+            if (!await openRoles()) return done(false);
+            const b = roleButtons().find(b => roleOf(b).name === x.role), on = b && roleOf(b).on; if (!b) return done(false);
+            if (on) (roleBox().querySelector('[aria-label="Close"]') || roleBox().querySelector('button')).click(); else b.click();
+            if (!await until(() => !roleBox(), 20000)) return done(false);
+            roleSet = true; await pause(200); if (!q('#talioHub')) { q('#toHub')?.click(); await until(() => q('#talioHub'), 6000); }
+        }
         if (q('#posTill')) return done(false, 'till'); // the till is left with its own Exit button, which may ask for a manager
         if (!q('#talioHub')) { q('#toHub')?.click(); if (!await until(() => q('#talioHub'), 4000)) return done(false); }
         const find = q('#hubFind'); if (find?.value) put(find, '');

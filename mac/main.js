@@ -619,6 +619,20 @@ ipcMain.on('guest-suite-login', (event, login) => {
     const from = suiteEvent(event);
     if (from && prefs.offline && !from.entry.isPrivate && typeof login?.password === 'string' && login.password && login.password.length <= 2000) offline.prepare(from.guest, login.username, login.password);
 });
+// A module opens in a tab of its own. Talio keeps its sign-in in each tab, so the new tab gets it from the one that is signed in: once,
+// within 20 seconds, only for Talio's own page in the same window, and only through this process's memory.
+let ticket = null, giving = null;
+handle('suite-share', async (entry, { guest }) => {
+    const contents = guestOf(entry, guest); ticket = null; if (entry.isPrivate || !person?.online || !contents || normalOrigin(contents.mainFrame.url) !== SUITE) return false;
+    const data = await new Promise(ok => { giving?.ok(null); const t = setTimeout(() => ok(null), 3000); giving = { id: contents.id, ok: (d) => { clearTimeout(t); ok(d); } }; contents.mainFrame.send('suite-give'); }); giving = null;
+    if (!data || !person?.online) return false;
+    ticket = { entry, data, until: Date.now() + 20000 }; return true;
+});
+ipcMain.on('guest-suite-give', (event, data) => { const from = suiteEvent(event); if (from && giving?.id === event.sender.id) giving.ok(data && typeof data === 'object' ? data : null); });
+ipcMain.on('guest-suite-take', (event) => {
+    const from = suiteEvent(event), t = ticket, ok = !!(from && t && t.entry === from.entry && Date.now() < t.until && person?.online);
+    if (ok) ticket = null; event.returnValue = ok ? t.data : null; // the first value set is the answer
+});
 ipcMain.on('guest-suite-modules', (event, m) => { // what Talio's start page lists for this person; for show only, like the name
     const from = suiteEvent(event); if (!from || from.entry.isPrivate) return;
     const text = (v, n) => String(v || '').slice(0, n), list = (v, n) => Array.isArray(v) ? v.slice(0, n) : [], key = (k) => /^[a-z]{2,20}$/.test(k);
@@ -709,10 +723,10 @@ handle('close-mac-app', (_e, { name }) => talioApps.close(String(name), { show: 
 handle('cancel-mac-app', (_e, { name }) => talioApps.cancel(name));
 const localApp = async () => { try { await session.fromPartition(PARTITION).fetch('http://127.0.0.1:8765/', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(2000) }); return true; } catch { return false; } };
 handle('local-app', localApp);
-handle('suite-open-module', (entry, { guest, key, kind, place }) => {
+handle('suite-open-module', (entry, { guest, key, kind, place, role }) => {
     const contents = guestOf(entry, guest);
     if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE || !/^[a-z]{2,20}$/.test(key)) return false;
-    contents.mainFrame.send('suite-open-module', { key, kind: kind === 'business' ? 'business' : 'hotel', place: typeof place === 'string' ? place.slice(0, 120) : undefined });
+    contents.mainFrame.send('suite-open-module', { key, kind: kind === 'business' ? 'business' : 'hotel', place: typeof place === 'string' ? place.slice(0, 120) : undefined, role: typeof role === 'string' ? role.slice(0, 60) : undefined });
     return true;
 });
 handle('suite-account', (entry, { guest, what, lang, name }) => {
