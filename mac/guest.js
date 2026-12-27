@@ -93,6 +93,20 @@ if (location.origin === 'https://talioenterprisesuite.cloud' && window === windo
     });
     // The modules this person may open, read from Talio's own start page (its roles and licences decide what is there),
     // and one opened by pressing that page's own buttons. Nothing here can open more than the person could by hand.
+    // Talio also answers questions itself (its src/suite/horizon.ts): every page the person may open, how much is waiting, and opening one
+    // page. An older Talio gives no answer, and then only the modules are shown, as before.
+    const askTalio = (question) => {
+        const el = document.documentElement; delete el.dataset.horizonAnswer; el.dataset.horizonAsk = JSON.stringify(question);
+        document.dispatchEvent(new Event('horizon:ask'));
+        const text = el.dataset.horizonAnswer; delete el.dataset.horizonAsk; delete el.dataset.horizonAnswer;
+        try { return text ? JSON.parse(text) : null; } catch { return null; }
+    };
+    let pageBook = {}, waiting = 0, askedAt = 0, askedFor = '';
+    const readPages = (kind) => { // not at every look: the list is long and changes seldom
+        const at = `${kind}|${q('#hubScope select')?.value || ''}|${document.documentElement.lang}|${title}`; if (at === askedFor && Date.now() - askedAt < 10000) return pageBook[kind];
+        const a = askTalio({ do: 'pages' }); askedFor = at; askedAt = Date.now(); waiting = Number(a?.waiting) || 0;
+        return pageBook[kind] = a?.pages || null;
+    };
     const lists = {}; let desk = null, modulesTold = '', title = '', staff, surveyed = ownTab ? Date.now() : 0, working = false, wantedModule = null;
     const BIZ = /business|\u0e97\u0eb8\u0ea5\u0eb0\u0e81\u0eb4\u0e94|\u0e18\u0e38\u0e23\u0e01\u0e34\u0e08|pour l.entreprise|\u4f01\u4e1a\u7248/i, short = (e, n = 120) => said(e).slice(0, n);
     const places = () => { const s = q('#hubScope select'); return s && !s.disabled ? [...s.options].filter(o => o.value !== 'ALL').slice(0, 400).map(o => short(o)) : []; };
@@ -100,7 +114,7 @@ if (location.origin === 'https://talioenterprisesuite.cloud' && window === windo
     const readHub = () => {
         if (!q('#talioHub') || q('#suitePick') || q('#hubFind')?.value) return null;
         const tiles = [...document.querySelectorAll('#talioHub [data-hub-group] button[data-system]')].slice(0, 60).map(b => { const t = b.querySelector('[data-app-icon]')?.nextElementSibling; return { key: b.dataset.system, name: short(t?.children[0], 60), what: short(t?.children[1]) }; });
-        return tiles.length || q('#suiteNone') ? { tiles, places: places() } : null;
+        return tiles.length || q('#suiteNone') ? { tiles, places: places(), pages: readPages(kindNow()) } : null;
     };
     const until = async (test, ms = 3000) => { for (const end = Date.now() + ms; Date.now() < end; await pause(60)) if (test()) return true; return !!test(); };
     const survey = async () => { // a Central admin has two sets, hotels and businesses: look at both, once, right after signing in
@@ -122,7 +136,7 @@ if (location.origin === 'https://talioenterprisesuite.cloud' && window === windo
         const now = readHub(); if (now) lists[kindNow()] = now;
         if (!lists.hotel && !lists.business) return;
         const s = JSON.parse(sessionStorage.getItem('talio_session_v1')) || {}, at = hub ? '' : q('.shell[data-system]')?.dataset.system || (q('#shellMain') ? 'hrm' : '');
-        const out = { user: me || String(s.username || s.who || ''), central, staff, title, at, lists, desk }, key = JSON.stringify(out);
+        const out = { user: me || String(s.username || s.who || ''), central, staff, title, at, lists, desk, waiting }, key = JSON.stringify(out);
         if (key !== modulesTold) { modulesTold = key; ipcRenderer.send('guest-suite-modules', out); }
     };
     // The account menu of Talio's own page: Horizon shows the same items and presses them there
@@ -142,7 +156,7 @@ if (location.origin === 'https://talioenterprisesuite.cloud' && window === windo
     const roleOf = (b) => { const t = b.firstElementChild; return { name: short(t?.children[0], 60), what: short(t?.children[1]), on: b.children.length > 1 }; };
     const openRoles = async () => { if (!nameBtn() || !await openMenu()) return false; const chip = chips()[1]; if (!chip) { nameBtn().click(); return false; } chip.click(); return until(() => roleButtons().length, 3000); };
     const newRole = async () => { // another role may open other modules: look again on the start page
-        delete lists.hotel; delete lists.business; delete lists.admin; surveyed = 0; staff = undefined; title = '';
+        delete lists.hotel; delete lists.business; delete lists.admin; pageBook = {}; askedFor = ''; surveyed = 0; staff = undefined; title = '';
         if (!q('#talioHub')) { q('#toHub')?.click(); await until(() => q('#talioHub')); }
         q('#suiteHome')?.click(); // hotels and businesses are both read again
     };
@@ -191,6 +205,9 @@ if (location.origin === 'https://talioenterprisesuite.cloud' && window === windo
     // A page made ready before it is needed: signed in, in the right role, on the start page
     let preparing = null;
     ipcRenderer.on('suite-prepare', (_event, x) => { if (ownTab && !preparing) preparing = (async () => { if (await until(loaded, 60000)) await takeRole(x.role); })().catch(() => {}); });
+    // One page inside the module that is open. Talio checks the person's role again before it shows it
+    const turnTo = (key, page) => until(() => askTalio({ do: 'open', sys: key, key: page })?.ok === true, 5000);
+    ipcRenderer.on('suite-open-page', async (_event, x) => { const ok = inside() && !q('#posTill') && await turnTo(x.key, x.page); if (!ok) ipcRenderer.send('guest-suite-opened', { key: x.key, ok: false, why: q('#posTill') ? 'till' : 'page' }); });
     ipcRenderer.on('suite-open-module', async (_event, x) => {
         const mine = wantedModule = {}, alive = () => wantedModule === mine, end = Date.now() + 5 * 60000, done = (ok, why = '') => { if (alive()) { wantedModule = null; ipcRenderer.send('guest-suite-opened', { key: x.key, ok, why }); } };
         if (!/^[a-z]{2,20}$/.test(x.key)) return;
@@ -202,7 +219,7 @@ if (location.origin === 'https://talioenterprisesuite.cloud' && window === windo
         if (!q('#talioHub')) { q('#toHub')?.click(); if (!await until(() => q('#talioHub'), 4000)) return done(false); }
         const find = q('#hubFind'); if (find?.value) put(find, '');
         const card = { security: '#suiteAdmin', mail: '#suiteMail', licence: '#suiteLicence', devsupport: '#suiteHelp' }[x.key], admin = !!q('#suitePick, #suiteSwitch');
-        const press = async (get) => { if (!await until(get, 4000) || !alive()) return done(false); get().click(); done(true); };
+        const press = async (get) => { if (!await until(get, 4000) || !alive()) return done(false); get().click(); if (x.page) await turnTo(x.key, x.page); done(true); };
         if (admin && card) { q('#suiteHome')?.click(); return press(() => q(card)); }
         if (admin && kindNow() !== x.kind && !q('#suitePick')) { q('#suiteHome')?.click(); await until(() => q('#suitePick')); }
         if (q('#suitePick')) { q(x.kind === 'business' ? '#suiteBiz' : '#suiteHotel')?.click(); await until(() => q('#suiteSwitch')?.value === x.kind); }
