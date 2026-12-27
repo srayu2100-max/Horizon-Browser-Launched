@@ -48,9 +48,10 @@ if (location.origin === 'https://talioenterprisesuite.cloud' && window === windo
         const name = live ? String(s.who || s.username || 'Signed in').slice(0, 80) : '';
         if (s) seen = s.seen; // the record disappearing soon after use means the person logged out; later, that it timed out
         const out = !!told && !s && Date.now() - seen < 19 * 6e4;
-        if (name !== told) ipcRenderer.send('guest-suite-user', { out, door, name: told = name, username: live ? String(s.username || '') : '' });
+        if (name !== told) ipcRenderer.send('guest-suite-user', { out, door, name: told = name, username: live ? String(s.username || '') : '', token: live ? String(stored(KEY)?.access_token || '') : '' });
     };
     window.addEventListener('DOMContentLoaded', () => { tell(); setInterval(tell, 1500); });
+    ipcRenderer.on('suite-tell-again', () => { told = undefined; tell(); }); // the app could not check the sign-in with Talio's server yet
     // Opens one Secure Office app by pressing the Suite's own buttons, so the person's role still decides what they can open
     // Horizon's own sign-in page works this page's sign-in form for the person, and shows what it answers.
     const q = (s) => document.querySelector(s), said = (e) => (e?.textContent || '').trim().slice(0, 400), inside = () => { try { return !!sessionStorage.getItem('talio_session_v1'); } catch { return false; } };

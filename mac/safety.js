@@ -49,23 +49,29 @@ function parse(name, body) {
         worker.once('message', resolve); worker.once('error', reject);
     });
 }
-async function download(url) {
-    const res = await fetcher(url, { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(120000) });
+async function download(url, get) {
+    const res = await get(url, { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(120000) });
     if (!res.ok || !(res.url || url).startsWith('https://')) throw new Error(`Download failed (${res.status})`);
     if (Number(res.headers.get('content-length')) > MAX_BYTES) throw new Error('File is too large');
     const body = Buffer.from(await res.arrayBuffer());
     if (body.length > MAX_BYTES) throw new Error('File is too large');
     return body;
 }
-async function refresh(name) {
-    const source = SOURCES[name], body = await download(source.url);
+// Downloads and checks one list. Also used by build-lists.mjs, for the first list that comes with the app
+async function fetchList(name, get) {
+    const source = SOURCES[name], body = await download(source.url, get);
     if (source.sha256) {
-        const expected = (await download(source.sha256)).toString().match(/[0-9a-f]{64}/i)?.[0].toLowerCase();
+        const expected = (await download(source.sha256, get)).toString().match(/[0-9a-f]{64}/i)?.[0].toLowerCase();
         if (expected !== crypto.createHash('sha256').update(body).digest('hex')) throw new Error('Checksum does not match');
     }
     const values = await parse(name, body);
+    if (values.length < source.min) throw new Error('List is too short');
+    return values;
+}
+async function refresh(name) {
+    const values = await fetchList(name, fetcher);
     // A broken or half-empty file never replaces a good list
-    if (values.length < source.min || values.length < (meta.counts[name] || 0) / 3) throw new Error('List is too short');
+    if (values.length < (meta.counts[name] || 0) / 3) throw new Error('List is too short');
     lists[name] = values;
     const file = path.join(dir, `${name}.bin`);
     await fs.promises.writeFile(`${file}.new`, Buffer.from(values.buffer, values.byteOffset, values.byteLength));
@@ -85,10 +91,16 @@ function start(options) {
     ({ fetcher, onChange } = options); dir = path.join(options.dir, 'Safety Lists');
     fs.mkdirSync(dir, { recursive: true });
     try { meta = { updated: {}, counts: {}, ...JSON.parse(fs.readFileSync(path.join(dir, 'lists.json'), 'utf8')) }; } catch { /* first start */ }
+    const read = (from, name, count) => { const b = fs.readFileSync(path.join(from, `${name}.bin`)); if (b.length % 8 || b.length / 8 !== count) throw new Error('Damaged list'); return new Float64Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+    const first = path.join(__dirname, 'app', 'lists'); let came = {}; try { came = JSON.parse(fs.readFileSync(path.join(first, 'lists.json'), 'utf8')).counts || {}; } catch { /* started from the source, without lists */ }
     for (const name of Object.keys(SOURCES)) {
-        try { const b = fs.readFileSync(path.join(dir, `${name}.bin`)); if (b.length % 8 || b.length / 8 !== meta.counts[name]) throw 0; lists[name] = new Float64Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); } catch { delete meta.updated[name]; delete meta.counts[name]; }
+        try { lists[name] = read(dir, name, meta.counts[name]); }
+        catch { // nothing downloaded yet: the list that came with the app, until a newer one is here
+            delete meta.updated[name]; delete meta.counts[name];
+            try { lists[name] = read(first, name, came[name]); meta.counts[name] = came[name]; } catch { /* none came with it */ }
+        }
     }
     setTimeout(update, 1500);
     setInterval(update, 30 * 60000); // tries again soon if a download failed or the Mac was asleep
 }
-module.exports = { start, update, status, isDanger, isTracker, isAd };
+module.exports = { fetchList, start, update, status, isDanger, isTracker, isAd };

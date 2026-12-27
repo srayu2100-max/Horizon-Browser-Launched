@@ -147,12 +147,12 @@ const line = () => h('hr');
 root.addEventListener('pointerdown', (e) => { if (popup && !popup.contains(e.target)) closePopup(); if (!omni.contains(e.target)) hideSuggest(); }, true);
 window.addEventListener('blur', () => { hideSuggest(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closePopup(); hideSuggest(); } });
-function ask({ title, text, fields = [], ok = 'Save', cancel = 'Cancel', shown }) {
+function ask({ title, text, fields = [], ok = 'Save', cancel = 'Cancel', shown, kind = '' }) {
     return new Promise((resolve) => {
         const form = h('form', { class: 'dlg', onsubmit: (e) => { e.preventDefault(); done(Object.fromEntries(new FormData(form))); } }, h('h3', {}, title), text && h('p', {}, text),
             fields.map(f => h('label', {}, h('span', {}, f.label), f.options ? h('select', { name: f.name }, f.options.map(([v, l]) => h('option', { value: v, selected: v === f.value }, l))) : h('input', { name: f.name, type: f.type || 'text', autocomplete: 'off', value: f.value || '', required: f.required !== false }))),
             h('div', { class: 'row' }, h('button', { type: 'button', class: 'b', onclick: () => done(null) }, cancel), h('button', { type: 'submit', class: 'b main' }, ok)));
-        const shade = h('div', { class: 'shade', onkeydown: (e) => { if (e.key === 'Escape') done(null); } }, form);
+        const shade = h('div', { class: `shade ${kind}`, onkeydown: (e) => { if (e.key === 'Escape') done(null); } }, form);
         const done = (value) => { shade.remove(); resolve(value); };
         document.body.append(shade); shown?.(done);
         (form.querySelector('input') || form.querySelector('.main')).focus();
@@ -210,9 +210,13 @@ function makeView(tab) {
     on('update-target-url', (e) => { if (shownNow()) status(e.url); });
     on('found-in-page', (e) => { if (find && tab.id === find.tab) say(find.count, e.result.matches ? `${e.result.activeMatchOrdinal}/${e.result.matches}` : 'No results'); });
     on('focus', () => { closePopup(); hideSuggest(); if (activeId !== tab.id && shownNow()) { activeId = tab.id; layout(); draw(); syncBar(); } });
-    on('enter-html-full-screen', () => root.classList.add('html-full')); on('leave-html-full-screen', () => root.classList.remove('html-full'));
+    on('enter-html-full-screen', () => { root.classList.add('html-full'); fullNote(hostOf(v.getURL())); }); on('leave-html-full-screen', () => { root.classList.remove('html-full'); fullNote(''); });
     stage.append(v);
 }
+// A page that fills the screen could imitate anything, so Horizon says which site it is and how to leave
+let fullTimer = null;
+function fullNote(host) { clearTimeout(fullTimer); document.getElementById('full-note')?.remove(); if (!host) return; const el = h('div', { id: 'full-note', role: 'alert', popover: 'manual' }, h('b', { raw: true }, host.length > 60 ? `\u2026${host.slice(-60)}` : host), h('span', {}, 'is now full screen. Press Esc to leave.')); document.body.append(el); el.showPopover(); fullTimer = setTimeout(() => el.remove(), 6000); }
+document.addEventListener('fullscreenchange', () => { const el = document.getElementById('full-note'); if (el && document.fullscreenElement) { el.hidePopover(); el.showPopover(); } }); // the page took the top place just now: put the message above it again
 function changed(tab) { draw(); if (tab.id === activeId) syncBar(); persist(); }
 function go(url, tab = active()) {
     if (!tab) return newTab(url);
@@ -578,17 +582,22 @@ native.on('load-failed', async (e) => {
     if (t) e.danger ? showDanger(t, e.validatedURL) : showError(t, e);
 });
 // ---------- locking ----------
-let cover = null;
+let cover = null, touch = true;
+native.on('ask-password', async ({ id, reason, error }) => { // no Touch ID on this Mac: the Talio password shows that it is the same person
+    document.querySelectorAll('.shade.confirm').forEach(x => x.remove());
+    const r = await ask({ title: `Allow Horizon to ${tr(reason)}?`, text: error || 'Enter your Talio password.', fields: [{ name: 'password', label: 'Talio password', type: 'password' }], ok: 'Continue', kind: 'confirm' });
+    native.call('password-answer', { id, password: r ? r.password : null });
+});
 function setLocked(on) {
     if (!on) { cover?.remove(); cover = null; document.body.classList.remove('locked'); return; }
     if (cover) return;
     closePopup(); speechSynthesis.cancel(); document.body.classList.add('locked');
     const open = h('button', { type: 'button', class: 'b main', onclick: () => native.call('unlock-app') }, 'Unlock');
-    cover = h('div', { class: 'cover' }, h('div', { class: 'logo' }), h('h2', {}, 'Horizon is locked'), h('p', {}, 'Use Touch ID to continue.'), open);
+    cover = h('div', { class: 'cover' }, h('div', { class: 'logo' }), h('h2', {}, 'Horizon is locked'), h('p', {}, touch ? 'Use Touch ID to continue.' : 'Use your Talio password to continue.'), open);
     document.body.append(cover); open.focus();
 }
-native.on('locked', setLocked);
-native.call('lock-state').then(s => setLocked(s.locked));
+native.on('locked', (on) => { if (!on) document.querySelectorAll('.shade.confirm').forEach(x => x.remove()); setLocked(on); });
+native.call('lock-state').then(s => { touch = s.touch; setLocked(s.locked); });
 
 // ---------- passwords ----------
 native.on('login-field', ({ guest, accounts, fresh, x, y }) => {
@@ -731,7 +740,7 @@ function openSettings(group) {
 }
 async function settingsInfo() { // what the app knows and the page shows
     const [def, about, safety, perms, lock, log] = await Promise.all(['default-browser', 'about', 'safety', 'permissions', 'lock-state', 'problem-log'].map(c => native.call(c).catch(() => null)));
-    Object.assign(info, { def, about, safety, perms, lock, log }); drawSettings();
+    Object.assign(info, { def, about, safety, perms, lock, log }); drawSettings(); if (!tunnelBusy) native.call('tunnel', { action: 'status' }).then(t => { if (t) { tunnel = t; drawSettings(); } }).catch(() => {});
 }
 function appSays(a) {
     if (a.note) return a.note; if (a.busy) return `${tr(a.busy.text)}${a.busy.percent ? ` \u00b7 ${a.busy.percent}%` : ''}`; if (lookingForApps) return 'Checking...'; if (!a.looked) return '';
@@ -741,6 +750,25 @@ function appSays(a) {
 }
 function horizonSays(u) {
     return { checking: 'Checking...', downloading: `Downloading ${u.version}: ${u.percent}%`, preparing: `Checking ${u.version}...`, ready: `Version ${u.version} is ready. It is put in place when Horizon closes.`, manual: `Version ${u.version} is out. Horizon cannot replace itself here, so download it from the releases page.`, latest: 'You have the newest version.', error: u.message, idle: /^The last update/.test(u.message) ? u.message : '' }[u.state] || '';
+}
+// The secure tunnel: Cloudflare's own Mac app makes it, Horizon turns it on and off and shows what Cloudflare confirms (tunnel.js)
+let tunnel = null, tunnelBusy = false, tunnelTimer = null;
+const TUNNEL_SAYS = {
+    missing: 'Off. Cloudflare\'s free Mac app is needed for it. Install it, then come back here.', fake: 'Off. The Cloudflare app on this Mac is not signed by Cloudflare, so Horizon does not use it. Remove it and install it again.',
+    unregistered: 'Off. This Mac has not joined yet. Type your company\'s Cloudflare team name and press Connect, or set it up in the Cloudflare app.', joining: 'Finish the sign-in in the page that opened, then press Connect again.',
+    off: 'Off. Your traffic takes the usual way.', connecting: 'Connecting...', unproven: 'The Cloudflare app says it is connected, but Horizon\'s traffic does not go through the tunnel. You are not protected by it.', error: 'The Cloudflare app did not answer. Open it and look there.'
+};
+async function tunnelDo(action) {
+    if (tunnelBusy) return; tunnelBusy = true; drawSettings();
+    try { tunnel = await native.call('tunnel', { action, team: load('team') || '' }) || tunnel; if (action === 'connect' && tunnel?.state === 'unregistered' && tunnel.open) tunnel = await native.call('tunnel', { action: 'open' }); } catch { tunnel = { state: 'error' }; }
+    tunnelBusy = false; clearTimeout(tunnelTimer); if (['joining', 'connecting'].includes(tunnel?.state)) tunnelTimer = setTimeout(() => tunnelDo('status'), 5000); drawSettings();
+}
+function tunnelRows(set, b) {
+    const at = tunnel?.state, on = at === 'on', off = (extra) => ({ disabled: tunnelBusy, ...extra });
+    const says = tunnelBusy ? 'One moment...' : on ? `${tunnel.company ? 'On, with your company\'s rules.' : 'On.'} Cloudflare confirms that Horizon's traffic is encrypted to its network (${tunnel.place || 'Cloudflare'}).` : TUNNEL_SAYS[at] || 'Checking...';
+    return [set('Secure tunnel (Cloudflare)', says, !tunnel ? null : ['missing', 'fake'].includes(at) ? [b('Check again', () => tunnelDo('status'), 'line', off()), b('Get', () => window.openInBrowser('https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/download/'), 'new')]
+        : [b('Open Cloudflare', () => tunnelDo('open'), 'line', off()), ['on', 'unproven', 'connecting'].includes(at) ? b('Disconnect', () => tunnelDo('disconnect'), 'line', off()) : b('Connect', () => tunnelDo('connect'), 'new', off())], { fresh: on, head: 'Company VPN' }),
+    tunnel && !['missing', 'fake'].includes(at) && set('Cloudflare team name', 'Only for a company tunnel. Your administrator knows it.', h('input', { type: 'text', class: 'st-text', value: load('team') || '', maxlength: '63', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Cloudflare team name', onchange: (e) => save('team', e.target.value.trim().toLowerCase().replace(/\.cloudflareaccess\.com$/, '')) }))].filter(Boolean);
 }
 function settingsGroups() {
     const s = S(), set = (label, hint, control, more = {}) => ({ label, hint, control, ...more }), b = (label, onclick, kind = '', more = {}) => h('button', { type: 'button', class: `ap-btn ${kind}`, onclick, ...more }, label);
@@ -758,7 +786,7 @@ function settingsGroups() {
             set('Search engine', null, pick('engine', Object.keys(ENGINES).map(e => [e, e]), false, true)),
             set('Translate pages into', 'Uses Google Translate, which receives the page address', pick('language', Object.entries(LANGUAGES))),
             KIND === 'main' && set('Open web apps in Horizon', 'Otherwise they open in the default browser of this Mac.', h('input', { type: 'checkbox', role: 'switch', class: 'st-sw', checked: openIn, onchange: (e) => window.toggleOpenInBuiltInBrowser(e.target.checked) })),
-            set('Sign in without internet', 'After you sign in to Talio Enterprise, this Mac can check your password without internet for 14 days. It keeps a scrambled check, not the password. Turning this off removes it.', toggle('offline')),
+            set('Sign in without internet', 'After you sign in to Talio Enterprise, this Mac can check your password without internet for 7 days. It keeps a scrambled check, not the password. Turning this off removes it.', toggle('offline')),
             set('Sign-out', 'After 15 minutes without use. This keeps your company data safe.', h('span', { class: 'st-note' }, 'Always on'))] },
         { name: 'Look', rows: [
             set('Theme', 'Also tells websites which theme you prefer', pick('theme', [['system', 'Same as Mac'], ['light', 'Light'], ['dark', 'Dark']])),
@@ -772,9 +800,10 @@ function settingsGroups() {
         { name: 'Safety and privacy', rows: [
             set('Warn about dangerous sites', 'Checked on this Mac. The addresses you visit are not sent anywhere.', toggle('safe')), set('Always use encrypted connections', 'Asks before opening a site that has none', toggle('secure')),
             set('Block ads', 'Stops known advertising services. Ads that sites host themselves can still appear.', toggle('ads')), set('Block trackers', 'Stops services that follow you between sites', toggle('trackers')),
-            set('Protection lists', !p ? '' : p.updated ? `${n(p.dangerous)} suspected dangerous sites, ${n(p.ads)} ad services and ${n(p.trackers)} trackers. Updated ${when}. Ads and trackers from EasyList and EasyPrivacy by the EasyList authors (easylist.to).` : p.busy ? 'Downloading for the first time...' : 'Not downloaded yet. You are not protected from dangerous sites until this is done.', b('Update now', async (e) => { e.currentTarget.disabled = true; showToast(await native.call('update-safety') ? 'Protection lists updated' : 'Some lists could not be updated'); settingsInfo(); })),
+            set('Protection lists', !p ? '' : p.updated ? `${n(p.dangerous)} suspected dangerous sites, ${n(p.ads)} ad services and ${n(p.trackers)} trackers. Updated ${when}. Ads and trackers from EasyList and EasyPrivacy by the EasyList authors (easylist.to).` : p.dangerous ? `Using the list that came with Horizon: ${n(p.dangerous)} suspected dangerous sites. A newer one is downloaded as soon as possible.` : p.busy ? 'Downloading for the first time...' : 'Not downloaded yet. You are not protected from dangerous sites until this is done.', b('Update now', async (e) => { e.currentTarget.disabled = true; showToast(await native.call('update-safety') ? 'Protection lists updated' : 'Some lists could not be updated'); settingsInfo(); })),
             set('Ask sites not to sell or share my data', 'Sends the Global Privacy Control signal', toggle('gpc')),
-            set('Lock Horizon when not in use', info.lock && !info.lock.available ? 'Needs a Mac with Touch ID' : 'Also locks when your Mac sleeps or its screen locks', pick('lock', [[0, 'Never'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [30, 'After 30 minutes']], true)),
+            set('Lock Horizon when not in use', info.lock && !info.lock.available ? 'Needs Touch ID, or a sign-in with your Talio password' : 'Also locks when your Mac sleeps or its screen locks', pick('lock', [[0, 'Never'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [30, 'After 30 minutes']], true)),
+            ...tunnelRows(set, b),
             set('Clear browsing data', 'History, cookies, cache and downloads', b('Clear...', () => clearData())),
             ...Object.entries(info.perms || {}).map(([origin, all], i) => set(origin, Object.entries(all).map(([k, v]) => `${k}: ${tr(v ? 'allowed' : 'blocked')}`).join(', '), b('Reset', async () => { info.perms = await native.call('forget-permission', { origin }); drawSettings(); }, 'line'), { raw: true, head: i ? null : 'Site permissions' })),
             !Object.keys(info.perms || {}).length && set('Site permissions', 'No sites have saved permissions.', null)] },

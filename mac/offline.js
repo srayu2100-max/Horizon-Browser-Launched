@@ -6,9 +6,10 @@ const fs = require('fs');
 const { promisify } = require('util');
 const { safeStorage } = require('electron');
 const scrypt = promisify(crypto.scrypt), COST = { N: 2 ** 16, r: 8, p: 1, maxmem: 2 ** 27 };
-const DAY = 864e5, DAYS = 14, TRIES = 5, WAIT = 15 * 60000;
+const DAY = 864e5, DAYS = 7, TRIES = 5, WAIT = 15 * 60000;
 let file = '';
 const waiting = new Map(); // guest id -> check of a password whose sign-in has not finished yet
+let mine = null; // the same check for the person who is signed in now, in memory only: on a Mac without Touch ID it answers "is it still you?"
 
 const start = (path) => { file = path; };
 const clean = (s) => String(s || '').trim().toLowerCase().slice(0, 200);
@@ -30,12 +31,13 @@ function prepare(guest, username, password) {
     waiting.set(guest, { typed: clean(username), check, at: Date.now() });
 }
 const forget = (guest) => { waiting.delete(guest); };
-async function signedIn(guest, name, username) { // Talio Enterprise accepted the sign-in
+async function signedIn(guest, name, username, keep) { // Talio Enterprise accepted the sign-in
     const w = waiting.get(guest), user = clean(username);
     if (!w) return;
     waiting.delete(guest);
     if (!user || Date.now() - w.at > 10 * 60000 || !(w.typed === user || w.typed.includes('@'))) return;
     const check = await w.check, names = [...new Set([user, w.typed])];
+    mine = { user, ...check, fails: 0, until: 0 }; if (!keep) return;
     save([{ names, name, ...check, at: Date.now(), fails: 0, until: 0 }, ...load().filter(i => !i.names.some(n => names.includes(n)))].slice(0, 20));
 }
 let turn = Promise.resolve(); // one at a time, so the limit on tries cannot be raced
@@ -49,8 +51,18 @@ const check = (username, password) => (turn = turn.catch(() => {}).then(async ()
         save(load().map(i => i.names[0] === item.names[0] ? { ...i, fails: stop ? 0 : fails, until: stop ? Date.now() + WAIT : 0 } : i));
         if (stop) return { ok: false, minutes: WAIT / 60000 };
     }
+    if (ok) mine = { user: item.names[0], salt: item.salt, hash: item.hash, fails: 0, until: 0 };
     return ok ? { ok, name: item.name, user: item.names[0] } : { ok };
 }));
+const knows = (user) => !!user && mine?.user === user;
+const forgetConfirm = () => { mine = null; };
+const confirm = (user, password) => (turn = turn.catch(() => {}).then(async () => { // is this the password of the person who is signed in?
+    const m = mine; if (!knows(user)) return { ok: false };
+    if (m.until > Date.now()) return { ok: false, minutes: Math.ceil((m.until - Date.now()) / 60000) };
+    const ok = crypto.timingSafeEqual(await scrypt(String(password || '').slice(0, 2000), Buffer.from(m.salt, 'base64'), 32, COST), Buffer.from(m.hash, 'base64'));
+    m.fails = ok ? 0 : m.fails + 1; if (m.fails >= TRIES) { m.fails = 0; m.until = Date.now() + WAIT; return { ok: false, minutes: WAIT / 60000 }; }
+    return { ok: ok && mine === m };
+}));
 const count = () => load().length;
-function clear() { waiting.clear(); try { fs.rmSync(file, { force: true }); } catch { /* nothing saved */ } }
-module.exports = { start, prepare, forget, signedIn, check, count, clear };
+function clear() { try { fs.rmSync(file, { force: true }); } catch { /* nothing saved */ } }
+module.exports = { start, prepare, forget, signedIn, check, count, clear, knows, confirm, forgetConfirm };

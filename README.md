@@ -4,7 +4,9 @@ The app launcher and browser for the Talio Enterprise Suite. This page is the we
 
 ## Run it
 
-Open `index.html` in a web browser. There is nothing to install or build. An internet connection is needed because the page loads Tailwind CSS and the Inter font from the web.
+Open `index.html` in a web browser. There is nothing to install or build. Without internet only the Inter font is missing.
+
+The page runs no code from other servers. Its Tailwind styles are inside it, so after changing classes run `npm ci && npm run web` in the `mac` folder.
 
 ## Mac app
 
@@ -35,9 +37,12 @@ The source for the Mac version is in [`mac`](mac), with build steps in its [READ
 
 This is a prototype. These parts change what is on screen but do nothing behind it:
 
-- **Company VPN (labelled "Demo" in the app):** no tunnel is created and traffic is not encrypted or rerouted. The IP address shown is a sample.
-- **Launcher updates and update checks**
+- **Launcher updates and update checks** (in the web version)
 - **In the web version only:** downloads, clearing cookies and cache, and most options in the browser settings. The [Mac app](mac) has a full browser where these work.
+
+## Secure tunnel (VPN)
+
+The Mac app turns Cloudflare's own tunnel on and off: see [its README](mac/README.md#secure-tunnel-cloudflare). A web page cannot do that, so the web version only says so.
 
 ## Passwords and secrets
 
