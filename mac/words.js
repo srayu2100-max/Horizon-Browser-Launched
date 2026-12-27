@@ -82,7 +82,7 @@ Businesses|ທຸລະກິດ|ธุรกิจ|Entreprises|企业
 All hotels|ທຸກໂຮງແຮມ|ทุกโรงแรม|Tous les hôtels|所有酒店
 All businesses|ທຸກທຸລະກິດ|ทุกธุรกิจ|Toutes les entreprises|所有企业
 Property|ສະຖານທີ່|สถานที่|Établissement|物业
-All hotels and businesses · Central admin|ທຸກໂຮງແຮມ ແລະ ທຸລະກິດ · ຜູ້ດູແລສ່ວນກາງ|ทุกโรงแรมและธุรกิจ · ผู้ดูแลส่วนกลาง|Tous les hôtels et entreprises · Admin central|所有酒店和企业 · 总部管理员
+All hotels and businesses · Developer|ທຸກໂຮງແຮມ ແລະ ທຸລະກິດ · Developer|ทุกโรงแรมและธุรกิจ · Developer|Tous les hôtels et entreprises · Developer|所有酒店和企业 · Developer
 There is no internet. The modules open again when it is back.|ບໍ່ມີອິນເຕີເນັດ. ໂມດູນຈະເປີດໄດ້ອີກເມື່ອອິນເຕີເນັດກັບມາ.|ไม่มีอินเทอร์เน็ต โมดูลจะเปิดได้อีกเมื่ออินเทอร์เน็ตกลับมา|Pas d'internet. Les modules s'ouvriront à nouveau à son retour.|没有网络。网络恢复后可再次打开模块。
 You are already signed in, {0}.|ທ່ານເຂົ້າສູ່ລະບົບແລ້ວ, {0}.|คุณเข้าสู่ระบบแล้ว {0}|Vous êtes déjà connecté, {0}.|{0}，您已登录。
 Change my password|ປ່ຽນລະຫັດຜ່ານຂອງຂ້ອຍ|เปลี่ยนรหัสผ่านของฉัน|Changer mon mot de passe|更改我的密码

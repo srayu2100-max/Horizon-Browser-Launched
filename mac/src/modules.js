@@ -63,11 +63,11 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
     };
     const words = (x) => [x.name, x.talio, x.what, x.raw ? '' : tr(x.name), x.raw ? '' : tr(x.what)].join(' ').toLowerCase();
     const has = (d, key) => [d.lists.hotel, d.lists.business].some(l => l?.tiles.some(t => t.key === key));
-    // Aegis is for everyone. The others are for the hotels and companies that have a licence for them; Talio's start page tells which
+    // Aegis is for everyone, and a Developer sees them all. For anybody else the others are for the hotels and companies that have a licence for them; Talio's start page tells which
     // (d.desk: company -> its apps). An older start page does not: then Pulse and Nova follow their modules, and the others stay away.
     const LICENCE = { mesh: 'netconfig', pulse: 'tplay', nova: 'tassist', chrono: 'time' };
     const licensed = (a, d) => {
-        if (a.id === 'aegis') return true;
+        if (a.id === 'aegis' || d && chief(d)) return true; // a Developer runs Talio itself and sees every app, whatever is licensed
         const key = LICENCE[a.id]; if (!d || !key) return false;
         if (!d.desk) return has(d, key);
         const names = d.central ? d.lists[kind]?.places || [] : [], at = d.central && place ? [place] : names.length ? names : Object.keys(d.desk); return at.some(n => (d.desk[n] || []).includes(key));
@@ -147,7 +147,7 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
         const to = (k) => { kind = k; place = ''; save('moduleKind', k); render(); };
         const where = d.central && h('div', { class: 'mo-where' }, h('div', { class: 'mo-switch', role: 'group', 'aria-label': 'Show' }, [['hotel', 'Hotels'], ['business', 'Businesses']].map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(kind === k), onclick: () => to(k) }, n))),
             names.length > 0 && h('select', { id: 'module-place', 'aria-label': 'Property', onchange: (e) => { place = e.target.value; redrawBody(d); } }, h('option', { value: '' }, kind === 'business' ? 'All businesses' : 'All hotels'), names.map(n => h('option', { value: n, raw: true, selected: n === place }, n))));
-        page.replaceChildren(h('div', { class: 'mo-band' }, scene('0 262 1280 330')), h('div', { class: 'mo-top' }, h('div', {}, h('h1', {}, hello), chief(d) ? h('p', {}, 'All hotels and businesses \u00b7 Central admin') : h('p', { raw: true }, d.title)), h('div', { class: 'mo-tools' }, where, every, find)),
+        page.replaceChildren(h('div', { class: 'mo-band' }, scene('0 262 1280 330')), h('div', { class: 'mo-top' }, h('div', {}, h('h1', {}, hello), chief(d) ? h('p', {}, 'All hotels and businesses \u00b7 Developer') : h('p', { raw: true }, d.title)), h('div', { class: 'mo-tools' }, where, every, find)),
             ...(p.online ? [] : [h('p', { class: 'mo-offline', role: 'status' }, 'There is no internet. The modules open again when it is back.')]), box);
         redrawBody(d);
         if (typing) { input.focus(); input.setSelectionRange(...typing); }
@@ -161,7 +161,7 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
         },
         waiting: () => own(data) ? data.waiting || 0 : 0,
         pages: (q, max) => { const d = person()?.online && known(); return d ? findPages(d, q, max).map(f => ({ title: f.p.name, where: [f.x.raw ? f.x.name : tr(f.x.name), f.p.part].filter(Boolean).join(' \u203a '), open: () => start(f.x, d, f.p) })) : []; },
-        title: () => { const d = known(); return !d ? '' : chief(d) ? tr('All hotels and businesses \u00b7 Central admin') : d.title; }, ready: () => !!known(), at: () => own(data) ? data.at : '',
+        title: () => { const d = known(); return !d ? '' : chief(d) ? tr('All hotels and businesses \u00b7 Developer') : d.title; }, ready: () => !!known(), at: () => own(data) ? data.at : '',
         cover: (m) => h('div', { class: 'mo-open' }, scene('0 60 1280 800'), h('div', { role: 'status' }, m.icon, h('h1', {}, `Opening ${m.name}`), h('p', {}, `You are already signed in, ${person()?.name.trim().split(/\s+/)[0] || ''}.`), h('i', { style: { color: m.color } })))
     };
 };
