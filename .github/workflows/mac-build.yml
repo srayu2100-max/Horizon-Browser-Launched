@@ -59,6 +59,12 @@ jobs:
           pgrep -x "Horizon Browser" || { echo "::error::Horizon Browser did not stay open"; exit 1; }
           screencapture -x dist/app.png || true
           test -d "$HOME/Library/Application Support/Horizon Browser"
+          # Talio's website opens Horizon with this address (links.js), also when Horizon is closed
+          plutil -p "/Applications/Horizon Browser.app/Contents/Info.plist" | grep -q taliohorizon
+          osascript -e 'quit app "Horizon Browser"' || true; sleep 6; ! pgrep -x "Horizon Browser"
+          open "taliohorizon://open?u=https%3A%2F%2Ftalioenterprisesuite.cloud%2F"; sleep 15
+          pgrep -x "Horizon Browser" || { echo "::error::The website's link did not open Horizon"; exit 1; }
+          screencapture -x dist/from-website.png || true
           osascript -e 'quit app "Horizon Browser"' || pkill -x "Horizon Browser"
           sleep 3; hdiutil detach /tmp/horizon -force
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
