@@ -45,4 +45,4 @@ The launcher does not store passwords. Do not put API keys, passwords or other s
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+© 2026 Talio Enterprise Suite. All rights reserved. See [LICENSE](LICENSE).
