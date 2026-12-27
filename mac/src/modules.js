@@ -62,8 +62,16 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
     };
     const words = (x) => [x.name, x.talio, x.what, x.raw ? '' : tr(x.name), x.raw ? '' : tr(x.what)].join(' ').toLowerCase();
     const has = (d, key) => [d.lists.hotel, d.lists.business].some(l => l?.tiles.some(t => t.key === key));
-    const otherApps = (d) => apps.filter(a => a.id !== 'talio-suite' && (a.id === 'aegis' ? true : a.id === 'nova' ? has(d, 'tassist')
-        : a.mac === 'T-Play' ? d.central || a.installed || has(d, 'tplay') : d.central || a.installed));
+    // Aegis is for everyone. The others are for the hotels and companies that have a licence for them; Talio's start page tells which
+    // (d.desk: company -> its apps). An older start page does not: then Pulse and Nova follow their modules, and the others stay away.
+    const LICENCE = { mesh: 'netconfig', pulse: 'tplay', nova: 'tassist', chrono: 'time' };
+    const licensed = (a, d) => {
+        if (a.id === 'aegis') return true;
+        const key = LICENCE[a.id]; if (!d || !key) return false;
+        if (!d.desk) return has(d, key);
+        const names = d.central ? d.lists[kind]?.places || [] : [], at = d.central && place ? [place] : names.length ? names : Object.keys(d.desk); return at.some(n => (d.desk[n] || []).includes(key));
+    };
+    const otherApps = (d) => apps.filter(a => a.id !== 'talio-suite' && licensed(a, d));
     const start = (x, d) => open({ key: x.key, name: x.raw ? x.name : tr(x.name), color: x.color, icon: draw(x.d, 104, x.color), kind: listOf(d), place: d.central ? place : undefined });
 
     const text = (x, cls, v) => h('span', { class: cls, raw: x.raw }, v);
@@ -115,14 +123,14 @@ window.horizonModules = ({ h, tr, load, save, apps, act, open, home, person }) =
         const find = h('label', { class: 'ap-find' }, draw('M11 18a7 7 0 1 0 0-14a7 7 0 0 0 0 14M16.500 16.500L21 21', 18), input);
         const to = (k) => { kind = k; place = ''; save('moduleKind', k); render(); };
         const where = d.central && h('div', { class: 'mo-where' }, h('div', { class: 'mo-switch', role: 'group', 'aria-label': 'Show' }, [['hotel', 'Hotels'], ['business', 'Businesses']].map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(kind === k), onclick: () => to(k) }, n))),
-            names.length > 0 && h('select', { id: 'module-place', 'aria-label': 'Property', onchange: (e) => { place = e.target.value; } }, h('option', { value: '' }, kind === 'business' ? 'All businesses' : 'All hotels'), names.map(n => h('option', { value: n, raw: true, selected: n === place }, n))));
+            names.length > 0 && h('select', { id: 'module-place', 'aria-label': 'Property', onchange: (e) => { place = e.target.value; redrawBody(d); } }, h('option', { value: '' }, kind === 'business' ? 'All businesses' : 'All hotels'), names.map(n => h('option', { value: n, raw: true, selected: n === place }, n))));
         page.replaceChildren(h('div', { class: 'mo-band' }, scene('0 262 1280 330')), h('div', { class: 'mo-top' }, h('div', {}, h('h1', {}, hello), chief(d) ? h('p', {}, 'All hotels and businesses \u00b7 Central admin') : h('p', { raw: true }, d.title)), h('div', { class: 'mo-tools' }, where, find)),
             ...(p.online ? [] : [h('p', { class: 'mo-offline', role: 'status' }, 'There is no internet. The modules open again when it is back.')]), box);
         redrawBody(d);
         if (typing) { input.focus(); input.setSelectionRange(...typing); }
     }
     return {
-        render, info,
+        render, info, mayShow: (a) => licensed(a, person() && known()),
         signedIn() { data = own(data) ? data : null; kind = load('moduleKind') === 'business' ? 'business' : 'hotel'; place = query = ''; waiting = Date.now() + 8000; setTimeout(render, 8100); if (own(data)) save('modules', data); render(); },
         update(m) {
             const before = JSON.stringify(data && { ...data, at: '' }); data = m;

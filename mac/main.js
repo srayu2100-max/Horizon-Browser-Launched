@@ -610,6 +610,7 @@ const suiteEvent = (event) => { const from = guestEvent(event); return from?.ori
 ipcMain.on('guest-suite-user', (event, user) => { // for show only: Talio Enterprise's server decides what anyone may open
     const from = suiteEvent(event), name = String(user?.name || '').slice(0, 80);
     if (!from) return;
+    if (name) event.sender.setBackgroundThrottling(false); // Horizon works in this page while it is out of sight: it must not be slowed down
     sendTo(from.entry, 'suite-user', { guest: from.guest, name, door: user?.door === 'central' ? 'central' : '' });
     if (!name) { if (user?.out === true && person?.online) setPerson(null); return; }
     setPerson({ name, user: String(user.username || name).toLowerCase().slice(0, 200), online: true });
@@ -638,6 +639,7 @@ ipcMain.on('guest-suite-modules', (event, m) => { // what Talio's start page lis
     const text = (v, n) => String(v || '').slice(0, n), list = (v, n) => Array.isArray(v) ? v.slice(0, n) : [], key = (k) => /^[a-z]{2,20}$/.test(k);
     const set = (l) => l && typeof l === 'object' ? { tiles: list(l.tiles, 60).filter(t => key(t?.key)).map(t => ({ key: t.key, name: text(t.name, 60), what: text(t.what, 120) })), places: list(l.places, 400).map(p => text(p, 120)) } : null;
     sendTo(from.entry, 'suite-modules', { guest: from.guest, user: text(m?.user, 200).toLowerCase(), central: m?.central === true, staff: typeof m?.staff === 'boolean' ? m.staff : null, title: text(m?.title, 120), at: key(m?.at) ? m.at : '',
+        desk: m?.desk && typeof m.desk === 'object' ? Object.fromEntries(Object.entries(m.desk).slice(0, 400).map(([n, l]) => [text(n, 120), list(l, 10).filter(key)])) : null,
         lists: { hotel: set(m?.lists?.hotel), business: set(m?.lists?.business), admin: list(m?.lists?.admin, 10).filter(key) } });
 });
 ipcMain.on('guest-suite-account', (event, a) => { const from = suiteEvent(event); if (from && !from.entry.isPrivate && (a?.busy || typeof a?.changed === 'boolean')) log.line('NOTE', a.busy ? 'Talio Enterprise could not open its menu (an app is full screen, or it was not ready)' : `Role ${a.changed ? 'changed' : 'did not change'}`); if (from) sendTo(from.entry, 'suite-account', { guest: from.guest, busy: a?.busy === true, password: a?.password === true, passkeys: a?.passkeys === true, sso: a?.sso === true, role: String(a?.role || '').slice(0, 40), ...(Array.isArray(a?.roles) ? { roles: a.roles.slice(0, 12).map(r => ({ name: String(r?.name || '').slice(0, 60), what: String(r?.what || '').slice(0, 120), on: r?.on === true })) } : {}), ...(typeof a?.changed === 'boolean' ? { changed: a.changed, why: String(a.why || '').slice(0, 160) } : {}) }); });
@@ -723,6 +725,10 @@ handle('close-mac-app', (_e, { name }) => talioApps.close(String(name), { show: 
 handle('cancel-mac-app', (_e, { name }) => talioApps.cancel(name));
 const localApp = async () => { try { await session.fromPartition(PARTITION).fetch('http://127.0.0.1:8765/', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(2000) }); return true; } catch { return false; } };
 handle('local-app', localApp);
+handle('suite-prepare', (entry, { guest, role }) => { // the Talio page that waits for the next module
+    const contents = guestOf(entry, guest); if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE) return false;
+    contents.setBackgroundThrottling(false); contents.mainFrame.send('suite-prepare', { role: typeof role === 'string' ? role.slice(0, 60) : undefined }); return true;
+});
 handle('suite-open-module', (entry, { guest, key, kind, place, role }) => {
     const contents = guestOf(entry, guest);
     if (!contents || normalOrigin(contents.mainFrame.url) !== SUITE || !/^[a-z]{2,20}$/.test(key)) return false;

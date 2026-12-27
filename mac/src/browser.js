@@ -766,7 +766,7 @@ function settingsGroups() {
         { name: 'Updates and apps', badge: macApps().filter(a => a.updateAvailable).length + (u && ['ready', 'manual'].includes(u.state) ? 1 : 0), top: b('Check for updates', () => window.checkForUpdatesManually(), 'new', { disabled: !!busy || lookingForApps, id: 'check-updates-btn' }), rows: [
             set('Update by itself', 'Horizon gets new versions and puts them in place when it closes', toggle('autoUpdate', { id: 'auto-update-toggle' })),
             set('Horizon', u ? `Version ${u.current}${horizonSays(u) ? ` \u00b7 ${horizonSays(u)}` : ''}` : '', u && ['ready', 'manual'].includes(u.state) && b(u.state === 'ready' ? 'Restart now' : 'Get', () => pill.click(), 'new'), { head: 'On this Mac', raw: true, picture: h('span', { class: 'logo st-pic' }), id: 'horizon-version' }),
-            ...macApps().map(a => { const name = a.prefix + a.suffix, act = a.busy ? 'Cancel' : a.updateAvailable ? 'Update' : a.installed ? '' : 'Get';
+            ...macApps().filter(a => a.installed || a.busy || isAegis(a) || !window.mayShowApp || window.mayShowApp(a)).map(a => { const name = a.prefix + a.suffix, act = a.busy ? 'Cancel' : a.updateAvailable ? 'Update' : a.installed ? '' : 'Get';
                 return set(name, appSays(a), [a.busy?.percent > 0 && h('progress', { max: '100', value: String(a.busy.percent), 'aria-label': a.busy.text }), a.installed && !a.running && !a.busy && b('Remove', () => window.removeMacApp(a.mac), 'line', { 'aria-label': `Remove ${name}` }), act && !lookingForApps && a.looked && b(act, () => act === 'Cancel' ? window.cancelMacApp(a.mac) : window.getMacApp(a.mac), act === 'Update' ? 'new' : 'line', { 'aria-label': `${act} ${name}` })], { raw: true, picture: picture(a.artType), fresh: a.updateAvailable, app: a.mac }); }),
             set('Talio Enterprise and Nova', 'Always the newest version', null, { head: 'From the web', picture: picture('talio') })] },
         { name: 'Safety and privacy', rows: [
@@ -912,7 +912,8 @@ function drawAccount() {
 }
 native.on('suite-user', ({ guest, name, door }) => {
     if (gate && name) entered = door;
-    const tab = [...tabs, parked].find(t => { try { return t?.view?.getWebContentsId() === guest; } catch { return false; } });
+    if (!name && spare?.wcId === guest && spare.user) return dropSpare();
+    const tab = [...tabs, parked, spare].find(t => { try { return t?.view?.getWebContentsId() === guest; } catch { return false; } });
     if (tab) { tab.user = name; if (!name && tab === parked) { unmount(tab); parked = null; } drawAccount(); if (name) for (const t of tabs.filter(t => t.module?.ready && !t.user && t.view && t !== tab)) signInAgain(t); }
 });
 // ---------- the menu under the person's name ----------
@@ -934,9 +935,9 @@ function drawAccountMenu() {
         has.password && talio('password', 'Change my password'), has.passkeys && talio('passkeys', 'My passkeys'), has.sso && talio('sso', 'Company sign-in'),
         row('lang', 'Language', () => { langOpen = !langOpen; drawAccountMenu(); }, h('em', { class: 'blue', raw: true }, { la: 'LO' }[lang] || lang.toUpperCase())),
         langOpen && h('div', { class: 'langs', role: 'group', 'aria-label': 'Language' }, [['en', 'English'], ['la', 'ລາວ'], ['th', 'ไทย'], ['fr', 'Français'], ['zh', '中文']].map(([k, n]) => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(k === lang), 'data-lang': k, raw: true, onclick: () => { setLanguage(k); drawAccountMenu(); const t = suiteTab(); if (t?.user && t.wcId) native.call('suite-account', { guest: t.wcId, what: 'lang', lang: k }); } }, n))),
-        has.role && row('role', 'Switch Role', () => { rolesOpen = !rolesOpen; drawAccountMenu(); if (rolesOpen) askRoles('roles'); }, h('em', { class: 'amber', raw: true }, has.role)),
-        has.role && rolesOpen && h('div', { class: 'roles', role: 'group', 'aria-label': 'Switch Role' }, roleBusy || !roles ? h('p', { role: 'status' }, roleBusy ? 'Changing your role...' : 'Getting your roles...')
-            : [roles.map(r => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(r.on), 'data-role': r.name, onclick: () => { if (r.on) return; roleBusy = r.name; drawAccountMenu(); askRoles('set-role', r.name); } }, h('span', {}, h('b', { raw: true }, r.name), h('small', { raw: true }, r.what)), r.on && h('i', { 'aria-hidden': 'true' }, '\u2713'))),
+        has.role && row('role', 'Switch Role', () => { rolesOpen = !rolesOpen; drawAccountMenu(); if (rolesOpen && !roles) askRoles('roles'); }, h('em', { class: 'amber', raw: true }, has.role)),
+        has.role && rolesOpen && h('div', { class: 'roles', role: 'group', 'aria-label': 'Switch Role' }, !roles ? h('p', { role: 'status' }, 'Getting your roles...')
+            : [roles.map(r => h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(roleBusy ? r.name === roleBusy : r.on), 'data-role': r.name, disabled: !!roleBusy, onclick: () => { if (r.on || roleBusy) return; roleBusy = r.name; dropSpare(); drawAccountMenu(); askRoles('set-role', r.name); } }, h('span', {}, h('b', { raw: true }, plain(r.name)), h('small', { raw: r.name !== roleBusy }, r.name === roleBusy ? 'Changing your role...' : r.what)), r.on && !roleBusy && h('i', { 'aria-hidden': 'true' }, '\u2713'))),
                 roles.some(r => /\u{1F9D1}/u.test(r.name)) && roles.length > 2 && h('button', { type: 'button', role: 'menuitem', class: 'more', onclick: () => { closeAccount(); doInTalio('role'); } }, 'See the staff portal as another person...')]),
         row('settings', 'Settings', () => { closeAccount(); openSettings(); }),
         h('hr'), !person.online && row('sso', 'Sign in with internet', async () => { closeAccount(); if ((await native.call('account'))?.online) window.openInBrowser(HOME); else showToast('There is still no internet'); }),
@@ -945,6 +946,9 @@ function drawAccountMenu() {
     if (at >= 0) accountMenu.querySelectorAll('button')[at]?.focus();
 }
 // The roles are read and changed in the Talio page that waits out of sight, so nothing opens. Talio itself decides what is allowed
+const plain = (name) => name.replace(/^[^\p{L}]+/u, ''); // Talio puts a small picture before the name
+let roleMoved = false, rolesAsked = false; // read once after signing in, so that the list is there when the menu opens
+function rolesQuietly() { const t = suiteTab(); if (!t?.user || !t.wcId || t.view?.classList.contains('show')) return; rolesAsked = true; native.call('suite-account', { guest: t.wcId, what: 'roles' }); }
 let roleTimer = 0, roleNow = ''; // roleNow: the role chosen since signing in; '': the account's own
 function askRoles(what, name) {
     const t = suiteTab(), fail = () => { if (what === 'set-role' ? !roleBusy : roles) return; roleBusy = ''; rolesOpen = false; drawAccountMenu(); showToast('Talio Enterprise did not answer. Try again.'); };
@@ -958,10 +962,14 @@ async function doInTalio(what) {
 }
 native.on('suite-account', (a) => {
     if (a.guest !== suiteTab()?.wcId) return;
+    if (a.busy && !roleBusy && !rolesOpen && rolesAsked && !roles) return; // it was only a look ahead
     if (a.busy) roleBusy = '', rolesOpen = false, drawAccountMenu();
     if (a.busy) return showToast('An app is open full screen in Talio Enterprise. Close it there, then choose this again.');
-    accountHas = a; if (a.roles) { roles = a.roles; clearTimeout(roleTimer); }
-    if (typeof a.changed === 'boolean') { const to = roleBusy; roleBusy = ''; clearTimeout(roleTimer); if (a.changed) { roleNow = to; roles = null; showToast(`Your role is now ${to.replace(/^[^\p{L}]+/u, '')}`); closeAccount(); window.switchTab('apps'); } else { showToast(a.why || 'Your role did not change. Try again.'); } }
+    const moved = accountHas?.role && a.role && accountHas.role !== a.role && typeof a.changed !== 'boolean'; // changed on Talio's own page
+    accountHas = a; if (moved) { roles = null; rolesAsked = false; roleMoved = true; dropSpare(); spareSoon(); }
+    if (a.roles) { roles = a.roles; clearTimeout(roleTimer); if (roleMoved) { roleMoved = false; roleNow = roles.find(r => r.on)?.name || roleNow; dropSpare(); spareSoon(); } }
+    else if (a.role && !roles && !rolesAsked) rolesQuietly();
+    if (typeof a.changed === 'boolean') { const to = roleBusy; roleBusy = ''; clearTimeout(roleTimer); if (a.changed) { roleNow = to; roles = roles?.map(r => ({ ...r, on: r.name === to })) || null; showToast(`Your role is now ${plain(to)}`); closeAccount(); window.switchTab('apps'); } else { showToast(a.why || 'Your role did not change. Try again.'); } }
     drawAccountMenu();
 });
 async function signOut() {
@@ -996,7 +1004,7 @@ let gate = null, signingOut = false, before = null, made = null; // made: the ta
 const shut = () => !!cover || !!gate;
 function openGate() {
     if (gate) return;
-    closeAccount(); accountHas = roles = null; roleNow = ''; closePopup(); uncover(); if (parked) unpark(); speechSynthesis.cancel(); window.closeAegisFolder(); document.querySelectorAll('.shade').forEach(x => x.remove());
+    closeAccount(); accountHas = roles = null; roleNow = ''; rolesAsked = roleMoved = false; dropSpare(); closePopup(); uncover(); if (parked) unpark(); speechSynthesis.cancel(); window.closeAegisFolder(); document.querySelectorAll('.shade').forEach(x => x.remove());
     document.body.classList.add('signed-out');
     const own = tabs.filter(t => t.module); own.forEach(unmount); if (own.length) { tabs = tabs.filter(t => !own.includes(t)); pairs = pairs.filter(p => byId(p.left) && byId(p.right)); if (!byId(activeId)) activeId = tabs.at(-1)?.id ?? null; }
     if (signingOut) for (const t of tabs.filter(t => isSuite(t.url))) unmount(t); // ends its sign-in
@@ -1053,6 +1061,7 @@ native.on('person', (p) => { person = p; drawAccount(); if (p) closeGate(); else
 
 // ---------- Talio's modules on the Apps page (modules.js) ----------
 const modules = KIND === 'main' ? window.horizonModules({ h, tr, load, save, apps, person: () => person, act: (id) => window.handleAppAction(id), open: (m) => openModule(m), home: () => startPage() }) : null;
+if (modules) window.mayShowApp = (a) => modules.mayShow(a);
 async function startPage() { // Talio Enterprise on its own start page, also when a module was open there
     const tab = suiteTab(); window.openInBrowser(HOME); if (!tab?.user || !tab.wcId) return;
     if (modules.at() && await native.call('unsaved', { guest: tab.wcId }).catch(() => false) && !await ask({ title: 'Leave without saving?', text: `Unfinished work in "${tab.title}" will be lost.`, ok: 'Leave', cancel: 'Stay' })) return;
@@ -1080,15 +1089,32 @@ async function openModule(m) {
     for (let i = 0; i < 60 && (!tab.wcId || tab.loading); i++) await new Promise(r => setTimeout(r, 250));
     if (!tab.wcId || !await native.call('suite-open-module', { guest: tab.wcId, key: m.key, kind: m.kind, place: m.place })) uncover();
 }
+// Talio's page is large and starts from nothing in every tab. One is kept ready out of sight, signed in and in the right role, so that
+// a module opens at once; the next one is made ready after that.
+let spare = null, spareTimer = 0;
+function dropSpare() { clearTimeout(spareTimer); if (spare) unmount(spare); spare = null; }
+function spareSoon(ms = 1200) { clearTimeout(spareTimer); if (KIND === 'main' && !PRIVATE) spareTimer = setTimeout(makeSpare, ms); }
+async function makeSpare() {
+    const talio = suiteTab(); if (spare || gate || !person?.online || !modules?.ready() || !talio?.user || !talio.wcId) return;
+    if (opening || roleBusy || cover) return spareSoon();
+    const tab = spare = { id: nextId++, url: HOME, title: 'Talio Enterprise', icon: null, pinned: false, group: null, muted: true, audible: false, loading: false, used: Date.now(), wcId: null, user: '', module: { key: '' } };
+    if (!await native.call('suite-share', { guest: talio.wcId }) || spare !== tab) { if (spare === tab) dropSpare(); return; }
+    mount(tab);
+    for (let i = 0; i < 400 && spare === tab && (!tab.wcId || !tab.user); i++) await new Promise(r => setTimeout(r, 100));
+    if (spare === tab && !tab.user) return dropSpare();
+    if (spare === tab) native.call('suite-prepare', { guest: tab.wcId, role: roleNow || undefined });
+}
 // Each module has its own tab, which stays until the person closes it
 async function openOwnTab(m, talio) {
     const place = m.place === undefined ? undefined : `${m.kind}|${m.place}`, have = tabs.find(t => t.module?.key === m.key && t.view && t.user && !t.error && (place === undefined || t.module.place === place));
     if (have) { showBrowser(); select(have.id); return true; } // exactly as the person left it
-    if (!talio.wcId || !await native.call('suite-share', { guest: talio.wcId })) return false;
-    showBrowser(); const empty = active()?.url === 'talio://newtab' ? active() : null, tab = newTab(HOME, { module: { key: m.key, kind: m.kind, place }, title: m.name }); if (empty) closeTab(empty.id, true);
+    if (spare && (!spare.view || spare.error)) dropSpare();
+    if (!spare && (!talio.wcId || !await native.call('suite-share', { guest: talio.wcId }))) return false;
+    clearTimeout(spareTimer); showBrowser(); const empty = active()?.url === 'talio://newtab' ? active() : null, own = { key: m.key, kind: m.kind, place }; let tab;
+    if (spare) { tab = spare; spare = null; Object.assign(tab, { module: own, title: m.name, muted: false, used: Date.now() }); if (tab.wcId) tab.view.setAudioMuted(false); tabs.push(tab); select(tab.id); } else tab = newTab(HOME, { module: own, title: m.name }); if (empty) closeTab(empty.id, true);
     const cover = modules.cover(m), mine = opening = { cover, key: m.key, timer: setTimeout(uncover, 20000) }; stage.append(cover); save('lastModule', m.key); modules.render();
     const drop = () => { if (opening === mine) uncover(); if (byId(tab.id)) closeTab(tab.id, true); return false; };
-    for (let i = 0; i < 80 && byId(tab.id) && (!tab.wcId || !tab.user); i++) await new Promise(r => setTimeout(r, 250));
+    for (let i = 0; i < 300 && byId(tab.id) && (!tab.wcId || !tab.user); i++) await new Promise(r => setTimeout(r, 70));
     if (!byId(tab.id)) { if (opening === mine) uncover(); return true; } // closed while it was opening
     if (!tab.user || !await native.call('suite-open-module', { guest: tab.wcId, key: m.key, kind: m.kind, place: m.place, role: roleNow || undefined })) return drop();
     return true;
@@ -1097,11 +1123,11 @@ async function openOwnTab(m, talio) {
 async function signInAgain(t) { const from = [...tabs, parked].find(x => x?.user && x !== t); if (!from || t.module.again) return; t.module.again = true; if (await native.call('suite-share', { guest: from.wcId })) { const { key } = t.module; t.view.reload(); for (let i = 0; i < 80 && !t.user; i++) await new Promise(r => setTimeout(r, 250)); if (t.user && key) native.call('suite-open-module', { guest: t.wcId, key, kind: t.module.kind, role: roleNow || undefined }); } t.module.again = false; }
 native.on('suite-opened', ({ guest, key, ok, why }) => {
     const t = tabs.find(t => t.module && t.wcId === guest); if (t) { if (ok) t.module.ready = true; else if (!t.module.ready) closeTab(t.id, true); }
-    const was = opening; setTimeout(() => { if (opening === was) uncover(); }, ok ? 350 : 0); if (ok) return;
+    const was = opening; setTimeout(() => { if (opening === was) uncover(); }, ok ? 120 : 0); if (ok) return spareSoon();
     openedAt = null; const name = tr(modules?.info(key).name || key);
     showToast(why === 'till' ? 'The till is open. Press Exit in the till first.' : `${name} did not open. Your role may have changed: choose it on the Talio start page.`);
 });
-native.on('suite-modules', (m) => { const own = tabs.find(t => t.module && t.wcId === m.guest); if (own) { if (own.module.ready && own.module.key !== m.at) { own.module = { ...own.module, key: m.at, place: '?' }; if (m.at) save('lastModule', m.at); draw(); } return; } if (!modules || m.guest !== suiteTab()?.wcId) return; const was = modules.at(); modules.update(m); if (modules.at() !== was) draw(); drawModulesButton(); });
+native.on('suite-modules', (m) => { const own = tabs.find(t => t.module && t.wcId === m.guest); if (spare && m.guest === spare.wcId) return; if (own) { if (own.module.ready && own.module.key !== m.at) { own.module = { ...own.module, key: m.at, place: '?' }; if (m.at) save('lastModule', m.at); draw(); } return; } if (!modules || m.guest !== suiteTab()?.wcId) return; const was = modules.at(); modules.update(m); if (modules.at() !== was) draw(); drawModulesButton(); if (!spare) spareSoon(); if (!roles && !rolesAsked && accountHas?.role) rolesQuietly(); });
 function drawModulesButton() { const on = !!modules?.ready(); if (appsBtn.dataset.on === String(on)) return; appsBtn.dataset.on = String(on); appsBtn.classList.toggle('mine', on); if (on) appsBtn.append(h('span', {}, 'My modules')); else appsBtn.querySelector('span')?.remove(); }
 native.on('load-failed', () => { if (gate) gateCheck(); });
 window.openOfficeApp = async (name) => {

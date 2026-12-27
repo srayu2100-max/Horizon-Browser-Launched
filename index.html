@@ -2015,7 +2015,7 @@
             const grid = document.getElementById('apps-grid');
             const query = (document.getElementById('app-search').value || '').toLowerCase().trim();
             document.getElementById('suite-icon').innerHTML = getArtIcon('talio', 72);
-            const list = apps.filter(app => app.id !== 'talio-suite' && (!query || (app.prefix + app.suffix + ' ' + app.description + ' ' + (app.children || []).map(c => `${c.name} ${c.key} ${c.desc} ${c.words}`).join(' ')).toLowerCase().includes(query)));
+            const list = apps.filter(app => app.id !== 'talio-suite' && (!window.mayShowApp || window.mayShowApp(app)) && (!query || (app.prefix + app.suffix + ' ' + app.description + ' ' + (app.children || []).map(c => `${c.name} ${c.key} ${c.desc} ${c.words}`).join(' ')).toLowerCase().includes(query)));
             if (!list.length) { grid.innerHTML = '<p class="ap-none">No app has that name.</p>'; return; }
             grid.innerHTML = list.map(app => {
                 const status = app.updateAvailable ? `${app.latestVersion} is out`
