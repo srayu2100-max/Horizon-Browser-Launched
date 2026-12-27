@@ -31,7 +31,8 @@ Get-Process 'Horizon Browser' | Stop-Process -Force; $update.WaitForExit(180000)
 if ($update.ExitCode) { Fail "The update ended with $($update.ExitCode)" }
 if (Test-Path "$dir\old-marker") { Fail 'The old version is still there' }
 if (@(Main).Count -ne 1) { Fail 'It did not open again after the update' }
-if ((Get-ChildItem "$env:LOCALAPPDATA\Programs" -Filter 'Horizon Browser.*')) { Fail 'The update left something behind' }
+$left = @("$dir.old", "$dir.new") | Where-Object { Test-Path $_ } # by name: for Windows 'Horizon Browser.*' is also the folder itself
+if ($left) { $left | ForEach-Object { Get-ChildItem $_ -Recurse -File | Select-Object -First 20 -ExpandProperty FullName }; Fail "The update left something behind: $left" }
 
 Get-Process 'Horizon Browser' | Stop-Process -Force; Start-Sleep 3
 Start-Process "$dir\Uninstall Horizon Browser.exe" -ArgumentList '/S' -Wait
