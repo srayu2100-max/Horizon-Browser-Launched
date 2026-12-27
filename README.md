@@ -18,7 +18,7 @@ Both are made from the source in [`mac`](mac), with build steps in its [README](
 ## What works
 
 - Searching apps
-- Opening the Aegis page: 6 apps, with search, a day look and a night look without internet
+- Opening the Aegis page: 7 apps, with search, a day look and a night look without internet
 - Opening the real apps (see below)
 - Signing in on Talio Enterprise's own page. The Mac app asks for this before it opens; the web version cannot check it, so it opens without signing in
 - Opening websites in the built-in browser view, with tabs, favorites and history (some sites block being shown inside another page)
@@ -32,7 +32,7 @@ Both are made from the source in [`mac`](mac), with build steps in its [README](
 | Enterprise Suite | Talio Enterprise |
 | LinkCore | Was NetConfig: the Mac app if it is installed, or its download page |
 | Nova | The T-Assistance console |
-| Aegis | Talio Secure Office. The Mac app installs and updates its six apps, which then open without internet |
+| Aegis | Talio Secure Office. The Mac app installs and updates its seven apps, which then open without internet |
 | Pulse | Was T-Play: the Mac app if it is installed, or its download page |
 | Chrono | Talio Time Interface, on the computer where it runs (port 8765) |
 
