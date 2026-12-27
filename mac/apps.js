@@ -16,6 +16,9 @@ const APPS = {
 // version is in the name of its file, because Aegis itself is released there too.
 // They were renamed on 26 December 2026; files and installed apps may still have the name from before.
 for (const [n, title] of Object.entries({ WordCraft: 'Quill', GridCraft: 'Sumbook', DeckCraft: 'Stage', PdfCraft: 'PDF', DiagramCraft: 'Blueprint', NetCraft: 'Netprint' })) APPS[n] = { title, id: `cloud.talioenterprisesuite.${n.toLowerCase()}`, names: [title, n], repo: 'srayu2100-max/Aegis', file: () => new RegExp(`^(?:${n}|${title})-(\\d+(?:\\.\\d+){1,3})-Mac-Universal\\.zip$`), win: new RegExp(`^(?:${n}|${title})-(\\d+(?:\\.\\d+){1,3})-Windows-Setup\\.exe$`), setup: 'nsis', many: true };
+// Courier is MailCraft, the mail program of UCS Labs, as they release it (github.com/UCSLabs/mailcraft): it keeps its own name on the computer.
+// Its Windows installer needs an administrator, so Horizon unpacks the portable copy for one person instead (windows.js, 'zip').
+APPS.MailCraft = { title: 'Courier', id: 'io.github.billsecond.mailcraft', names: ['MailCraft'], repo: 'UCSLabs/mailcraft', file: () => /^mailcraft-\d+(?:\.\d+){1,3}-macos-universal\.dmg$/, win: /^mailcraft-\d+(?:\.\d+){1,3}-windows-x64-portable\.zip$/, setup: 'zip' };
 const titleOf = (name) => APPS[name]?.title || name;
 const running = new Map(); // name -> AbortController
 const MAX = 1024 ** 3;
@@ -137,7 +140,7 @@ async function look(fetcher, appleSilicon) { // which versions are out; true if 
 async function list(appleSilicon) {
     return Object.fromEntries(await Promise.all(Object.entries(APPS).map(async ([name, app]) => {
         const f = await find(name), latest = newest.get(name)?.version || '';
-        return [name, { installed: !!f, version: f?.version || '', latest, size: newest.get(name)?.size || 0, update: !!f && newer(latest, f.version) && fits(app, appleSilicon), elsewhere: !!f && !f.inApplications }];
+        return [name, { installed: !!f, version: f?.version || '', latest, size: newest.get(name)?.size || 0, update: !!f && newer(latest, f.version) && fits(app, appleSilicon) && !(f.shared && app.setup === 'zip'), elsewhere: !!f && !f.inApplications }];
     })));
 }
 const isOpen = async (bundle) => win ? windows.isOpen(bundle) : (await run('/bin/ps', ['-axo', 'comm=']).catch(() => '')).split('\n').some(l => l.startsWith(`${bundle}/Contents/`));

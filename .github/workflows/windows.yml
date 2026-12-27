@@ -56,6 +56,10 @@ jobs:
       - name: Install it, open it, open a link, update it and remove it
         shell: pwsh
         run: ./mac/tests/on-windows.ps1 ./Horizon-Browser-Windows-Setup.exe
+      - name: Get the real Courier, open it and remove it
+        run: node mac/tests/courier-on-windows.js
+        env:
+          TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:

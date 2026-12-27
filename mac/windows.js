@@ -41,14 +41,31 @@ function find(app) {
 const isOpen = (file) => { try { fs.closeSync(fs.openSync(file, 'r+')); return false; } catch (error) { return error.code === 'EBUSY'; } }; // Windows lets nobody write to a program that runs
 async function until(done, ms) { for (let t = 0; t < ms; t += 500) { if (done()) return true; await wait(500); } return done(); }
 const QUIET = { nsis: ['/S'], inno: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'] };
+// An app that comes as a zip file: its folder goes into the person's own Programs, with a place in the Start menu. The old one is replaced only when the new one is complete.
+const startMenu = (app) => win.join(process.env.APPDATA || '', 'Microsoft\\Windows\\Start Menu\\Programs', `${app.title || app.names[0]}.lnk`);
+async function unpack(app, zip) {
+    const name = app.names[0], to = path.join(mine(), name), fresh = `${to}.new`, old = `${to}.old`, has = (dir) => fs.existsSync(path.join(dir, `${name}.exe`)), drop = (dir) => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+    drop(fresh); if (fs.existsSync(to)) drop(old); fs.mkdirSync(fresh, { recursive: true });
+    try {
+        await shell('$ErrorActionPreference = "Stop"; $ProgressPreference = "SilentlyContinue"; Expand-Archive -LiteralPath $env:HORIZON_ZIP -DestinationPath $env:HORIZON_TO -Force', { HORIZON_ZIP: zip, HORIZON_TO: fresh }, 10 * 60000);
+        const from = [fresh, ...fs.readdirSync(fresh, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => path.join(fresh, e.name))].find(has); if (!from) throw new Error('The app is not in the file');
+        if (fs.existsSync(to)) fs.renameSync(to, old);
+        try { fs.renameSync(from, to); } catch (error) { if (fs.existsSync(old)) fs.renameSync(old, to); throw error; }
+    } finally { try { drop(fresh); if (has(to)) drop(old); } catch { /* the next time */ } }
+    await shell('$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:HORIZON_LINK); $s.TargetPath = $env:HORIZON_APP; $s.WorkingDirectory = Split-Path $env:HORIZON_APP; $s.Save()', { HORIZON_LINK: startMenu(app), HORIZON_APP: path.join(to, `${name}.exe`) }).catch(() => {});
+}
 async function install(app, setup) { // the setup was checked against GitHub's checksum before this
     if (find(app)?.shared) throw new Error('Installed for everybody: that needs an administrator'); // then its own window is opened instead
-    await run(setup, QUIET[app.setup], { timeout: 10 * 60000 });
+    if (app.setup === 'zip') await unpack(app, setup); else await run(setup, QUIET[app.setup], { timeout: 10 * 60000 });
     const now = find(app); if (!now) throw new Error('The app is not there after its installer ran');
     return now;
 }
 async function remove(app) {
     const have = find(app); if (!have) return true;
+    if (app.setup === 'zip') { // it has no uninstaller. Somebody else's copy, for the whole computer, is removed in Windows' own Settings
+        if (have.shared) return false;
+        fs.rmSync(path.dirname(have.path), { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); fs.rmSync(startMenu(app), { force: true }); return !fs.existsSync(have.path);
+    }
     const dir = path.dirname(have.path), name = path.basename(have.path, '.exe'), tool = app.setup === 'inno' ? 'unins000.exe' : `Uninstall ${name}.exe`;
     await run(path.join(dir, tool), app.setup === 'inno' ? QUIET.inno.slice(0, 3) : QUIET.nsis, { timeout: 5 * 60000 });
     return until(() => !fs.existsSync(have.path), 60000); // it goes on by itself after it was started

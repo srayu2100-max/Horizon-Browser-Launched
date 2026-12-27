@@ -1184,7 +1184,7 @@ function askInstall(a) {
         const done = (v) => { shade.remove(); resolve(v); }, pic = h('span', { class: 'ai-pic' }); pic.innerHTML = window.getArtIcon(a.look, 72);
         const go = h('button', { type: 'button', class: 'go', onclick: () => done('install') }, 'Install');
         const shade = h('div', { class: 'shade', onclick: (e) => { if (e.target === shade) done(null); }, onkeydown: (e) => { if (e.key === 'Escape') done(null); } }, h('section', { class: 'ask-install', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Install ${a.name}?` }, h('div', { class: 'ai-top' }, pic, h('div', {}, h('h2', {}, `Install ${a.name}?`), h('p', {}, a.desc))),
-            h('p', {}, a.bytes ? `It is not on this Mac yet. The download is ${MB(a.bytes)}.` : 'It is not on this Mac yet.', ' ', h('span', {}, 'After that it opens without internet and saves your files on this Mac.')), go, h('button', { type: 'button', onclick: () => done(null) }, 'Not now')));
+            h('p', {}, a.bytes ? `It is not on this Mac yet. The download is ${MB(a.bytes)}.` : 'It is not on this Mac yet.', ' ', h('span', {}, a.key === 'MailCraft' ? 'Courier is MailCraft, made by UCS Labs. It is still a test version, so keep your usual email program too.' : 'After that it opens without internet and saves your files on this Mac.')), go, h('button', { type: 'button', onclick: () => done(null) }, 'Not now')));
         document.body.append(shade); go.focus();
     });
 }
@@ -1215,7 +1215,7 @@ document.addEventListener('click', (e) => { for (const m of document.querySelect
 window.openMacApp = async (name) => showToast(await native.call('open-mac-app', { name }) ? `Opening ${appTitle(name)}` : `${appTitle(name)} could not be opened. Is it still in the Applications folder?`);
 const MB = (n) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
 // The Aegis apps that can be on this Mac are looked after like the other apps, but shown on the Aegis page
-for (const a of aegisApps()) if (a.look !== 'mail') Object.assign(a, { mac: a.key, id: a.key, prefix: a.name, suffix: '', artType: a.look, installed: false });
+for (const a of aegisApps()) Object.assign(a, { mac: a.key, id: a.key, prefix: a.name, suffix: '', artType: a.look, installed: false });
 const macApps = () => [...apps.filter(a => a.mac), ...aegisApps().filter(a => a.mac)], isAegis = (a) => aegisApps().includes(a), appTitle = (key) => { const a = macApps().find(a => a.mac === key); return aegisApps().find(a => a.key === key)?.name || (a ? a.prefix + a.suffix : key); };
 window.getMacApp = (name) => { const a = macApps().find(x => x.mac === name); if (!a || a.busy) return; a.note = ''; a.busy = { text: 'Finding the newest version...', percent: 0 }; window.renderApps(); native.call('get-mac-app', { name }).then(r => { if (r === 'open') closing = closing.then(() => closeAndUpdate(name)); }); };
 // An app cannot be replaced while it is open. One question at a time, also after Update all
