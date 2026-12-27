@@ -1,19 +1,21 @@
-// Finds the other Talio apps on this Mac, sees when a newer version is out, and downloads, checks and installs it.
+// Finds the other Talio apps on this Mac or PC, sees when a newer version is out, and downloads, checks and installs it.
+// win: the file for Windows. setup: what made its installer, which decides how it runs without questions (windows.js); without it the file is only downloaded.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const fast = require('./fast.js');
+const windows = require('./windows.js');
 // An app is known by its bundle id, which stays the same when the app gets another name (LinkCore was NetConfig, Pulse was T-Play, Chrono was Talio Time).
 const APPS = {
-    LinkCore: { id: 'app.netconfig.desktop', names: ['LinkCore', 'NetConfig'], repo: 'srayu2100-max/LinkCore', file: () => /-mac\.dmg$/ },
-    'T-Play': { title: 'Pulse', id: 'com.tplay.player', names: ['Pulse', 'T-Play'], repo: 'srayu2100-max/Pulse', file: () => /^(?:Pulse|T-Play)-macOS\.dmg$/, appleSiliconOnly: true },
-    Chrono: { id: 'com.talio.time', names: ['Chrono', 'Talio Time'], repo: 'srayu2100-max/Chrono', file: (arm) => arm ? /-macOS-arm64\.dmg$/ : /-macOS-x86_64\.dmg$/ }
+    LinkCore: { id: 'app.netconfig.desktop', names: ['LinkCore', 'NetConfig'], repo: 'srayu2100-max/LinkCore', file: () => /-mac\.dmg$/, win: /-win(?:dows)?[\w.-]*\.exe$/i, setup: 'nsis' },
+    'T-Play': { title: 'Pulse', id: 'com.tplay.player', names: ['Pulse', 'T-Play'], repo: 'srayu2100-max/Pulse', file: () => /^(?:Pulse|T-Play)-macOS\.dmg$/, appleSiliconOnly: true, win: /^(?:Pulse|T-Play)-Windows-Setup\.exe$/, setup: 'inno' },
+    Chrono: { id: 'com.talio.time', names: ['Chrono', 'Talio Time'], repo: 'srayu2100-max/Chrono', file: (arm) => arm ? /-macOS-arm64\.dmg$/ : /-macOS-x86_64\.dmg$/, win: /-Windows-x64\.zip$/ }
 };
 // The Aegis apps that work without internet. They share one project, so its releases are read once for all of them, and an app's
 // version is in the name of its file, because Aegis itself is released there too.
 // They were renamed on 26 December 2026; files and installed apps may still have the name from before.
-for (const [n, title] of Object.entries({ WordCraft: 'Quill', GridCraft: 'Sumbook', DeckCraft: 'Stage', PdfCraft: 'PDF', DiagramCraft: 'Blueprint', NetCraft: 'Netprint' })) APPS[n] = { title, id: `cloud.talioenterprisesuite.${n.toLowerCase()}`, names: [title, n], repo: 'srayu2100-max/Aegis', file: () => new RegExp(`^(?:${n}|${title})-(\\d+(?:\\.\\d+){1,3})-Mac-Universal\\.zip$`), many: true };
+for (const [n, title] of Object.entries({ WordCraft: 'Quill', GridCraft: 'Sumbook', DeckCraft: 'Stage', PdfCraft: 'PDF', DiagramCraft: 'Blueprint', NetCraft: 'Netprint' })) APPS[n] = { title, id: `cloud.talioenterprisesuite.${n.toLowerCase()}`, names: [title, n], repo: 'srayu2100-max/Aegis', file: () => new RegExp(`^(?:${n}|${title})-(\\d+(?:\\.\\d+){1,3})-Mac-Universal\\.zip$`), win: new RegExp(`^(?:${n}|${title})-(\\d+(?:\\.\\d+){1,3})-Windows-Setup\\.exe$`), setup: 'nsis', many: true };
 const titleOf = (name) => APPS[name]?.title || name;
 const running = new Map(); // name -> AbortController
 const MAX = 1024 ** 3;
@@ -77,7 +79,9 @@ async function fetchFile(asset, { fetcher, dir, report, stop, alive }) {
         return done;
     } finally { await out?.close().catch(() => {}); if (part) fs.rmSync(part, { force: true }); }
 }
-const mac = process.platform === 'darwin';
+const mac = process.platform === 'darwin', win = process.platform === 'win32';
+const fileOf = (app, appleSilicon, onWindows = win) => onWindows ? app.win : app.file(appleSilicon);
+const fits = (app, appleSilicon) => win || !app.appleSiliconOnly || appleSilicon;
 const run = (cmd, args, timeout = 5000) => new Promise((ok, no) => execFile(cmd, args, { timeout, maxBuffer: 4e6 }, (error, out) => error ? no(error) : ok(String(out))));
 const plist = (bundle, key) => run('/usr/bin/plutil', ['-extract', key, 'raw', path.join(bundle, 'Contents/Info.plist')]).then(t => t.trim().slice(0, 100), () => '');
 const teamOf = (bundle) => new Promise((ok) => execFile('/usr/bin/codesign', ['-dv', bundle], { timeout: 20000 }, (_e, out, err) => ok(/TeamIdentifier=([A-Z0-9]{10})\b/.exec(`${out}${err}`)?.[1] || ''))); // Apple's name for who made it, if it has one
@@ -91,7 +95,8 @@ const notes = () => { try { return JSON.parse(fs.readFileSync(book, 'utf8')) || 
 const stamp = (bundle) => { try { const s = fs.statSync(path.join(bundle, 'Contents/Info.plist')); return `${s.ino}-${Math.floor(s.mtimeMs)}`; } catch { return ''; } };
 // Where an app is, by its id: the Applications folders and the folders in them, then anywhere Spotlight knows.
 async function find(name) {
-    const app = APPS[name]; if (!app || !mac) return null;
+    const app = APPS[name]; if (!app || (!mac && !win)) return null;
+    if (win) { const f = windows.find(app), n = notes()[name]; return f && !f.version && n?.at === f.path ? { ...f, version: n.version } : f; }
     const places = new Set();
     for (const top of folders()) {
         let inside = []; try { inside = fs.readdirSync(top, { withFileTypes: true }).filter(e => e.isDirectory() && !/\.app$/i.test(e.name) && !e.name.startsWith('.')).map(e => path.join(top, e.name)); } catch { /* no such folder */ }
@@ -118,12 +123,12 @@ const notFound = (res) => fail(res.status === 403 || res.status === 429 ? 'GitHu
 async function release(app, fetcher, appleSilicon, signal) {
     if (app.many) {
         let best = { version: '', asset: null };
-        for (const r of await releasesOf(app.repo, fetcher, signal)) for (const a of r.assets || []) { const v = app.file().exec(a.name)?.[1]; if (v && a.state !== 'starter' && (!best.asset || newer(v, best.version))) best = { version: v, asset: a }; }
+        for (const r of await releasesOf(app.repo, fetcher, signal)) for (const a of r.assets || []) { const v = fileOf(app).exec(a.name)?.[1]; if (v && a.state !== 'starter' && (!best.asset || newer(v, best.version))) best = { version: v, asset: a }; }
         return best;
     }
     const res = await fetcher(`https://api.github.com/repos/${app.repo}/releases/latest`, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store', signal });
     if (!res.ok) throw notFound(res);
-    const r = await res.json(); return { version: String(r.tag_name || '').replace(/^v/, '').slice(0, 20), asset: (r.assets || []).filter(a => app.file(appleSilicon).test(a.name)).sort((a, b) => b.name.startsWith(app.names[0]) - a.name.startsWith(app.names[0]))[0] };
+    const r = await res.json(); return { version: String(r.tag_name || '').replace(/^v/, '').slice(0, 20), asset: (r.assets || []).filter(a => fileOf(app, appleSilicon).test(a.name)).sort((a, b) => b.name.startsWith(app.names[0]) - a.name.startsWith(app.names[0]))[0] };
 }
 async function look(fetcher, appleSilicon) { // which versions are out; true if every app could be looked up
     const done = await Promise.all(Object.entries(APPS).map(async ([name, app]) => { try { const r = await release(app, fetcher, appleSilicon, AbortSignal.timeout(20000)); if (r.asset && parts(r.version).length) newest.set(name, { version: r.version, size: r.asset.size }); return true; } catch { return false; } }));
@@ -132,12 +137,17 @@ async function look(fetcher, appleSilicon) { // which versions are out; true if 
 async function list(appleSilicon) {
     return Object.fromEntries(await Promise.all(Object.entries(APPS).map(async ([name, app]) => {
         const f = await find(name), latest = newest.get(name)?.version || '';
-        return [name, { installed: !!f, version: f?.version || '', latest, size: newest.get(name)?.size || 0, update: !!f && newer(latest, f.version) && !(app.appleSiliconOnly && !appleSilicon), elsewhere: !!f && !f.inApplications }];
+        return [name, { installed: !!f, version: f?.version || '', latest, size: newest.get(name)?.size || 0, update: !!f && newer(latest, f.version) && fits(app, appleSilicon), elsewhere: !!f && !f.inApplications }];
     })));
 }
-const isOpen = async (bundle) => (await run('/bin/ps', ['-axo', 'comm=']).catch(() => '')).split('\n').some(l => l.startsWith(`${bundle}/Contents/`));
+const isOpen = async (bundle) => win ? windows.isOpen(bundle) : (await run('/bin/ps', ['-axo', 'comm=']).catch(() => '')).split('\n').some(l => l.startsWith(`${bundle}/Contents/`));
 // Copies the app out of the checked disk image into Applications. An older copy is replaced only when the new one is complete.
 async function place(name, file, version, tmp) {
+    if (win) {
+        const to = (await windows.install(APPS[name], file)).path;
+        try { fs.writeFileSync(book, JSON.stringify({ ...notes(), [name]: { version, at: to } })); } catch { /* only for show */ }
+        return to;
+    }
     const app = APPS[name], at = fs.mkdtempSync(path.join(tmp, 'disk-')); let fresh = '';
     const zip = file.endsWith('.zip');
     if (zip) await run('/usr/bin/ditto', ['-x', '-k', file, at], 300000);
@@ -165,17 +175,17 @@ async function place(name, file, version, tmp) {
         if (zip) fs.rmSync(at, { recursive: true, force: true }); else await run('/usr/bin/hdiutil', ['detach', at, '-force'], 60000).catch(() => {});
     }
 }
-// Gets the newest version. On a Mac it is installed; if that cannot be done, the disk image goes to Downloads, to be done by hand.
+// Gets the newest version and installs it; if that cannot be done, the file goes to Downloads, to be done by hand.
 async function get(name, { fetcher, dir, tmp, appleSilicon, report }) {
     const app = APPS[name];
     if (!app) return { ok: false };
-    if (app.appleSiliconOnly && !appleSilicon) return { ok: false, message: `${titleOf(name)} needs a Mac with Apple silicon (M1 or newer).` };
+    if (!fits(app, appleSilicon)) return { ok: false, message: `${titleOf(name)} needs a Mac with Apple silicon (M1 or newer).` };
     let installed = false;
     const r = await guarded(name, async (stop, alive) => {
         report({ state: 'starting' });
         const have = await find(name); if (have && await isOpen(have.path)) throw isOpenNow(name);
         const next = await release(app, fetcher, appleSilicon, stop.signal);
-        if (!mac) return fetchFile(next.asset, { fetcher, dir, report, stop, alive });
+        if (!mac && !(win && app.setup)) return fetchFile(next.asset, { fetcher, dir, report, stop, alive });
         const own = path.join(tmp, name); fs.rmSync(own, { recursive: true, force: true }); fs.mkdirSync(own, { recursive: true });
         try {
             const file = await fetchFile(next.asset, { fetcher, dir: own, report, stop, alive });
@@ -191,15 +201,16 @@ async function get(name, { fetcher, dir, tmp, appleSilicon, report }) {
 async function close(name, { show = () => {}, ms = 90000 } = {}) {
     const f = APPS[name]?.many && await find(name); if (!f) return false;
     const inside = `${f.path}/Contents/MacOS/`;
-    for (const l of (await run('/bin/ps', ['-axo', 'pid=,comm=']).catch(() => '')).split('\n')) { const m = /^\s*(\d+)\s+(.*)$/.exec(l); if (m && m[2].startsWith(inside)) try { process.kill(+m[1], 'SIGTERM'); } catch { /* it just closed */ } }
+    if (win) await windows.askToClose(f.path);
+    else for (const l of (await run('/bin/ps', ['-axo', 'pid=,comm=']).catch(() => '')).split('\n')) { const m = /^\s*(\d+)\s+(.*)$/.exec(l); if (m && m[2].startsWith(inside)) try { process.kill(+m[1], 'SIGTERM'); } catch { /* it just closed */ } }
     for (let t = 0, shown = false; t < ms; t += 300) { if (!await isOpen(f.path)) return true; if (t >= 2400 && !shown) { shown = true; show(f.path); } await new Promise(r => setTimeout(r, 300)); }
     return !await isOpen(f.path);
 }
-// Moves an app to the Trash. Its settings stay, so it can come back as it was.
+// Moves an app to the Trash; on Windows its own uninstaller runs. Its settings stay, so it can come back as it was.
 async function remove(name, trash) {
     const f = await find(name); if (!f) return { ok: true };
     if (await isOpen(f.path)) return { ok: false, message: `Close ${titleOf(name)} first, then try again.` };
-    try { await trash(f.path); return { ok: true }; } catch { return { ok: false, message: `${titleOf(name)} could not be removed. In Finder, open Applications and drag it to the Trash.` }; }
+    try { if (win) { if (!await windows.remove(APPS[name])) throw new Error('It is still there'); } else await trash(f.path); return { ok: true }; } catch { return { ok: false, message: `${titleOf(name)} could not be removed. In Finder, open Applications and drag it to the Trash.` }; }
 }
 const cancel = (name) => { running.get(name)?.abort(Object.assign(new Error('cancelled'), { cancelled: true })); };
-module.exports = { APPS, trusted, setup, find, look, list, get, close, remove, download, cancel, newer };
+module.exports = { APPS, fileOf, trusted, setup, find, look, list, get, close, remove, download, cancel, newer };

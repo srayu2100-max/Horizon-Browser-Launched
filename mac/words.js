@@ -775,9 +775,37 @@ Save {0} on this Mac|ບັນທຶກ {0} ໃນ Mac ນີ້|บันทึ
 Remove {0} from this Mac|ລຶບ {0} ອອກຈາກ Mac ນີ້|ลบ {0} ออกจาก Mac นี้|Supprimer {0} de ce Mac|从此 Mac 移除 {0}
 There is not enough space on this Mac.|ບ່ອນຫວ່າງໃນ Mac ນີ້ບໍ່ພໍ.|พื้นที่ใน Mac นี้ไม่พอ|Il n'y a pas assez d'espace sur ce Mac.|此 Mac 空间不足。
 The download did not work. Check the internet and try again.|ດາວໂຫຼດບໍ່ໄດ້. ກວດເບິ່ງອິນເຕີເນັດ ແລ້ວລອງໃໝ່.|ดาวน์โหลดไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่|Le téléchargement a échoué. Vérifiez internet et réessayez.|下载失败。请检查网络后重试。
+{0} downloaded. Drag it into Applications to finish.|ດາວໂຫຼດ {0} ແລ້ວ. ລາກໄປໃສ່ Applications ເພື່ອໃຫ້ສຳເລັດ.|ดาวน์โหลด {0} แล้ว ลากไปที่ Applications เพื่อให้เสร็จ|{0} est téléchargée. Glissez-la dans Applications pour terminer.|{0} 已下载。将其拖到“应用程序”即可完成。
+{0} could not be opened. Is it still in the Applications folder?|ເປີດ {0} ບໍ່ໄດ້. ມັນຍັງຢູ່ໃນ Applications ບໍ?|เปิด {0} ไม่ได้ ยังอยู่ใน Applications ไหม|{0} n'a pas pu être ouverte. Est-elle encore dans Applications ?|无法打开 {0}。它还在“应用程序”文件夹中吗？
+Choose what to share with {0}|ເລືອກສິ່ງທີ່ຈະແບ່ງປັນກັບ {0}|เลือกสิ่งที่จะแชร์กับ {0}|Choisissez ce que vous partagez avec {0}|选择要与 {0} 共享的内容
+`;
+// On Windows a text says something else where the Mac works in another way: the text above | then the five languages.
+// In every other text only the word Mac becomes PC (see onWindows).
+const WINDOWS = `
+Mac app|Windows app|ແອັບ Windows|แอป Windows|Appli Windows|Windows 应用
+Same as Mac|Same as Windows|ຄືກັບ Windows|เหมือนกับ Windows|Comme Windows|与 Windows 相同
+Runs here without its Mac app|Runs here without its Windows app|ເຮັດວຽກຢູ່ນີ້ໂດຍບໍ່ມີແອັບ Windows|ทำงานที่นี่โดยไม่มีแอป Windows|Fonctionne ici sans son appli Windows|在此运行，未安装其 Windows 应用
+The newest version has no Mac download yet.|There is no Windows version of it yet.|ຍັງບໍ່ມີເວີຊັນສຳລັບ Windows.|ยังไม่มีเวอร์ชันสำหรับ Windows|Il n'y a pas encore de version pour Windows.|尚无 Windows 版本。
+Show in Finder|Show in folder|ສະແດງໃນໂຟນເດີ|แสดงในโฟลเดอร์|Afficher dans le dossier|在文件夹中显示
+Drag {0} into Applications|{0} is in your Downloads folder|{0} ຢູ່ໃນໂຟນເດີ Downloads|{0} อยู่ในโฟลเดอร์ Downloads|{0} est dans votre dossier Téléchargements|{0} 在“下载”文件夹中
+{0} downloaded. Drag it into Applications to finish.|{0} is in your Downloads folder|{0} ຢູ່ໃນໂຟນເດີ Downloads|{0} อยู่ในโฟลเดอร์ Downloads|{0} est dans votre dossier Téléchargements|{0} 在“下载”文件夹中
+{0} could not be opened. Is it still in the Applications folder?|{0} could not be opened. Install it again.|ເປີດ {0} ບໍ່ໄດ້. ຕິດຕັ້ງໃໝ່.|เปิด {0} ไม่ได้ ติดตั้งใหม่|{0} n'a pas pu être ouverte. Réinstallez-la.|无法打开 {0}。请重新安装。
+The app goes to the Trash. Its settings stay on this Mac, so they are back if you get it again.|The app is removed. Its settings stay on this PC, so they are back if you get it again.|ແອັບຈະຖືກລຶບ. ການຕັ້ງຄ່າຍັງຢູ່ໃນ PC ນີ້, ຕິດຕັ້ງໃໝ່ກໍໄດ້ຄືນ.|แอปจะถูกลบ การตั้งค่ายังอยู่ใน PC นี้ ติดตั้งใหม่ก็ได้คืน|L'appli est supprimée. Ses réglages restent sur ce PC et reviennent si vous la réinstallez.|应用将被移除。其设置保留在此 PC 上，重新安装后即可恢复。
+{0} is in the Trash|{0} is removed|ລຶບ {0} ແລ້ວ|ลบ {0} แล้ว|{0} est supprimée|{0} 已移除
+{0} could not be removed. In Finder, open Applications and drag it to the Trash.|{0} could not be removed. Remove it in Windows Settings, under Apps.|ລຶບ {0} ບໍ່ໄດ້. ລຶບໃນ Settings ຂອງ Windows, ທີ່ Apps.|ลบ {0} ไม่ได้ ให้ลบใน Settings ของ Windows ที่ Apps|{0} n'a pas pu être supprimée. Supprimez-la dans les Paramètres de Windows, sous Applications.|无法移除 {0}。请在 Windows 设置的“应用”中移除。
+Needs Touch ID, or a sign-in with your Talio password|Needs a sign-in with your Talio password|ຕ້ອງເຂົ້າລະບົບດ້ວຍລະຫັດຜ່ານ Talio|ต้องเข้าระบบด้วยรหัสผ่าน Talio|Nécessite une connexion avec votre mot de passe Talio|需要使用 Talio 密码登录
+This Mac has no Touch ID. Sign out, then sign in with your Talio password. After that Horizon can ask for it here.|Sign out, then sign in with your Talio password. After that Horizon can ask for it here.|ອອກຈາກລະບົບ, ແລ້ວເຂົ້າດ້ວຍລະຫັດຜ່ານ Talio. ຈາກນັ້ນ Horizon ຈະຖາມລະຫັດຢູ່ນີ້ໄດ້.|ออกจากระบบ แล้วเข้าด้วยรหัสผ่าน Talio จากนั้น Horizon จะถามรหัสที่นี่ได้|Déconnectez-vous, puis connectez-vous avec votre mot de passe Talio. Horizon pourra ensuite le demander ici.|请退出，然后用 Talio 密码登录。之后 Horizon 可以在此询问密码。
+Your saved passwords could not be opened. Quit Horizon, open it again, and click Always Allow when macOS asks about the Keychain.|Your saved passwords could not be opened. They open only in the Windows account that saved them.|ເປີດລະຫັດຜ່ານທີ່ບັນທຶກໄວ້ບໍ່ໄດ້. ເປີດໄດ້ສະເພາະໃນບັນຊີ Windows ທີ່ບັນທຶກໄວ້.|เปิดรหัสผ่านที่บันทึกไว้ไม่ได้ เปิดได้เฉพาะในบัญชี Windows ที่บันทึกไว้|Impossible d'ouvrir vos mots de passe. Ils ne s'ouvrent que dans le compte Windows qui les a enregistrés.|无法打开已保存的密码。只有保存它们的 Windows 帐户才能打开。
+Horizon cannot use the Keychain on this Mac, so passwords cannot be saved.|Horizon cannot encrypt on this PC, so passwords cannot be saved.|Horizon ເຂົ້າລະຫັດໃນ PC ນີ້ບໍ່ໄດ້, ຈຶ່ງບັນທຶກລະຫັດຜ່ານບໍ່ໄດ້.|Horizon เข้ารหัสบน PC นี้ไม่ได้ จึงบันทึกรหัสผ่านไม่ได้|Horizon ne peut pas chiffrer sur ce PC : les mots de passe ne peuvent pas être enregistrés.|Horizon 无法在此 PC 上加密，因此无法保存密码。
+Encrypted on this Mac with a key in your Keychain. To bring passwords from Chrome or Edge, export them there as a CSV file, then import it here.|Encrypted on this PC with a key of your Windows account. To bring passwords from Chrome or Edge, export them there as a CSV file, then import it here.|ເຂົ້າລະຫັດໃນ PC ນີ້ດ້ວຍກະແຈຂອງບັນຊີ Windows. ເພື່ອນຳລະຫັດຜ່ານຈາກ Chrome ຫຼື Edge, ສົ່ງອອກເປັນໄຟລ໌ CSV ແລ້ວນຳເຂົ້າທີ່ນີ້.|เข้ารหัสบน PC นี้ด้วยกุญแจของบัญชี Windows ถ้าจะนำรหัสผ่านจาก Chrome หรือ Edge ให้ส่งออกเป็นไฟล์ CSV แล้วนำเข้าที่นี่|Chiffrés sur ce PC avec une clé de votre compte Windows. Pour récupérer ceux de Chrome ou Edge, exportez-les en CSV puis importez le fichier ici.|使用您的 Windows 帐户密钥在此 PC 上加密。要从 Chrome 或 Edge 导入密码，请在那里导出 CSV 文件，然后在此导入。
+Off. Cloudflare's free Mac app is needed for it. Install it, then come back here.|Off. Cloudflare's free Windows app is needed for it. Install it, then come back here.|ປິດຢູ່. ຕ້ອງໃຊ້ແອັບ Windows ຟຣີຂອງ Cloudflare. ຕິດຕັ້ງ, ແລ້ວກັບມາທີ່ນີ້.|ปิดอยู่ ต้องใช้แอป Windows ฟรีของ Cloudflare ติดตั้งแล้วกลับมาที่นี่|Désactivé. L'app Windows gratuite de Cloudflare est nécessaire. Installez-la, puis revenez ici.|已关闭。需要 Cloudflare 的免费 Windows 应用。请安装后返回此处。
 `;
 const LANGS = ['en', 'la', 'th', 'fr', 'zh'], small = (s) => s.toLowerCase();
-const exact = new Map(), forms = [];
+const exact = new Map(), forms = [], instead = new Map(WINDOWS.split('\n').filter(Boolean).map(l => { const all = l.split('|'); return [small(all[0]), all.slice(1)]; }));
+const BIN = [['the Trash', 'the Recycle Bin'], ['Trash', 'Recycle Bin'], ['ถังขยะ', 'ถังรีไซเคิล'], ['废纸篓', '回收站']];
+const onWindows = (all) => instead.get(small(all[0])) || all.map(t => BIN.reduce((x, [a, b]) => x.split(a).join(b), t.replace(/\bMac\b/g, 'PC')));
+let win = typeof process === 'object' && process.versions?.node ? process.platform === 'win32' : /Windows/.test(root.navigator?.userAgent || '');
+const MAC = /\bMac\b|macOS|Touch ID|Keychain|Trash|Finder|Applications/; // only these texts are different, so English stays quick
 for (const line of LINES.split('\n')) {
     if (!line) continue;
     const all = line.split('|'); exact.set(small(all[0]), all);
@@ -786,7 +814,7 @@ for (const line of LINES.split('\n')) {
 forms.sort((a, b) => b[1][0].length - a[1][0].length); // the longest, most exact form first
 let at = 0;
 const fixed = (text) => { // a text without names or numbers in it
-    const key = small(text), all = exact.get(key); if (all) return all[at];
+    const key = small(text), all = exact.get(key); if (all) return (win ? onWindows(all) : all)[at];
     if (key.endsWith('...')) { const short = exact.get(key.slice(0, -3)); if (short) return short[at] + '...'; }
     return null;
 };
@@ -796,13 +824,18 @@ const W = {
     knows: (text) => typeof text === 'string' && fixed(text) !== null,
     // tr(text): the text in the chosen language. Only for Horizon's own words, never for what a website or a person wrote.
     tr: (text) => {
-        if (!at || typeof text !== 'string' || !text) return text;
+        if (typeof text !== 'string' || !text || (!at && !(win && MAC.test(text)))) return text;
         const one = fixed(text); if (one !== null) return one;
-        for (const [form, all] of forms) { const m = form.exec(text); if (m) return all[at].replace(/\{(\d)\}/g, (_x, n) => m[Number(n) + 1]); }
+        for (const [form, all] of forms) { const m = form.exec(text); if (m) return (win ? onWindows(all) : all)[at].replace(/\{(\d)\}/g, (_x, n) => m[Number(n) + 1]); }
         return text;
     },
     locale: () => ['en-GB', 'lo-LA', 'th-TH', 'fr-FR', 'zh-CN'][at],
-    LINES, LANGS
+    // Horizon's own words that are not in the list above (the sign-in page)
+    here: (text) => win ? BIN.reduce((x, [a, b]) => x.split(a).join(b), text.replace(/\bMac\b/g, 'PC')) : text,
+    // A shortcut as this computer writes it: \u21e7\u2318N is Ctrl+Shift+N
+    keys: (k) => !win ? k : { '\u2318Y': 'Ctrl+H', '\u2325\u2318I': 'Ctrl+Shift+I' }[k] || `${k.includes('\u2318') ? 'Ctrl+' : ''}${k.includes('\u2325') ? 'Alt+' : ''}${k.includes('\u21e7') ? 'Shift+' : ''}${k.replace(/[\u2318\u2325\u21e7]/g, '').replace('\u232b', 'Backspace')}`,
+    windows: (on) => { win = on; }, // for the tests
+    LINES, WINDOWS, LANGS
 };
 if (typeof module === 'object' && module.exports) module.exports = W; else root.horizonWords = W;
 })(this);

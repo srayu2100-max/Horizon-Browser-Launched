@@ -1,9 +1,12 @@
-// The secure tunnel, made by Cloudflare's own Mac app (Cloudflare One Client, also called WARP). macOS lets only an app with Apple's
+// The secure tunnel, made by Cloudflare's own app (Cloudflare One Client, also called WARP). macOS lets only an app with Apple's
 // permission make a tunnel, so Horizon does not make one: it turns Cloudflare's on and off with the tool that comes with it, and says
 // "on" only after Cloudflare's network confirms that Horizon's traffic arrives through the tunnel.
 const fs = require('fs');
+const path = require('path');
 const { execFile } = require('child_process');
-const APP = '/Applications/Cloudflare WARP.app', CLI = `${APP}/Contents/Resources/warp-cli`, TEAM_ID = '68WVV388M8'; // Cloudflare's Apple team
+const windows = require('./windows.js');
+const win = process.platform === 'win32', HOME = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Cloudflare', 'Cloudflare WARP');
+const APP = win ? path.join(HOME, 'Cloudflare WARP.exe') : '/Applications/Cloudflare WARP.app', CLI = win ? path.join(HOME, 'warp-cli.exe') : `${APP}/Contents/Resources/warp-cli`, TEAM_ID = '68WVV388M8'; // Cloudflare's Apple team
 const TRACE = 'https://www.cloudflare.com/cdn-cgi/trace';
 const TEAM = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const run = (cmd, args, timeout = 15000) => new Promise((ok, no) => execFile(cmd, args, { timeout, maxBuffer: 1e6 }, (error, out, err) => error ? no(Object.assign(error, { text: `${out}${err}` })) : ok(`${out}${err}`)));
@@ -11,6 +14,10 @@ let genuine = ''; // the file that was checked, so that a replaced one is checke
 async function ready(sys) { // is Cloudflare's app here, and is it really Cloudflare's?
     if (!sys.exists(CLI)) return 'missing';
     const stamp = sys.stamp(CLI); if (genuine === stamp) return '';
+    if (win && sys === real) { // Windows itself checks the signature; the name on it has to be Cloudflare's
+        const by = await windows.shell('$s = Get-AuthenticodeSignature -LiteralPath $env:HORIZON_FILE; if ($s.Status -eq "Valid") { $s.SignerCertificate.Subject }', { HORIZON_FILE: CLI }, 60000).catch(() => '');
+        if (!/(?:^|, )O="?Cloudflare, Inc\."?(?:,|\s|$)/.test(by)) return 'fake'; genuine = stamp; return '';
+    }
     try { await sys.run('/usr/bin/codesign', ['--verify', '--strict', `-R=anchor apple generic and certificate leaf[subject.OU] = "${TEAM_ID}"`, CLI], 60000); genuine = stamp; return ''; } catch { return 'fake'; }
 }
 const real = { run, exists: fs.existsSync, stamp: (f) => { const s = fs.statSync(f); return `${s.ino}-${s.size}-${s.mtimeMs}`; } };

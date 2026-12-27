@@ -1,8 +1,8 @@
 {
   "name": "talio-launcher",
   "productName": "Horizon Browser",
-  "version": "2.10.0",
-  "description": "Horizon Browser for Mac, by Talio",
+  "version": "2.11.0",
+  "description": "Horizon Browser for Mac and Windows, by Talio",
   "author": "MAX-Aitthiphol",
   "license": "UNLICENSED",
   "private": true,
@@ -12,7 +12,8 @@
     "start": "npm run page && electron .",
     "web": "node build-web.js",
     "test": "node build-web.js --check && node --test tests/security.test.js",
-    "build": "npm run page && node build-lists.mjs && node pack.mjs"
+    "build": "npm run page && node build-lists.mjs && node pack.mjs",
+    "build:win": "npm run page && node build-lists.mjs && node pack.mjs --win"
   },
   "devDependencies": {
     "@electron/fuses": "2.1.3",

@@ -1,6 +1,6 @@
 # Horizon Browser
 
-The app launcher and browser for the Talio Enterprise Suite. This page is the web version; the Mac app is in `mac`. It is a single HTML page with an app list, the Aegis page, a built-in browser view and a settings screen.
+The app launcher and browser for the Talio Enterprise Suite. This page is the web version; the app for Mac and Windows is in `mac`. It is a single HTML page with an app list, the Aegis page, a built-in browser view and a settings screen.
 
 ## Run it
 
@@ -8,9 +8,12 @@ Open `index.html` in a web browser. There is nothing to install or build. Withou
 
 The page runs no code from other servers. Its Tailwind styles are inside it, so after changing classes run `npm ci && npm run web` in the `mac` folder.
 
-## Mac app
+## Mac and Windows app
 
-The source for the Mac version is in [`mac`](mac), with build steps in its [README](mac/README.md).
+Both are made from the source in [`mac`](mac), with build steps in its [README](mac/README.md). Each [release](https://github.com/srayu2100-max/Horizon-Browser-Launched/releases) has two installers:
+
+- **Mac:** `Horizon-Browser-Mac.dmg`, one app for Apple Silicon and Intel, macOS 13 or later
+- **Windows:** `Horizon-Browser-Windows-Setup.exe`, Windows 10 or 11, 64-bit
 
 ## What works
 

@@ -142,7 +142,7 @@ function openPopup(anchor, content, cls = '') {
     popup.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - popup.offsetHeight - 8)) + 'px';
     return popup;
 }
-const item = (label, onclick, opt = {}) => h('button', { type: 'button', class: 'mi', role: 'menuitem', raw: opt.raw, disabled: opt.disabled, onclick: () => { if (!opt.keep) closePopup(); onclick(); } }, opt.icon && icon(opt.icon), opt.dot && h('i', { class: 'dot', style: { background: COLORS[opt.dot] } }), h('span', {}, label), opt.keys && h('kbd', {}, opt.keys), opt.on && h('b', {}, '✓'));
+const item = (label, onclick, opt = {}) => h('button', { type: 'button', class: 'mi', role: 'menuitem', raw: opt.raw, disabled: opt.disabled, onclick: () => { if (!opt.keep) closePopup(); onclick(); } }, opt.icon && icon(opt.icon), opt.dot && h('i', { class: 'dot', style: { background: COLORS[opt.dot] } }), h('span', {}, label), opt.keys && h('kbd', { raw: true }, W.keys(opt.keys)), opt.on && h('b', {}, '✓'));
 const line = () => h('hr');
 root.addEventListener('pointerdown', (e) => { if (popup && !popup.contains(e.target)) closePopup(); if (!omni.contains(e.target)) hideSuggest(); }, true);
 window.addEventListener('blur', () => { hideSuggest(); });
@@ -623,7 +623,7 @@ function pagePasswords(tab) {
     const bring = async () => {
         const r = await native.call('import-passwords'); if (!r) return;
         if (r.count === null) return showToast('That file does not look like exported passwords');
-        reload(); if (await ask({ title: `Passwords imported: ${r.count}`, text: `${r.name} still contains every password in plain text. Move it to the Trash? Empty the Trash afterwards.`, ok: 'Move to Trash', cancel: 'Keep file' })) { await native.call('trash-import'); showToast('File moved to the Trash'); }
+        reload(); if (await ask({ title: `Passwords imported: ${r.count}`, text: `${r.name} still contains every password in plain text. ${W.here('Move it to the Trash? Empty the Trash afterwards.')}`, ok: 'Move to Trash', cancel: 'Keep file' })) { await native.call('trash-import'); showToast('File moved to the Trash'); }
     };
     native.call('passwords').then(({ state, items }) => {
         if (state !== 'ready') return list.replaceChildren(h('p', { class: 'empty' }, state === 'unreadable' ? 'Your saved passwords could not be opened. Quit Horizon, open it again, and click Always Allow when macOS asks about the Keychain.' : 'Horizon cannot use the Keychain on this Mac, so passwords cannot be saved.'));

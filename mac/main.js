@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ClipboardItem, Menu, clipboard, dialog, ipcMain, nativeTheme, net, powerMonitor, protocol, session, shell, systemPreferences, webContents } = require('electron');
+const { app, BrowserWindow, ClipboardItem, Menu, clipboard, desktopCapturer, dialog, ipcMain, nativeTheme, net, powerMonitor, protocol, session, shell, systemPreferences, webContents } = require('electron');
 const crypto = require('crypto');
 const words = require('./words.js'), { tr } = words;
 const fs = require('fs');
@@ -14,15 +14,18 @@ const log = require('./log.js');
 const { isLocal } = require('./near.js');
 const { whoIs } = require('./identity.js');
 const tunnel = require('./tunnel.js');
+const windowsOs = require('./windows.js');
 
 // Another program may not start Horizon with a debugger or with its protection off
 const badStart = app.isPackaged ? require('./switches.js').refused((name) => app.commandLine.hasSwitch(name)) : [];
 const { toSuite } = require('./links.js');
 if (badStart.length) { console.error(`Horizon does not start with: ${badStart.join(', ')}`); process.exit(1); }
+const isMac = process.platform === 'darwin', isWin = process.platform === 'win32';
+// Windows starts a program again for every link. The Horizon that is open takes it over (second-instance, below) and this one stops
+if (isWin && !app.requestSingleInstanceLock()) process.exit(0);
 
 const PARTITION = 'persist:orbit';
 const LAUNCHER = 'talio-app://launcher/';
-const isMac = process.platform === 'darwin';
 const isWeb = (url) => /^https?:\/\//i.test(url);
 const windows = new Map(); // webContents id -> { win, partition, isPrivate }
 const prefs = { theme: 'system', trackers: true, ads: true, safe: true, secure: true, lock: 15, passwords: true, gpc: true, askDownload: false, offline: true, autoUpdate: true, shareSpeed: false, log: true };
@@ -99,7 +102,7 @@ function createWindow({ kind = 'main', url = '' } = {}) {
     const partition = isPrivate ? `private-${++privateCount}` : PARTITION;
     const win = new BrowserWindow({
         width: 1280, height: 820, minWidth: 720, minHeight: 560,
-        title: isPrivate ? 'Horizon (Private)' : 'Horizon Browser', show: false,
+        title: isPrivate ? 'Horizon (Private)' : 'Horizon Browser', show: false, autoHideMenuBar: !isMac, // on Windows the Alt key shows the menu
         backgroundColor: isPrivate ? '#1e1b2e' : '#f8fafc',
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
@@ -279,7 +282,7 @@ function fastDownload(record, ses, { found, saved, from }) {
         clearInterval(beat); liveItems.delete(record.id); show(); Object.assign(record, { paused: false, waiting: false, speed: 0, parts: null });
         if (r.ok) {
             try {
-                if (isMac) await markDownloaded(partOf(record)); fs.chmodSync(partOf(record), 0o644);
+                if (isMac || isWin) await markDownloaded(partOf(record)); fs.chmodSync(partOf(record), 0o644);
                 const part = partOf(record); if (fs.existsSync(record.path)) { record.path = path.join(path.dirname(record.path), path.basename(freeIn(path.dirname(record.path), path.basename(record.path)))); record.name = path.basename(record.path); }
                 fs.renameSync(part, record.path); record.state = 'completed'; record.received = record.total;
             } catch { record.state = 'interrupted'; record.why = WHY.DISK; }
@@ -290,7 +293,7 @@ function fastDownload(record, ses, { found, saved, from }) {
     });
 }
 // Downloaded files carry the mark that makes macOS check them before they open
-const markDownloaded = (file) => new Promise(ok => execFile('/usr/bin/xattr', ['-p', 'com.apple.quarantine', file], (none) => none ? execFile('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0081;${Math.floor(Date.now() / 1000).toString(16)};Horizon Browser;`, file], () => ok()) : ok()));
+const markDownloaded = (file) => isWin ? windowsOs.markDownloaded(file) : new Promise(ok => execFile('/usr/bin/xattr', ['-p', 'com.apple.quarantine', file], (none) => none ? execFile('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0081;${Math.floor(Date.now() / 1000).toString(16)};Horizon Browser;`, file], () => ok()) : ok()));
 function addDownload(entry, url, at) { // a link typed in, now or later
     if (!isWeb(url) || url.length > 2000) return false;
     const u = new URL(url); if (u.protocol === 'http:' && prefs.secure && !isLocal(u.hostname)) u.protocol = 'https:';
@@ -397,7 +400,18 @@ function configureSession(ses, isPrivate) {
         return kinds.some(kind => savedPermission(normalOrigin(origin), kind, isPrivate) === true);
     });
     // Screen sharing uses the macOS picker (macOS 15+). Without it, sharing is refused rather than guessed.
-    ses.setDisplayMediaRequestHandler((_request, done) => done({}), { useSystemPicker: true });
+    ses.setDisplayMediaRequestHandler((request, done) => isWin ? chooseScreen(request).then(video => done(video ? { video } : {}), () => done({})) : done({}), { useSystemPicker: true });
+}
+// Windows has no picker of its own for this: a list of the screens and open windows. Nothing is shared until one is pressed.
+async function chooseScreen(request) {
+    const contents = request.frame && webContents.fromFrame(request.frame), entry = ownerOf(contents), host = hostName(request.securityOrigin); if (!entry || !person || !request.videoRequested || !host) return null;
+    const all = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 0, height: 0 } }), screens = all.filter(s => s.id.startsWith('screen:')), rest = all.filter(s => !s.id.startsWith('screen:')).slice(0, 25);
+    if (entry.win.isDestroyed()) return null;
+    return new Promise((ok) => {
+        const row = (s) => ({ label: s.name.replace(/&/g, '&&').slice(0, 80), raw: true, click: () => ok(s) });
+        Menu.buildFromTemplate(inWords([{ label: `Choose what to share with ${host}`, enabled: false }, { type: 'separator' }, ...screens.map(row), { type: 'separator' }, ...rest.map(row), { type: 'separator' }, { label: 'Cancel', click: () => ok(null) }]))
+            .popup({ window: entry.win, callback: () => setTimeout(() => ok(null), 300) }); // closed without a choice
+    });
 }
 
 const AUTO_ALLOW = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock']);
@@ -561,7 +575,9 @@ handle('permission-answer', (entry, { id, allow, remember }) => {
 });
 handle('permissions', () => permissions);
 handle('forget-permission', (_e, { origin }) => { delete permissions[origin]; writeJson(fileOf('permissions.json', people.last), permissions); return permissions; });
-handle('default-browser', (_e, { set }) => {
+handle('default-browser', async (_e, { set }) => {
+    // On Windows only the person can choose it, in Windows' own Settings. The installer has put Horizon on the list there
+    if (isWin) { if (set) await shell.openExternal('ms-settings:defaultapps?registeredAppUser=Horizon%20Browser'); return app.getApplicationInfoForProtocol('https://').then(i => path.resolve(i.path).toLowerCase() === process.execPath.toLowerCase(), () => false); }
     if (set) { app.setAsDefaultProtocolClient('http'); app.setAsDefaultProtocolClient('https'); }
     return app.isDefaultProtocolClient('https');
 });
@@ -713,7 +729,7 @@ handle('last-person', (_e, { user }) => { if (!people.last && typeof user === 's
 let asking = null;
 const reachable = () => asking ||= (async () => {
     for (const ms of [6000, 10000]) {
-        const t = Date.now(), says = (x) => log.line('NET', `Talio Enterprise ${x} after ${Date.now() - t} ms (macOS says ${net.isOnline() ? 'online' : 'offline'})`);
+        const t = Date.now(), says = (x) => log.line('NET', `Talio Enterprise ${x} after ${Date.now() - t} ms (${isMac ? 'macOS' : 'Windows'} says ${net.isOnline() ? 'online' : 'offline'})`);
         try { await session.fromPartition(PARTITION).fetch(`${SUITE}/`, { method: 'HEAD', cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(ms) }); says('answers'); return true; } catch (error) { if (/redirect/i.test(String(error))) { says('answers'); return true; } says(`did not answer: ${log.clean(error?.message || error, 160)}`); }
         if (!net.isOnline()) return false;
         await new Promise(r => setTimeout(r, 700));
@@ -735,7 +751,7 @@ async function lookForApps(byHand) { // new versions: once every 6 hours is enou
     everywhere('apps-changed');
 }
 setInterval(() => { if (person) lookForApps(false); }, 10 * 60000);
-handle('mac-apps', async (_e, { check }) => { const looking = lookForApps(check === true); if (check === true) await looking; if (!isMac) return {};
+handle('mac-apps', async (_e, { check }) => { const looking = lookForApps(check === true); if (check === true) await looking; if (!isMac && !isWin) return {};
     const all = await talioApps.list(appleSilicon());
     if (!all.Chrono.installed) all.Chrono.running = await localApp(); // installed another way, without its Mac app
     return all; });
@@ -863,7 +879,7 @@ handle('import-passwords', async (entry) => {
 });
 handle('trash-import', async () => { if (importedFile) await shell.trashItem(importedFile); importedFile = null; return true; });
 handle('tunnel', (entry, { action, team }) => { // Cloudflare's secure tunnel (tunnel.js)
-    if (!isMac) return { state: 'missing' };
+    if (!isMac && !isWin) return { state: 'missing' };
     if (action === 'open') return shell.openPath(tunnel.APP).then(() => tunnel.status(plainFetch));
     return action === 'connect' ? tunnel.connect(String(team || '').trim().toLowerCase(), plainFetch) : action === 'disconnect' ? tunnel.disconnect(plainFetch) : tunnel.status(plainFetch);
 });
@@ -894,20 +910,20 @@ function buildMenu() {
             { label: 'New Private Window', accelerator: 'CmdOrCtrl+Shift+N', click: () => createWindow({ kind: 'private' }) },
             cmd('Reopen Closed Tab', 'reopen-tab', 'CmdOrCtrl+Shift+T'), { type: 'separator' },
             cmd('Close Tab', 'close-tab', 'CmdOrCtrl+W'), { label: 'Close Window', accelerator: 'CmdOrCtrl+Shift+W', role: 'close' }, { type: 'separator' },
-            cmd('Save Page As...', 'save-page', 'CmdOrCtrl+S'), cmd('Save as PDF...', 'save-pdf'), cmd('Print...', 'print', 'CmdOrCtrl+P')] },
+            cmd('Save Page As...', 'save-page', 'CmdOrCtrl+S'), cmd('Save as PDF...', 'save-pdf'), cmd('Print...', 'print', 'CmdOrCtrl+P'), ...(isMac ? [] : [{ type: 'separator' }, { role: 'quit' }])] },
         { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' }, { type: 'separator' },
             cmd('Find in Page...', 'find', 'CmdOrCtrl+F'), cmd('Find Next', 'find-next', 'CmdOrCtrl+G'), cmd('Find Previous', 'find-previous', 'CmdOrCtrl+Shift+G')] },
         { label: 'View', submenu: [
-            cmd('Reload Page', 'reload', 'CmdOrCtrl+R'), cmd('Reload Without Cache', 'hard-reload', 'CmdOrCtrl+Shift+R'), { type: 'separator' },
+            cmd('Reload Page', 'reload', 'CmdOrCtrl+R'), cmd('Reload Without Cache', 'hard-reload', 'CmdOrCtrl+Shift+R'), ...(isMac ? [] : [hidden(cmd('Reload Page', 'reload', 'F5')), hidden(cmd('Reload Without Cache', 'hard-reload', 'Ctrl+F5'))]), { type: 'separator' },
             cmd('Zoom In', 'zoom-in', 'CmdOrCtrl+Plus'), hidden(cmd('Zoom In', 'zoom-in', 'CmdOrCtrl+=')), cmd('Zoom Out', 'zoom-out', 'CmdOrCtrl+-'), cmd('Actual Size', 'zoom-reset', 'CmdOrCtrl+0'), { type: 'separator' },
             cmd('Vertical Tabs', 'vertical', 'CmdOrCtrl+Shift+E'), cmd('Split View', 'split', 'CmdOrCtrl+Shift+S'), cmd('Reading Mode', 'reader', 'CmdOrCtrl+Alt+R'), cmd('Show or Hide Favorites Bar', 'toggle-bar', 'CmdOrCtrl+Shift+B'), { type: 'separator' },
             cmd('View Page Source', 'source', 'CmdOrCtrl+Alt+U'), cmd('Developer Tools', 'devtools', isMac ? 'Cmd+Alt+I' : 'Ctrl+Shift+I'), { type: 'separator' }, { role: 'togglefullscreen' }] },
-        { label: 'History', submenu: [cmd('Back', 'back', 'CmdOrCtrl+['), cmd('Forward', 'forward', 'CmdOrCtrl+]'), { type: 'separator' }, cmd('Show History', 'history', isMac ? 'Cmd+Y' : 'Ctrl+H'), cmd('Clear Browsing Data...', 'clear', 'CmdOrCtrl+Shift+Backspace')] },
+        { label: 'History', submenu: [cmd('Back', 'back', 'CmdOrCtrl+['), cmd('Forward', 'forward', 'CmdOrCtrl+]'), ...(isMac ? [] : [hidden(cmd('Back', 'back', 'Alt+Left')), hidden(cmd('Forward', 'forward', 'Alt+Right')), hidden(cmd('Downloads', 'downloads', 'Ctrl+J'))]), { type: 'separator' }, cmd('Show History', 'history', isMac ? 'Cmd+Y' : 'Ctrl+H'), cmd('Clear Browsing Data...', 'clear', 'CmdOrCtrl+Shift+Backspace')] },
         { label: 'Favorites', submenu: [cmd('Add This Page to Favorites', 'bookmark', 'CmdOrCtrl+D'), cmd('Open Favorites Page', 'bookmarks', 'CmdOrCtrl+Alt+B'), cmd('Downloads', 'downloads', 'CmdOrCtrl+Shift+J'), cmd('Passwords', 'passwords')] },
         { label: 'Tab', submenu: [cmd('Next Tab', 'next-tab', 'Ctrl+Tab'), cmd('Previous Tab', 'previous-tab', 'Ctrl+Shift+Tab'), cmd('Search Tabs...', 'tab-search', 'CmdOrCtrl+Shift+A'), cmd('Open Location...', 'location', 'CmdOrCtrl+L'), { type: 'separator' }, cmd('Apps Launcher', 'launcher', 'CmdOrCtrl+Shift+L'),
             ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => hidden(cmd(`Tab ${n}`, 'tab-number', `CmdOrCtrl+${n}`, { n })))] },
         { label: 'Help', role: 'help', submenu: [{ label: 'Open the Horizon Log Folder', click: () => shell.openPath(log.open()) }, { label: 'Save a Problem Report...', click: saveReport }] },
-        { role: 'window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }] }
+        ...(isMac ? [{ role: 'window', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }] }] : [])
     ])));
 }
 
@@ -931,6 +947,22 @@ handle('ready', (entry) => {
 app.on('open-url', (event, url) => { event.preventDefault(); const to = isWeb(url) ? url : toSuite(url); if (to) openFromOutside(to); });
 app.on('open-file', (event, file) => { event.preventDefault(); if (/\.(html?|pdf)$/i.test(file)) openFromOutside(require('url').pathToFileURL(file).href); });
 
+if (isWin) {
+    const first = windowsOs.asked(process.argv); if (first) pendingUrls.push(first); // Horizon was started by a link or a file
+    app.on('second-instance', (_event, argv, cwd) => { // started again: a link, a file, or the icon was pressed
+        const url = windowsOs.asked(argv, cwd); if (url) openFromOutside(url);
+        const entry = focusedEntry() || [...windows.values()].find(w => !w.isPrivate) || [...windows.values()][0];
+        if (entry) { if (entry.win.isMinimized()) entry.win.restore(); entry.win.show(); entry.win.focus(); } else if (app.isReady()) createWindow();
+    });
+}
+// Windows shows notifications of websites only for a program whose Start menu entry carries the same id
+function nameForWindows() {
+    const ID = 'com.talio.launcher'; app.setAppUserModelId(ID); if (!app.isPackaged) return;
+    for (const link of [path.join(app.getPath('appData'), 'Microsoft\\Windows\\Start Menu\\Programs\\Horizon Browser.lnk'), path.join(app.getPath('desktop'), 'Horizon Browser.lnk')]) {
+        try { const l = shell.readShortcutLink(link); if (l.appUserModelId !== ID && l.target.toLowerCase() === process.execPath.toLowerCase()) shell.writeShortcutLink(link, 'update', { target: l.target, appUserModelId: ID }); } catch { /* the person deleted it */ }
+    }
+}
+
 // Only the launcher's own windows may hold website views
 app.on('web-contents-created', (_event, contents) => {
     log.watch(contents, contents.getType() !== 'webview', () => !!(windows.get(contents.id) || ownerOf(contents))?.isPrivate);
@@ -939,6 +971,7 @@ app.on('web-contents-created', (_event, contents) => {
 
 let updateWas = '';
 app.whenReady().then(() => {
+    if (isWin) nameForWindows();
     log.start({ dir: path.join(app.getPath('home'), 'Horizon Log'), data: app.getPath('userData'), enabled: prefs.log = readJson('log.json', {}).on !== false });
     session.defaultSession.protocol.handle('talio-app', serveLauncher);
     people = { ...people, ...readJson('people.json', {}) }; openFilesOf(people.last);

@@ -1,18 +1,24 @@
-// Builds one universal Horizon Browser.app (Apple Silicon and Intel) into dist/
+// Builds one universal Horizon Browser.app (Apple Silicon and Intel) into dist/, on a Mac.
+// With --win: the Windows installer dist/Horizon-Browser-Windows-Setup.exe, on any computer that has NSIS 3 (makensis)
 import { packager } from '@electron/packager';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import { harden } from './harden.mjs';
-if (process.platform !== 'darwin') {
+import path from 'node:path';
+import { harden, hardenWindows } from './harden.mjs';
+const windows = process.argv.includes('--win'), require = createRequire(import.meta.url);
+if (!windows && process.platform !== 'darwin') {
     console.error('Run this on a Mac: universal apps can only be built there.');
     process.exit(1);
 }
-const { version } = createRequire(import.meta.url)('electron/package.json');
+const { version } = require('electron/package.json');
+const appCopyright = `\u00a9 ${new Date().getFullYear()} Talio Enterprise Suite. All rights reserved.`;
+const ignore = [/^\/(src|build|dist|installer|node_modules|tests|tools)($|\/)/, /^\/(pack\.mjs|harden\.mjs|build-page\.js|build-web\.js|build-lists\.mjs|package-lock\.json|README\.md|\.gitignore)$/];
+if (windows) { await forWindows(); process.exit(0); }
 const folders = await packager({
     dir: '.', out: 'dist', name: 'Horizon Browser', platform: 'darwin', arch: 'universal',
     electronVersion: version, overwrite: true, asar: true,
-    icon: 'build/icon.icns', appCopyright: `\u00a9 ${new Date().getFullYear()} Talio Enterprise Suite. All rights reserved.`, appBundleId: 'com.talio.launcher',
+    icon: 'build/icon.icns', appCopyright, appBundleId: 'com.talio.launcher',
     appCategoryType: 'public.app-category.business', darwinDarkModeSupport: true,
     protocols: [{ name: 'Web address', schemes: ['http', 'https'] }, { name: 'Talio Horizon link', schemes: ['taliohorizon'] }], // links.js
     extendInfo: {
@@ -26,7 +32,7 @@ const folders = await packager({
             { CFBundleTypeName: 'PDF', CFBundleTypeRole: 'Viewer', LSHandlerRank: 'Alternate', LSItemContentTypes: ['com.adobe.pdf'] }
         ]
     },
-    ignore: [/^\/(src|build|dist|installer|node_modules|tests|tools)($|\/)/, /^\/(pack\.mjs|harden\.mjs|build-page\.js|build-web\.js|build-lists\.mjs|package-lock\.json|README\.md|\.gitignore)$/]
+    ignore
 });
 for (const folder of folders) {
     await harden(`${folder}/Horizon Browser.app`);
@@ -40,4 +46,18 @@ for (const folder of folders) {
     if (id === '-') console.warn('NOTE: signed without an Apple Developer ID, so macOS warns people the first time.');
     if (!fs.existsSync('update-key.pem')) console.warn('NOTE: no update-key.pem, so this version trusts any release on GitHub. See "Signing updates" in README.md.');
     console.log(`Built ${folder}/Horizon Browser.app`);
+}
+
+async function forWindows() {
+    // 64-bit for Intel and AMD. Windows 11 on ARM runs it too
+    const mine = require('./package.json').version, [folder] = await packager({
+        dir: '.', out: 'dist', name: 'Horizon Browser', platform: 'win32', arch: 'x64', electronVersion: version, overwrite: true, asar: true,
+        icon: 'build/icon.ico', appCopyright, win32metadata: { CompanyName: 'Talio Enterprise', FileDescription: 'Horizon Browser', ProductName: 'Horizon Browser' }, ignore
+    });
+    await hardenWindows(folder);
+    const out = path.resolve('dist/Horizon-Browser-Windows-Setup.exe'); fs.rmSync(out, { force: true });
+    execFileSync(process.env.MAKENSIS || 'makensis', ['-V2', '-WX', `-DVERSION=${mine}`, `-DSRC=${path.resolve(folder)}`, `-DOUT=${out}`, `-DHERE=${path.resolve('.')}`, 'installer/windows.nsi'], { stdio: 'inherit' });
+    if (!fs.existsSync('update-key.pem')) console.warn('NOTE: no update-key.pem, so this version trusts any release on GitHub. See "Signing updates" in README.md.');
+    console.warn('NOTE: not signed with a code signing certificate, so Windows SmartScreen warns people the first time.');
+    console.log(`Built ${out}`);
 }
