@@ -10,7 +10,7 @@ const get = (name) => { let last = ''; return apps.get(name, { fetcher, dir, tmp
 (async () => {
     let l = await apps.list(m1); assert(!l.LinkCore.installed && !l['T-Play'].installed, 'nothing is installed at the start');
     assert(await apps.look(fetcher, m1), 'the newest versions are found'); 
-    for (const name of m1 ? ['LinkCore', 'T-Play', 'Chrono', 'MailCraft', 'WordCraft'] : ['LinkCore', 'Chrono', 'MailCraft', 'WordCraft']) {
+    for (const name of m1 ? ['LinkCore', 'T-Play', 'Chrono', 'Courier', 'WordCraft'] : ['LinkCore', 'Chrono', 'Courier', 'WordCraft']) {
         const r = await get(name); console.log(name, r); assert(r.ok && r.installed, `${name} was not installed`);
         l = await apps.list(m1); console.log(l[name]); assert(l[name].installed && !l[name].update && l[name].version, 'found with its version');
         if (l[name].version !== l[name].latest) console.log(`NOTE: the release ${l[name].latest} of ${name} holds version ${l[name].version}`);

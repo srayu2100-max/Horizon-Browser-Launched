@@ -752,7 +752,7 @@ Spreadsheets and data|ຕາຕະລາງ ແລະ ຂໍ້ມູນ|ตา�
 Read, organize and protect PDFs|ອ່ານ, ຈັດການ ແລະ ປ້ອງກັນ PDF|อ่าน จัดการ และป้องกัน PDF|Lire, organiser et protéger des PDF|阅读、整理和保护 PDF
 Letters, reports and documents|ຈົດໝາຍ, ລາຍງານ ແລະ ເອກະສານ|จดหมาย รายงาน และเอกสาร|Lettres, rapports et documents|信函、报告和文档
 Email, calendar and contacts|ອີເມວ, ປະຕິທິນ ແລະ ລາຍຊື່ຕິດຕໍ່|อีเมล ปฏิทิน และรายชื่อติดต่อ|E-mail, agenda et contacts|电子邮件、日历和联系人
-Courier is MailCraft, made by UCS Labs. It is still a test version, so keep your usual email program too.|Courier ແມ່ນ MailCraft ສ້າງໂດຍ UCS Labs. ມັນຍັງເປັນລຸ້ນທົດລອງ, ສະນັ້ນໃຫ້ໃຊ້ໂປຣແກຣມອີເມວເກົ່າຂອງທ່ານຕໍ່ໄປນຳ.|Courier คือ MailCraft สร้างโดย UCS Labs ยังเป็นรุ่นทดลอง จึงควรเก็บโปรแกรมอีเมลเดิมไว้ใช้ด้วย|Courier est MailCraft, créé par UCS Labs. C'est encore une version de test : gardez aussi votre logiciel de messagerie habituel.|Courier 就是 UCS Labs 开发的 MailCraft。它仍是测试版，请同时保留您常用的邮件程序。
+It needs internet to send and receive email. Your mail stays on this Mac.|ມັນຕ້ອງໃຊ້ອິນເຕີເນັດເພື່ອສົ່ງ ແລະ ຮັບອີເມວ. ອີເມວຂອງທ່ານຢູ່ໃນ Mac ເຄື່ອງນີ້.|ต้องใช้อินเทอร์เน็ตเพื่อส่งและรับอีเมล อีเมลของคุณอยู่ใน Mac เครื่องนี้|Il faut internet pour envoyer et recevoir des e-mails. Vos e-mails restent sur ce Mac.|收发邮件需要联网。您的邮件保存在这台 Mac 上。
 Plan and simulate networks|ວາງແຜນ ແລະ ຈຳລອງເຄືອຂ່າຍ|วางแผนและจำลองเครือข่าย|Planifier et simuler des réseaux|规划和模拟网络
 Open {0}|ເປີດ {0}|เปิด {0}|Ouvrir {0}|打开 {0}
 Update {0}|ອັບເດດ {0}|อัปเดต {0}|Mettre à jour {0}|更新 {0}
