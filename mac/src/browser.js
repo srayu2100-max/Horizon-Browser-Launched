@@ -1189,7 +1189,7 @@ function askInstall(a) {
         const done = (v) => { shade.remove(); resolve(v); }, pic = h('span', { class: 'ai-pic' }); pic.innerHTML = window.getArtIcon(a.look, 72);
         const go = h('button', { type: 'button', class: 'go', onclick: () => done('install') }, 'Install');
         const shade = h('div', { class: 'shade', onclick: (e) => { if (e.target === shade) done(null); }, onkeydown: (e) => { if (e.key === 'Escape') done(null); } }, h('section', { class: 'ask-install', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Install ${a.name}?` }, h('div', { class: 'ai-top' }, pic, h('div', {}, h('h2', {}, `Install ${a.name}?`), h('p', {}, a.desc))),
-            h('p', {}, a.bytes ? `It is not on this Mac yet. The download is ${MB(a.bytes)}.` : 'It is not on this Mac yet.', ' ', h('span', {}, a.key === 'MailCraft' ? 'Courier is MailCraft, made by UCS Labs. It is still a test version, so keep your usual email program too.' : 'After that it opens without internet and saves your files on this Mac.')), go, h('button', { type: 'button', onclick: () => done(null) }, 'Not now')));
+            h('p', {}, a.bytes ? `It is not on this Mac yet. The download is ${MB(a.bytes)}.` : 'It is not on this Mac yet.', ' ', h('span', {}, a.key === 'Courier' ? 'It needs internet to send and receive email. Your mail stays on this Mac.' : 'After that it opens without internet and saves your files on this Mac.')), go, h('button', { type: 'button', onclick: () => done(null) }, 'Not now')));
         document.body.append(shade); go.focus();
     });
 }

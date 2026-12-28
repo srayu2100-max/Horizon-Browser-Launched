@@ -16,16 +16,17 @@ const APPS = {
 // version is in the name of its file, because Aegis itself is released there too.
 // They were renamed on 26 December 2026; files and installed apps may still have the name from before.
 for (const [n, title] of Object.entries({ WordCraft: 'Quill', GridCraft: 'Sumbook', DeckCraft: 'Stage', PdfCraft: 'PDF', DiagramCraft: 'Blueprint', NetCraft: 'Netprint' })) APPS[n] = { title, id: `cloud.talioenterprisesuite.${n.toLowerCase()}`, names: [title, n], repo: 'srayu2100-max/Aegis', file: () => new RegExp(`^(?:${n}|${title})-(\\d+(?:\\.\\d+){1,3})-Mac-Universal\\.zip$`), win: new RegExp(`^(?:${n}|${title})-(\\d+(?:\\.\\d+){1,3})-Windows-Setup\\.exe$`), setup: 'nsis', many: true };
-// Courier is MailCraft, the mail program of UCS Labs, as they release it (github.com/UCSLabs/mailcraft): it keeps its own name on the computer.
-// Its Windows installer needs an administrator, so Horizon unpacks the portable copy for one person instead (windows.js, 'zip').
-APPS.MailCraft = { title: 'Courier', id: 'io.github.billsecond.mailcraft', names: ['MailCraft'], repo: 'UCSLabs/mailcraft', file: () => /^mailcraft-\d+(?:\.\d+){1,3}-macos-universal\.dmg$/, win: /^mailcraft-\d+(?:\.\d+){1,3}-windows-x64-portable\.zip$/, setup: 'zip' };
+// Courier, the email app, is Aegis's own too since Aegis 1.3.1.
+// It has a version of its own, and it is not told to quit for an update, because it does not ask about a message somebody is still writing.
+APPS.Courier = { title: 'Courier', id: 'cloud.talioenterprisesuite.courier', names: ['Courier'], repo: 'srayu2100-max/Aegis', file: () => /^Courier-(\d+(?:\.\d+){1,3})-Mac-Universal\.zip$/, win: /^Courier-(\d+(?:\.\d+){1,3})-Windows-Setup\.exe$/, setup: 'nsis', many: true, leaveOpen: true };
+const closes = (app) => !!app?.many && !app.leaveOpen;
 const titleOf = (name) => APPS[name]?.title || name;
 const running = new Map(); // name -> AbortController
 const MAX = 1024 ** 3;
 const trusted = (url) => { try { const u = new URL(url); return u.protocol === 'https:' && (u.hostname === 'github.com' || u.hostname.endsWith('.githubusercontent.com')); } catch { return false; } };
 const fail = (message) => Object.assign(new Error(message), { shown: true });
 
-const isOpenNow = (name) => Object.assign(fail(`Close ${titleOf(name)} first, then try again.`), { open: !!APPS[name].many });
+const isOpenNow = (name) => Object.assign(fail(`Close ${titleOf(name)} first, then try again.`), { open: closes(APPS[name]) });
 async function sumOf(file) { const h = crypto.createHash('sha256'); for await (const part of fs.createReadStream(file)) h.update(part); return h.digest('hex'); }
 function freeName(dir, name) {
     const { name: base, ext } = path.parse(name);
@@ -140,7 +141,7 @@ async function look(fetcher, appleSilicon) { // which versions are out; true if 
 async function list(appleSilicon) {
     return Object.fromEntries(await Promise.all(Object.entries(APPS).map(async ([name, app]) => {
         const f = await find(name), latest = newest.get(name)?.version || '';
-        return [name, { installed: !!f, version: f?.version || '', latest, size: newest.get(name)?.size || 0, update: !!f && newer(latest, f.version) && fits(app, appleSilicon) && !(f.shared && app.setup === 'zip'), elsewhere: !!f && !f.inApplications }];
+        return [name, { installed: !!f, version: f?.version || '', latest, size: newest.get(name)?.size || 0, update: !!f && newer(latest, f.version) && fits(app, appleSilicon), elsewhere: !!f && !f.inApplications }];
     })));
 }
 const isOpen = async (bundle) => win ? windows.isOpen(bundle) : (await run('/bin/ps', ['-axo', 'comm=']).catch(() => '')).split('\n').some(l => l.startsWith(`${bundle}/Contents/`));
@@ -202,7 +203,7 @@ async function get(name, { fetcher, dir, tmp, appleSilicon, report }) {
 // Asks an open Aegis app to quit, as Quit in its menu does: it asks about unsaved work itself, and it is never forced. On a Mac these
 // apps stay open after their last window is closed. Only for them: another kind of app could lose work this way.
 async function close(name, { show = () => {}, ms = 90000 } = {}) {
-    const f = APPS[name]?.many && await find(name); if (!f) return false;
+    const f = closes(APPS[name]) && await find(name); if (!f) return false;
     const inside = `${f.path}/Contents/MacOS/`;
     if (win) await windows.askToClose(f.path);
     else for (const l of (await run('/bin/ps', ['-axo', 'pid=,comm=']).catch(() => '')).split('\n')) { const m = /^\s*(\d+)\s+(.*)$/.exec(l); if (m && m[2].startsWith(inside)) try { process.kill(+m[1], 'SIGTERM'); } catch { /* it just closed */ } }
