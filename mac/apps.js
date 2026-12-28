@@ -16,7 +16,7 @@ const APPS = {
 // version is in the name of its file, because Aegis itself is released there too.
 // They were renamed on 26 December 2026; files and installed apps may still have the name from before.
 for (const [n, title] of Object.entries({ WordCraft: 'Quill', GridCraft: 'Sumbook', DeckCraft: 'Stage', PdfCraft: 'PDF', DiagramCraft: 'Blueprint', NetCraft: 'Netprint' })) APPS[n] = { title, id: `cloud.talioenterprisesuite.${n.toLowerCase()}`, names: [title, n], repo: 'srayu2100-max/Aegis', file: () => new RegExp(`^(?:${n}|${title})-(\\d+(?:\\.\\d+){1,3})-Mac-Universal\\.zip$`), win: new RegExp(`^(?:${n}|${title})-(\\d+(?:\\.\\d+){1,3})-Windows-Setup\\.exe$`), setup: 'nsis', many: true };
-// Courier, the email app, is Aegis's own too since Aegis 1.3.1 (before that Horizon installed MailCraft of UCS Labs, which is another app and stays as it is).
+// Courier, the email app, is Aegis's own too since Aegis 1.3.1.
 // It has a version of its own, and it is not told to quit for an update, because it does not ask about a message somebody is still writing.
 APPS.Courier = { title: 'Courier', id: 'cloud.talioenterprisesuite.courier', names: ['Courier'], repo: 'srayu2100-max/Aegis', file: () => /^Courier-(\d+(?:\.\d+){1,3})-Mac-Universal\.zip$/, win: /^Courier-(\d+(?:\.\d+){1,3})-Windows-Setup\.exe$/, setup: 'nsis', many: true, leaveOpen: true };
 const closes = (app) => !!app?.many && !app.leaveOpen;
