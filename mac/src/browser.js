@@ -838,10 +838,15 @@ function redrawIn(box, page) { // keeps the place, and the cursor in the search 
     const input = box.querySelector('input[type=search]'), typing = input && document.activeElement === input && [input.selectionStart, input.selectionEnd]; box.replaceChildren(page);
     if (typing) { const i = box.querySelector('input[type=search]'); i.focus(); i.setSelectionRange(...typing); }
 }
-let settingsQueued = false;
+let settingsQueued = false, settingsHeld = 0; // held: a button is being pressed or a list is open until this time. Drawing then would take it away, and the click would do nothing
+const holdSettings = (ms) => { settingsHeld = Date.now() + ms; };
+document.addEventListener('pointerdown', (e) => { if (e.target.closest?.('.st')) holdSettings(e.target.closest('select') ? 20000 : 2000); else settingsHeld = 0; }, true);
+for (const done of ['pointerup', 'pointercancel']) document.addEventListener(done, (e) => { if (settingsHeld && !e.target.closest?.('.st select')) holdSettings(30); }, true); // the click comes just after
+for (const done of ['change', 'focusout']) document.addEventListener(done, (e) => { if (e.target.matches?.('.st select')) settingsHeld = 0; }, true);
 function drawSettings() {
     if (settingsQueued) return; settingsQueued = true;
-    requestAnimationFrame(() => { settingsQueued = false; const view = document.getElementById('view-settings'); if (KIND === 'main' && !view.classList.contains('hidden')) redrawIn(view, settingsPage(drawSettings)); refreshPages('settings'); });
+    const draw = () => requestAnimationFrame(() => { if (Date.now() < settingsHeld) return setTimeout(draw, 40); settingsQueued = false; const view = document.getElementById('view-settings'); if (KIND === 'main' && !view.classList.contains('hidden')) redrawIn(view, settingsPage(drawSettings)); refreshPages('settings'); });
+    draw();
 }
 let infoAsked = false;
 function pageSettings() { if (!infoAsked) { infoAsked = true; settingsInfo(); } return settingsPage(drawSettings); }
@@ -1055,7 +1060,7 @@ function openGate() {
     root.append(gate, gateBar); quiet(true); login.redraw();
 }
 let login = null, gateBar = null, entered = '';
-const quiet = (on) => { const v = suiteTab()?.view; if (v) v.inert = on; }; // Talio's page waits behind ours: no typing or clicking reaches it
+let quieted = null; const quiet = (on) => { if (quieted) quieted.inert = false; quieted = on ? suiteTab()?.view || null : null; if (quieted) quieted.inert = true; }; // Talio's page waits behind ours: no typing or clicking reaches it. The same page is let go again, also when somebody signed in on another one
 // Shows Talio's own page for the steps only it has: a new password, an authenticator set-up, a passkey. null: back to ours.
 function reveal(on) { if (!gate || KIND !== 'main') return; const show = on !== null; gate.hidden = show; gateBar.hidden = !show; root.classList.toggle('revealed', show); quiet(!show); layout(); if (show) suiteTab()?.view?.focus(); else login.redraw(); }
 async function gateCheck() { if (!gate || KIND !== 'main') return; const online = await login.check(), t = suiteTab(); if (online && gate && (t?.error || (t?.view && !isSuite(t.url)))) go(HOME, t); if (online === false) reveal(null); }
