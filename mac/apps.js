@@ -7,18 +7,19 @@ const { execFile } = require('child_process');
 const fast = require('./fast.js');
 const windows = require('./windows.js');
 // An app is known by its bundle id, which stays the same when the app gets another name (LinkCore was NetConfig, Pulse was T-Play, Chrono was Talio Time).
+// These three share one project, Essentials-Space, since 2 January 2027, so its newest release can be another app's: each app's own file is looked for.
 const APPS = {
-    LinkCore: { id: 'app.netconfig.desktop', names: ['LinkCore', 'NetConfig'], repo: 'srayu2100-max/LinkCore', file: () => /-mac\.dmg$/, win: /-win(?:dows)?[\w.-]*\.exe$/i, setup: 'nsis' },
-    'T-Play': { title: 'Pulse', id: 'com.tplay.player', names: ['Pulse', 'T-Play'], repo: 'srayu2100-max/Pulse', file: () => /^(?:Pulse|T-Play)-macOS\.dmg$/, appleSiliconOnly: true, win: /^(?:Pulse|T-Play)-Windows-Setup\.exe$/, setup: 'inno' },
-    Chrono: { id: 'com.talio.time', names: ['Chrono', 'Talio Time'], repo: 'srayu2100-max/Chrono', file: (arm) => arm ? /-macOS-arm64\.dmg$/ : /-macOS-x86_64\.dmg$/, win: /-Windows-x64\.zip$/ }
+    LinkCore: { id: 'app.netconfig.desktop', names: ['LinkCore', 'NetConfig'], repo: 'srayu2100-max/Essentials-Space', file: () => /^(?:LinkCore|NetConfig)-(\d+(?:\.\d+){1,3})-mac\.dmg$/, win: /^(?:LinkCore|NetConfig)-(\d+(?:\.\d+){1,3})-win(?:dows)?[\w.-]*\.exe$/i, setup: 'nsis' },
+    'T-Play': { title: 'Pulse', id: 'com.tplay.player', names: ['Pulse', 'T-Play'], repo: 'srayu2100-max/Essentials-Space', file: () => /^(?:Pulse|T-Play)-macOS\.dmg$/, appleSiliconOnly: true, win: /^(?:Pulse|T-Play)-Windows-Setup\.exe$/, setup: 'inno' },
+    Chrono: { id: 'com.talio.time', names: ['Chrono', 'Talio Time'], repo: 'srayu2100-max/Essentials-Space', file: (arm) => arm ? /^(?:Chrono|TalioTime)-(\d+(?:\.\d+){1,3})-macOS-arm64\.dmg$/ : /^(?:Chrono|TalioTime)-(\d+(?:\.\d+){1,3})-macOS-x86_64\.dmg$/, win: /^(?:Chrono|TalioTime)-(\d+(?:\.\d+){1,3})-Windows-x64\.zip$/ }
 };
-// The Aegis apps that work without internet. They share one project, so its releases are read once for all of them, and an app's
+// The Aegis apps that work without internet. They share one project, DeskSpace (called Aegis until January 2027), so its releases are read once for all of them, and an app's
 // version is in the name of its file, because Aegis itself is released there too.
 // They were renamed on 26 December 2026; files and installed apps may still have the name from before.
-for (const [n, title] of Object.entries({ WordCraft: 'Quill', GridCraft: 'Sumbook', DeckCraft: 'Stage', PdfCraft: 'PDF', DiagramCraft: 'Blueprint', NetCraft: 'Netprint' })) APPS[n] = { title, id: `cloud.talioenterprisesuite.${n.toLowerCase()}`, names: [title, n], repo: 'srayu2100-max/Aegis', file: () => new RegExp(`^(?:${n}|${title})-(\\d+(?:\\.\\d+){1,3})-Mac-Universal\\.zip$`), win: new RegExp(`^(?:${n}|${title})-(\\d+(?:\\.\\d+){1,3})-Windows-Setup\\.exe$`), setup: 'nsis', many: true };
+for (const [n, title] of Object.entries({ WordCraft: 'Quill', GridCraft: 'Sumbook', DeckCraft: 'Stage', PdfCraft: 'PDF', DiagramCraft: 'Blueprint', NetCraft: 'Netprint' })) APPS[n] = { title, id: `cloud.talioenterprisesuite.${n.toLowerCase()}`, names: [title, n], repo: 'srayu2100-max/DeskSpace', file: () => new RegExp(`^(?:${n}|${title})-(\\d+(?:\\.\\d+){1,3})-Mac-Universal\\.zip$`), win: new RegExp(`^(?:${n}|${title})-(\\d+(?:\\.\\d+){1,3})-Windows-Setup\\.exe$`), setup: 'nsis', many: true };
 // Courier, the email app, is Aegis's own too since Aegis 1.3.1.
 // It has a version of its own, and it is not told to quit for an update, because it does not ask about a message somebody is still writing.
-APPS.Courier = { title: 'Courier', id: 'cloud.talioenterprisesuite.courier', names: ['Courier'], repo: 'srayu2100-max/Aegis', file: () => /^Courier-(\d+(?:\.\d+){1,3})-Mac-Universal\.zip$/, win: /^Courier-(\d+(?:\.\d+){1,3})-Windows-Setup\.exe$/, setup: 'nsis', many: true, leaveOpen: true };
+APPS.Courier = { title: 'Courier', id: 'cloud.talioenterprisesuite.courier', names: ['Courier'], repo: 'srayu2100-max/DeskSpace', file: () => /^Courier-(\d+(?:\.\d+){1,3})-Mac-Universal\.zip$/, win: /^Courier-(\d+(?:\.\d+){1,3})-Windows-Setup\.exe$/, setup: 'nsis', many: true, leaveOpen: true };
 const closes = (app) => !!app?.many && !app.leaveOpen;
 const titleOf = (name) => APPS[name]?.title || name;
 const running = new Map(); // name -> AbortController
@@ -120,7 +121,7 @@ const newest = new Map(); // name -> { version, size }
 const lists = new Map(); // project -> its releases, for a minute
 async function releasesOf(repo, fetcher, signal) {
     const had = lists.get(repo); if (had && Date.now() - had.at < 60000) return had.list;
-    const list = (async () => { const res = await fetcher(`https://api.github.com/repos/${repo}/releases?per_page=30`, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store', signal }); if (!res.ok) throw notFound(res); return (await res.json()).filter(r => !r.draft); })();
+    const list = (async () => { const res = await fetcher(`https://api.github.com/repos/${repo}/releases?per_page=100`, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store', signal }); if (!res.ok) throw notFound(res); return (await res.json()).filter(r => !r.draft); })();
     lists.set(repo, { at: Date.now(), list }); list.catch(() => lists.delete(repo)); return list;
 }
 const notFound = (res) => fail(res.status === 403 || res.status === 429 ? 'GitHub is busy. Try again in an hour.' : 'The newest version could not be found.');
@@ -130,9 +131,15 @@ async function release(app, fetcher, appleSilicon, signal) {
         for (const r of await releasesOf(app.repo, fetcher, signal)) for (const a of r.assets || []) { const v = fileOf(app).exec(a.name)?.[1]; if (v && a.state !== 'starter' && (!best.asset || newer(v, best.version))) best = { version: v, asset: a }; }
         return best;
     }
-    const res = await fetcher(`https://api.github.com/repos/${app.repo}/releases/latest`, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store', signal });
-    if (!res.ok) throw notFound(res);
-    const r = await res.json(); return { version: String(r.tag_name || '').replace(/^v/, '').slice(0, 20), asset: (r.assets || []).filter(a => fileOf(app, appleSilicon).test(a.name)).sort((a, b) => b.name.startsWith(app.names[0]) - a.name.startsWith(app.names[0]))[0] };
+    // Shared: the version is in the file's name, or else at the end of the release's tag (Pulse: pulse-v1.2.3)
+    let best = { version: '', asset: null };
+    for (const r of await releasesOf(app.repo, fetcher, signal)) {
+        if (r.prerelease) continue;
+        const a = (r.assets || []).filter(a => a.state !== 'starter' && fileOf(app, appleSilicon).test(a.name)).sort((a, b) => b.name.startsWith(app.names[0]) - a.name.startsWith(app.names[0]))[0];
+        const v = a && (fileOf(app, appleSilicon).exec(a.name)[1] || /(?:^|[^\d.])v?(\d+(?:\.\d+){1,3})$/.exec(r.tag_name || '')?.[1]);
+        if (v && (!best.asset || newer(v, best.version))) best = { version: v, asset: a };
+    }
+    return best;
 }
 async function look(fetcher, appleSilicon) { // which versions are out; true if every app could be looked up
     const done = await Promise.all(Object.entries(APPS).map(async ([name, app]) => { try { const r = await release(app, fetcher, appleSilicon, AbortSignal.timeout(20000)); if (r.asset && parts(r.version).length) newest.set(name, { version: r.version, size: r.asset.size }); return true; } catch { return false; } }));

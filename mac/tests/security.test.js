@@ -88,6 +88,15 @@ test('what Windows hands over at the start: web pages, local PDFs and Talio\'s l
     for (const bad of [[], ['--x=https://a.com'], ['x.exe'], ['none.pdf'], ['javascript:alert(1).html'], ['\\\\evil.com\\share\\a.pdf'], ['//evil.com/a.pdf'], ['file://evil.com/a.pdf'], ['taliohorizon://open?u=https%3A%2F%2Fevil.com%2F']]) assert.equal(start(...bad), null, bad.join(' '));
     fs.rmSync(dir, { recursive: true }); const nsi = text('installer/windows.nsi'); assert(nsi.includes('Classes\\taliohorizon"')); for (const m of nsi.matchAll(/'(.*%1.*)'/g)) assert(m[1].includes('" -- "%1"'), m[1]);
 });
+test('apps that share a project each find their own newest release', async () => {
+    const at = require.resolve('../apps.js'), was = require.cache[at]; delete require.cache[at]; const apps = require(at); if (was) require.cache[at] = was; else delete require.cache[at]; // a copy of its own: releases are remembered for a minute
+    const file = (name) => ({ name, state: 'uploaded', size: 9 }), rel = (tag_name, names, more) => ({ tag_name, assets: names.map(file), ...more });
+    const all = [rel('pulse-v0.9.0', ['T-Play-macOS.dmg', 'Pulse-macOS.dmg', 'T-Play-Windows-Setup.exe', 'Pulse-Windows-Setup.exe']), rel('nova-v9.0.0', ['Nova-Console-mac-universal.dmg', 'Nova-Console-Setup-windows-x64.exe']), rel('linkcore-v3.0.0', ['LinkCore-3.0.0-mac.dmg'], { prerelease: true }),
+        rel('chrono-v2.1.0', ['TalioTime-2.1.0-macOS-arm64.dmg', 'Chrono-2.1.0-macOS-arm64.dmg', 'Chrono-2.1.0-macOS-x86_64.dmg', 'Chrono-2.1.0-Windows-x64.zip']), rel('linkcore-v1.0.9', ['LinkCore-1.0.9-mac.dmg', 'LinkCore-1.0.9-win-x64.exe']), rel('linkcore-v1.0.36', ['LinkCore-1.0.36-mac.dmg', 'LinkCore-1.0.36-win-x64.exe'])];
+    const asked = []; await apps.look(async (url) => { asked.push(url); return { ok: true, json: async () => /Essentials-Space/.test(url) ? all : [] }; }, true); const seen = await apps.list(true);
+    assert.equal(seen.LinkCore.latest, '1.0.36'); assert.equal(seen['T-Play'].latest, '0.9.0'); assert.equal(seen.Chrono.latest, '2.1.0');
+    assert(asked.every(u => /\/repos\/srayu2100-max\/(Essentials-Space|DeskSpace)\/releases\?/.test(u)), asked.join(' '));
+});
 test('each computer gets its own file of a release', async () => {
     const { APPS, fileOf } = require('../apps.js'), updates = require('../updates.js'), s = require('../signature.js'), was = s.publicKey;
     assert.equal(fileOf(APPS.WordCraft, true, true).exec('Quill-1.1.0-Windows-Setup.exe')[1], '1.1.0'); assert(!fileOf(APPS.WordCraft, true, true).test('Quill-1.1.0-Mac-Universal.zip')); assert(fileOf(APPS.WordCraft, true, false).test('Quill-1.1.0-Mac-Universal.zip'));

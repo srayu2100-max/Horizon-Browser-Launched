@@ -36,6 +36,16 @@ Both are made from the source in [`mac`](mac), with build steps in its [README](
 | Pulse | Was T-Play: the Mac app if it is installed, or its download page |
 | Chrono | Talio Time Interface, on the computer where it runs (port 8765) |
 
+## Where the apps' code is
+
+| Repository | Apps |
+| --- | --- |
+| [Essentials-Space](https://github.com/srayu2100-max/Essentials-Space) | LinkCore, Nova, Pulse, Chrono |
+| [DeskSpace](https://github.com/srayu2100-max/DeskSpace) | Aegis: Quill, Sumbook, Stage, PDF, Blueprint, Netprint, Courier |
+| [APP-Space](https://github.com/srayu2100-max/APP-Space) | Phone apps: Talio HR Secure, Talio eKYC |
+
+Horizon gets LinkCore, Pulse and Chrono from the releases of Essentials-Space, and the Aegis apps from those of DeskSpace.
+
 ## What is simulated
 
 This is a prototype. These parts change what is on screen but do nothing behind it:
