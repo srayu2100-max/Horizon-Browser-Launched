@@ -44,7 +44,7 @@ Both are made from the source in [`mac`](mac), with build steps in its [README](
 | [DeskSpace](https://github.com/srayu2100-max/DeskSpace) | Aegis: Quill, Sumbook, Stage, PDF, Blueprint, Netprint, Courier |
 | [APP-Space](https://github.com/srayu2100-max/APP-Space) | Phone apps: Talio HR Secure, Talio eKYC |
 
-Horizon gets LinkCore, Pulse and Chrono from the releases of Essentials-Space, and the Aegis apps from those of DeskSpace.
+Essentials-Space and APP-Space are private. The installers of LinkCore, Pulse and Chrono are on [this repository's releases](https://github.com/srayu2100-max/Horizon-Browser-Launched/releases), with tags like `pulse-v0.7.0`; those of Horizon itself have tags like `v2.12.2`. The Aegis apps come from the releases of DeskSpace.
 
 ## What is simulated
 

@@ -93,9 +93,10 @@ test('apps that share a project each find their own newest release', async () =>
     const file = (name) => ({ name, state: 'uploaded', size: 9 }), rel = (tag_name, names, more) => ({ tag_name, assets: names.map(file), ...more });
     const all = [rel('pulse-v0.9.0', ['T-Play-macOS.dmg', 'Pulse-macOS.dmg', 'T-Play-Windows-Setup.exe', 'Pulse-Windows-Setup.exe']), rel('nova-v9.0.0', ['Nova-Console-mac-universal.dmg', 'Nova-Console-Setup-windows-x64.exe']), rel('linkcore-v3.0.0', ['LinkCore-3.0.0-mac.dmg'], { prerelease: true }),
         rel('chrono-v2.1.0', ['TalioTime-2.1.0-macOS-arm64.dmg', 'Chrono-2.1.0-macOS-arm64.dmg', 'Chrono-2.1.0-macOS-x86_64.dmg', 'Chrono-2.1.0-Windows-x64.zip']), rel('linkcore-v1.0.9', ['LinkCore-1.0.9-mac.dmg', 'LinkCore-1.0.9-win-x64.exe']), rel('linkcore-v1.0.36', ['LinkCore-1.0.36-mac.dmg', 'LinkCore-1.0.36-win-x64.exe'])];
-    const asked = []; await apps.look(async (url) => { asked.push(url); return { ok: true, json: async () => /Essentials-Space/.test(url) ? all : [] }; }, true); const seen = await apps.list(true);
+    const asked = []; await apps.look(async (url) => { asked.push(url); return { ok: true, json: async () => /Horizon-Browser-Launched/.test(url) ? all : [] }; }, true); const seen = await apps.list(true);
     assert.equal(seen.LinkCore.latest, '1.0.36'); assert.equal(seen['T-Play'].latest, '0.9.0'); assert.equal(seen.Chrono.latest, '2.1.0');
-    assert(asked.every(u => /\/repos\/srayu2100-max\/(Essentials-Space|DeskSpace)\/releases\?/.test(u)), asked.join(' '));
+    assert(asked.every(u => /\/repos\/srayu2100-max\/(Horizon-Browser-Launched|DeskSpace)\/releases\?/.test(u)), asked.join(' '));
+    assert.equal(await require('../updates.js').newest(async () => ({ ok: true, json: async () => all.map(r => ({ ...r, tag_name: r.tag_name.replace(/v\d+/, 'v99'), assets: [file('Horizon-Browser-Mac.dmg')] })) }), 'Horizon-Browser-Mac.dmg'), null, 'another app is never an update of Horizon');
 });
 test('each computer gets its own file of a release', async () => {
     const { APPS, fileOf } = require('../apps.js'), updates = require('../updates.js'), s = require('../signature.js'), was = s.publicKey;

@@ -9,6 +9,7 @@ const { app } = require('electron');
 const talioApps = require('./apps.js');
 const signature = require('./signature.js');
 const windows = require('./windows.js');
+// The page also has the releases of LinkCore, Pulse and Chrono. Their tags (pulse-v0.7.0) are never taken for a version of Horizon (parts).
 const REPO = 'srayu2100-max/Horizon-Browser-Launched', win = process.platform === 'win32', FILES = { darwin: 'Horizon-Browser-Mac.dmg', win32: 'Horizon-Browser-Windows-Setup.exe' }, ID = 'com.talio.launcher';
 const parts = (v) => (/^v?(\d+)\.(\d+)\.(\d+)$/.exec(v) || []).slice(1).map(Number);
 const newer = (a, b) => { const x = parts(a), y = parts(b); if (x.length < 3 || y.length < 3) return false; for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
@@ -27,7 +28,7 @@ function canReplace() { // not from the installer window, not from a copy that m
     try { fs.accessSync(path.dirname(b), fs.constants.W_OK); fs.accessSync(b, fs.constants.W_OK); return true; } catch { return false; }
 }
 async function newest(get = fetcher, FILE = FILES[process.platform] || FILES.darwin) {
-    const res = await get(`https://api.github.com/repos/${REPO}/releases?per_page=30`, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store', signal: AbortSignal.timeout(20000) });
+    const res = await get(`https://api.github.com/repos/${REPO}/releases?per_page=100`, { headers: { accept: 'application/vnd.github+json' }, cache: 'no-store', signal: AbortSignal.timeout(20000) });
     if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
     const signed = !!signature.publicKey(); // from the first version that has the owner's key, only releases signed with it count
     let best = null; // pre-releases count too; a release without the finished installer does not

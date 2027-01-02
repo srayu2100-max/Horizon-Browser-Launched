@@ -14,12 +14,14 @@ jobs:
   # GitHub is sometimes out of Macs of one kind and gives up after 15 minutes. So both kinds build, and the first one
   # that is ready puts the installer on the release.
   apple:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v') # not for a release of LinkCore, Pulse or Chrono
     uses: ./.github/workflows/mac-build.yml
     permissions:
       contents: write
     with:
       os: macos-latest
   intel:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v') # not for a release of LinkCore, Pulse or Chrono
     uses: ./.github/workflows/mac-build.yml
     permissions:
       contents: write
