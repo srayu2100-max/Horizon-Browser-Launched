@@ -7,11 +7,11 @@ const { execFile } = require('child_process');
 const fast = require('./fast.js');
 const windows = require('./windows.js');
 // An app is known by its bundle id, which stays the same when the app gets another name (LinkCore was NetConfig, Pulse was T-Play, Chrono was Talio Time).
-// These three share one project, Essentials-Space, since 2 January 2027, so its newest release can be another app's: each app's own file is looked for.
+// These three are on Horizon's own release page since January 2027 (tags like pulse-v0.7.0), so its newest release can be another app's: each app's own file is looked for.
 const APPS = {
-    LinkCore: { id: 'app.netconfig.desktop', names: ['LinkCore', 'NetConfig'], repo: 'srayu2100-max/Essentials-Space', file: () => /^(?:LinkCore|NetConfig)-(\d+(?:\.\d+){1,3})-mac\.dmg$/, win: /^(?:LinkCore|NetConfig)-(\d+(?:\.\d+){1,3})-win(?:dows)?[\w.-]*\.exe$/i, setup: 'nsis' },
-    'T-Play': { title: 'Pulse', id: 'com.tplay.player', names: ['Pulse', 'T-Play'], repo: 'srayu2100-max/Essentials-Space', file: () => /^(?:Pulse|T-Play)-macOS\.dmg$/, appleSiliconOnly: true, win: /^(?:Pulse|T-Play)-Windows-Setup\.exe$/, setup: 'inno' },
-    Chrono: { id: 'com.talio.time', names: ['Chrono', 'Talio Time'], repo: 'srayu2100-max/Essentials-Space', file: (arm) => arm ? /^(?:Chrono|TalioTime)-(\d+(?:\.\d+){1,3})-macOS-arm64\.dmg$/ : /^(?:Chrono|TalioTime)-(\d+(?:\.\d+){1,3})-macOS-x86_64\.dmg$/, win: /^(?:Chrono|TalioTime)-(\d+(?:\.\d+){1,3})-Windows-x64\.zip$/ }
+    LinkCore: { id: 'app.netconfig.desktop', names: ['LinkCore', 'NetConfig'], repo: 'srayu2100-max/Horizon-Browser-Launched', file: () => /^(?:LinkCore|NetConfig)-(\d+(?:\.\d+){1,3})-mac\.dmg$/, win: /^(?:LinkCore|NetConfig)-(\d+(?:\.\d+){1,3})-win(?:dows)?[\w.-]*\.exe$/i, setup: 'nsis' },
+    'T-Play': { title: 'Pulse', id: 'com.tplay.player', names: ['Pulse', 'T-Play'], repo: 'srayu2100-max/Horizon-Browser-Launched', file: () => /^(?:Pulse|T-Play)-macOS\.dmg$/, appleSiliconOnly: true, win: /^(?:Pulse|T-Play)-Windows-Setup\.exe$/, setup: 'inno' },
+    Chrono: { id: 'com.talio.time', names: ['Chrono', 'Talio Time'], repo: 'srayu2100-max/Horizon-Browser-Launched', file: (arm) => arm ? /^(?:Chrono|TalioTime)-(\d+(?:\.\d+){1,3})-macOS-arm64\.dmg$/ : /^(?:Chrono|TalioTime)-(\d+(?:\.\d+){1,3})-macOS-x86_64\.dmg$/, win: /^(?:Chrono|TalioTime)-(\d+(?:\.\d+){1,3})-Windows-x64\.zip$/ }
 };
 // The Aegis apps that work without internet. They share one project, DeskSpace (called Aegis until January 2027), so its releases are read once for all of them, and an app's
 // version is in the name of its file, because Aegis itself is released there too.
